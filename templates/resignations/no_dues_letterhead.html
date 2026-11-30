@@ -59,7 +59,7 @@
 
     <div class="facts">
       <div><div class="label">{% if res.is_intern %}Internship{% else %}Designation{% endif %}</div><div class="v">{{ res.role_title }}</div></div>
-      <div><div class="label">Joined</div><div class="v">{{ employee.joining_date|date:"d M Y" }}</div></div>
+      <div><div class="label">Joined</div><div class="v">{{ res.joined_on|date:"d M Y" }}</div></div>
       <div><div class="label">Last working day</div><div class="v">{{ res.final_date|date:"d M Y" }}</div></div>
     </div>
 

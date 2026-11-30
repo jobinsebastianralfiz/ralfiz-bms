@@ -135,7 +135,7 @@ def resignation_approve(request, pk):
     except ValueError:
         messages.error(request, 'Choose the relieving date.')
         return redirect('resignation_detail', pk=pk)
-    if relieving < res.employee.joining_date:
+    if relieving < res.joined_on:
         messages.error(request, 'The relieving date is before the joining date.')
         return redirect('resignation_detail', pk=pk)
     if request.POST.get('issue_certificate') and request.POST.get('salutation') not in dict(Certificate.SALUTATION_CHOICES):

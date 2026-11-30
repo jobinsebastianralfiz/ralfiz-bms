@@ -2,10 +2,12 @@
 approve the candidate's acceptance (which unlocks their download and opens
 their enrolment link)."""
 import json
+import secrets
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -18,9 +20,10 @@ from employees.enrolment_models import WORK_MODE_CHOICES, EnrolmentSettings
 from employees.models import Employee
 from employees.offer_models import (DEFAULT_TERMS, InternOffer, OfferSettings, default_offer_expiry)
 from employees.offer_presets import PLACEHOLDERS, clean_rows, parse_terms
+from employees.rejoin import last_day_before, rejoin, rejoin_candidates, suggest_profile
 from employees.offer_views import letterhead_context, offer_pdf_filename, render_offer_pdf
 
-from .enrolment_web_views import enrolment_admin
+from .enrolment_web_views import PASSWORD_ALPHABET, enrolment_admin
 
 TEXT_FIELDS = ('candidate_name', 'phone', 'email', 'position', 'department', 'work_mode',
                'money_mode', 'terms', 'institution_name', 'course', 'year_of_study',
@@ -74,6 +77,7 @@ def _form_context(offer, posted, errors):
         'years': InternOffer.YEAR_CHOICES,
         'position_suggestions': [f"{t['label']} Intern" for t in settings.tracks],
         'durations': list(range(1, 13)),
+        'profiles': rejoin_candidates(),
         'kinds': InternOffer.KIND_CHOICES,
         'employment_types': InternOffer.EMPLOYMENT_TYPES,
         'layouts': InternOffer.LAYOUT_CHOICES,
@@ -84,7 +88,20 @@ def _form_context(offer, posted, errors):
     }
 
 
-def _initial(offer):
+def _profile(value):
+    """The linkable profile with this id, or None."""
+    try:
+        return rejoin_candidates().filter(pk=value or None).first()
+    except (ValueError, ValidationError):
+        return None
+
+
+def _initial(offer, employee=None):
+    if offer is None and employee:
+        data = _initial(None)
+        data.update(candidate_name=employee.full_name, phone=employee.phone, email=employee.user.email,
+                    address=employee.address, employee=str(employee.pk), department=employee.department)
+        return data
     if offer is None:
         return {'work_mode': 'onsite', 'money_mode': MONEY_NONE, 'is_student': 'on',
                 'terms': DEFAULT_TERMS, 'department': 'software',
@@ -100,6 +117,7 @@ def _initial(offer):
         'amount': '' if offer.amount is None else f'{offer.amount:.2f}'.rstrip('0').rstrip('.'),
         'is_student': 'on' if offer.is_student else '',
         'accept_days': '',
+        'employee': str(offer.employee_id or ''),
         'letter_date': offer.date.isoformat(),
         'probation_months': str(offer.probation_months or ''),
         'notice_days': str(offer.notice_days or ''),
@@ -186,7 +204,7 @@ def offer_form(request, pk=None):
         return redirect('offer_detail', pk=offer.pk)
 
     errors = {}
-    posted = _initial(offer)
+    posted = _initial(offer, _profile(request.GET.get('employee')))
     if request.method == 'POST':
         posted = request.POST.dict()
         clean, errors = _clean(request.POST, offer)
@@ -197,6 +215,7 @@ def offer_form(request, pk=None):
             days = (request.POST.get('accept_days') or '').strip()
             if days.isdigit() and 1 <= int(days) <= 60:
                 offer.expires_at = timezone.now() + timedelta(days=int(days))
+            offer.employee = _profile(request.POST.get('employee'))
             offer.save()
             try:
                 remember = json.loads(request.POST.get('remember_terms') or '[]')
@@ -216,6 +235,7 @@ def offer_detail(request, pk):
         'offer': offer,
         'url': offer.public_url(request),
         'whatsapp': offer.whatsapp_url(request),
+        'rejoin': _rejoin_context(request, offer),
         'email_subject': offer.email_subject(),
         'email_body': offer.email_body(request),
         'smtp_ready': _smtp_ready(),
@@ -261,7 +281,7 @@ def offer_approve(request, pk):
 @require_POST
 def offer_create_enrolment(request, pk):
     offer = get_object_or_404(InternOffer, pk=pk)
-    if offer.status == InternOffer.STATUS_APPROVED and not offer.enrolment_id and not offer.is_employee:
+    if offer.status == InternOffer.STATUS_APPROVED and not (offer.enrolment_id or offer.is_employee or offer.employee_id):
         offer.enrolment = offer.build_enrolment(request.user)
         offer.save(update_fields=['enrolment', 'updated_at'])
         messages.success(request, 'Enrolment link created.')
@@ -376,4 +396,67 @@ def offer_accept_offline(request, pk):
         messages.error(request, str(exc))
     else:
         messages.success(request, 'Marked as accepted. Approve it to release the final letter.')
+    return redirect('offer_detail', pk=pk)
+
+
+def _rejoin_context(request, offer):
+    """Everything the "Rejoining" card shows."""
+    emp = offer.employee
+    login = request.session.pop(f'rejoin_login_{offer.pk}', None)
+    if login and emp and emp.whatsapp_number:
+        from urllib.parse import quote
+        password = f'Password: {login["password"]}\n' if login['password'] else 'Password: the one you used before\n'
+        text = (f'Hi {emp.full_name},\n\nWelcome back to Ralfiz Technologies! Your staff dashboard is active again. '
+                f'Sign in here:\n{request.build_absolute_uri("/staff/")}\n\nUsername: {login["username"]}\n{password}')
+        login['whatsapp'] = f'https://wa.me/{emp.whatsapp_number}?text={quote(text)}'
+    ctx = {'login': login}
+    if offer.rejoined_at:
+        return ctx
+    if emp:
+        ctx['last_day'] = last_day_before(emp, offer.start_date)
+        ctx['open_work'] = emp.work_assignments.exclude(status__in=('completed', 'cancelled')).count()
+    elif not offer.enrolment_id and offer.status not in (offer.STATUS_DECLINED, offer.STATUS_CANCELLED):
+        ctx['suggested'] = suggest_profile(offer.phone, offer.email)
+        ctx['profiles'] = rejoin_candidates()
+    return ctx
+
+
+@enrolment_admin
+@require_POST
+def offer_link_profile(request, pk):
+    """Say which earlier profile this candidate is, or undo it."""
+    offer = get_object_or_404(InternOffer, pk=pk)
+    if offer.rejoined_at:
+        messages.error(request, 'The profile has already been activated for this offer.')
+    elif offer.enrolment_id:
+        messages.error(request, 'This offer already has an enrolment link, which makes a new profile.')
+    else:
+        offer.employee = None if request.POST.get('action') == 'unlink' else _profile(request.POST.get('employee'))
+        offer.save(update_fields=['employee', 'updated_at'])
+        if offer.employee:
+            messages.success(request, f'Linked to {offer.employee.full_name} ({offer.employee.employee_id}).')
+        else:
+            messages.info(request, 'Not linked to any earlier profile.')
+    return redirect('offer_detail', pk=pk)
+
+
+@enrolment_admin
+@require_POST
+def offer_rejoin(request, pk):
+    offer = get_object_or_404(InternOffer, pk=pk)
+    try:
+        joining = date.fromisoformat(request.POST.get('joining_date') or '')
+    except ValueError:
+        messages.error(request, 'Choose the new joining date.')
+        return redirect('offer_detail', pk=pk)
+    password = (''.join(secrets.choice(PASSWORD_ALPHABET) for _ in range(10))
+                if request.POST.get('new_password') else '')
+    try:
+        employee = rejoin(offer, joining, password)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return redirect('offer_detail', pk=pk)
+    # Shown once on the next page load, like an approved enrolment's login.
+    request.session[f'rejoin_login_{offer.pk}'] = {'username': employee.user.username, 'password': password}
+    messages.success(request, f'{employee.full_name} ({employee.employee_id}) is active again as {employee.designation}.')
     return redirect('offer_detail', pk=pk)

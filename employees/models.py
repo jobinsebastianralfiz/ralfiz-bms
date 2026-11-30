@@ -1203,3 +1203,4 @@ class DailyReportComment(models.Model):
         return self.author.get_full_name() or self.author.username
 from .offer_models import InternOffer, OfferSettings  # noqa: E402,F401
 from .resignation_models import ResignationRequest  # noqa: E402,F401
+from .rejoin import EmploymentPeriod  # noqa: E402,F401

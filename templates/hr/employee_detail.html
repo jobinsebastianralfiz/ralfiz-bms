@@ -84,6 +84,7 @@
     </div>
   </div>
   <div class="page-actions">
+    {% if employee.role == 'intern' or employee.role == 'employee' %}<a href="{% url 'offer_new' %}?employee={{ employee.pk }}" class="btn btn-ghost"><i class="fas fa-envelope-open-text"></i> {% if employee.status == 'active' %}New offer{% else %}Rejoin with new offer{% endif %}</a>{% endif %}
     <form method="post" action="{% url 'emp_employee_delete' employee.pk %}" onsubmit="return confirm('Delete this employee? Their attendance, leave, work records and signed agreements will be removed, and their login will be revoked so they can no longer sign in to the app or the staff portal. The team member profile (if any) is kept.')">
       {% csrf_token %}
       <button type="submit" class="btn btn-danger"><i class="fas fa-trash me-1"></i> Delete Employee</button>
@@ -94,6 +95,12 @@
 <div class="row">
   <!-- Left Column -->
   <div class="col-5 col-md-12" style="padding: 0.75rem;">
+    {% if employee.past_periods.all %}
+    <div class="card mb-4">
+      <div class="card-header"><h3 class="card-title"><i class="fas fa-clock-rotate-left me-2 text-primary"></i> Earlier with us</h3></div>
+      <div class="card-body">{% for p in employee.past_periods.all %}<div class="mb-1"><strong>{{ p.designation|default:p.type_label }}</strong> &middot; {{ p.type_label }}<br><span class="text-muted text-sm">{{ p.started_on|date:"d M Y" }} to {{ p.ended_on|date:"d M Y"|default:"date not recorded" }}</span></div>{% endfor %}</div>
+    </div>
+    {% endif %}
     <div class="card mb-4">
       <div class="card-header">
         <h3 class="card-title"><i class="fas fa-user me-2 text-primary"></i> Personal Information</h3>

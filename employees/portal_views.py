@@ -1448,7 +1448,10 @@ def resignation(request):
     from .resignation_models import ResignationRequest
 
     employee = request.employee
-    current = employee.resignations.exclude(status=ResignationRequest.STATUS_CANCELLED).first()
+    # One from before they rejoined belongs to the earlier period.
+    mine = employee.resignations.exclude(status=ResignationRequest.STATUS_CANCELLED)
+    current = mine.filter(snapshot_joined_on=None).first()
+    earlier = mine.filter(snapshot_joined_on__isnull=False, status=ResignationRequest.STATUS_APPROVED)
     if request.method == 'POST':
         open_one = employee.resignations.filter(status__in=ResignationRequest.ACTIVE_STATUSES).first()
         if open_one is None:
@@ -1461,7 +1464,7 @@ def resignation(request):
         return redirect(open_one.public_path())
 
     ctx = _base_context(request, 'resignation')
-    ctx.update({'current': current})
+    ctx.update({'current': current, 'earlier': earlier})
     return render(request, 'staff/resignation.html', ctx)
 
 

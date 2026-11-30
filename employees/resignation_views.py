@@ -64,7 +64,7 @@ def _submit(request, res, posted):
         errors['reason'] = 'Tell us a little more about why you are leaving.'
     try:
         lwd = date.fromisoformat(posted.get('last_working_day') or '')
-        if lwd < res.employee.joining_date:
+        if lwd < res.joined_on:
             errors['last_working_day'] = 'This is before your joining date.'
     except ValueError:
         lwd = None

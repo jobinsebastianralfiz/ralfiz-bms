@@ -19,7 +19,7 @@
     <div><label>Name</label>{{ employee.full_name }}</div>
     <div><label>Employee ID</label>{{ employee.employee_id }}</div>
     <div><label>{% if res.is_intern %}Internship{% else %}Designation{% endif %}</label>{{ res.role_title }}</div>
-    <div><label>Joined on</label>{{ employee.joining_date|date:"d M Y" }}</div>
+    <div><label>Joined on</label>{{ res.joined_on|date:"d M Y" }}</div>
   </div>
 </main>
 
@@ -44,7 +44,7 @@
   </div>
   <div class="field {% if errors.last_working_day %}has-error{% endif %}">
     <label for="last_working_day">Last working day you are requesting</label>
-    <input type="date" id="last_working_day" name="last_working_day" value="{{ posted.last_working_day|default:'' }}" min="{{ employee.joining_date|date:'Y-m-d' }}" style="width:100%;padding:11px 13px;border:1px solid var(--agr-line);border-radius:9px;font-family:inherit;font-size:15px;">
+    <input type="date" id="last_working_day" name="last_working_day" value="{{ posted.last_working_day|default:'' }}" min="{{ res.joined_on|date:'Y-m-d' }}" style="width:100%;padding:11px 13px;border:1px solid var(--agr-line);border-radius:9px;font-family:inherit;font-size:15px;">
     {% if errors.last_working_day %}<div class="field-error">{{ errors.last_working_day }}</div>{% endif %}
   </div>
 

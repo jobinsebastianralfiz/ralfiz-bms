@@ -61,6 +61,13 @@
       </div>
 
       <div class="mb-3">
+        <label class="form-label" for="employee">Previous intern or employee? <span class="text-muted">(links their old profile)</span></label>
+        <select name="employee" id="employee" class="form-control">
+          <option value="">No, new person</option>
+          {% for p in profiles %}<option value="{{ p.pk }}"{% if p.pk|stringformat:"s" == posted.employee %} selected{% endif %}>{{ p.full_name }} ({{ p.employee_id }}, {{ p.get_status_display }})</option>{% endfor %}
+        </select>
+      </div>
+      <div class="mb-3">
         <label class="form-label" for="address">Address <span class="text-muted">(optional, printed on the letter)</span></label>
         <textarea name="address" id="address" class="form-control" rows="2">{{ posted.address|default:'' }}</textarea>
       </div>

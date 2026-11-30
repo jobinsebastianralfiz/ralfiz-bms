@@ -51,7 +51,7 @@
     <p class="ltr-p">Dear {{ res.first_name }},</p>
     <p class="ltr-p">This is to certify that <strong>{{ res.name }}</strong> (Employee ID {{ employee.employee_id }}) was
       associated with <strong>{{ letterhead.company_name }}</strong> as <strong>{{ res.role_title }}</strong>
-      from <strong>{{ employee.joining_date|date:"d M Y" }}</strong> to <strong>{{ res.final_date|date:"d M Y" }}</strong>.</p>
+      from <strong>{{ res.joined_on|date:"d M Y" }}</strong> to <strong>{{ res.final_date|date:"d M Y" }}</strong>.</p>
     <p class="ltr-p">Your resignation dated {{ res.submitted_at|date:"d M Y" }} has been accepted, and you are relieved from
       your duties with effect from the close of working hours on <strong>{{ res.final_date|date:"d M Y" }}</strong>.</p>
     <div class="facts">
@@ -98,7 +98,7 @@
 
     <p class="ltr-p">Dear Sir / Madam,</p>
     <p class="ltr-p">I, <strong>{{ res.name }}</strong> (Employee ID {{ employee.employee_id }}), {% if res.is_intern %}an intern{% else %}working{% endif %}
-      as <strong>{{ res.role_title }}</strong> at {{ letterhead.company_name }} since {{ employee.joining_date|date:"d M Y" }},
+      as <strong>{{ res.role_title }}</strong> at {{ letterhead.company_name }} since {{ res.joined_on|date:"d M Y" }},
       hereby submit my resignation. I request that <strong>{{ res.last_working_day|date:"d M Y" }}</strong> be my last working day.</p>
 
     <div class="reason">

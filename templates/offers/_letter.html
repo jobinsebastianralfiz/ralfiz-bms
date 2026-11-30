@@ -50,7 +50,7 @@ downloadable copy so the wording can never drift between them.
   {% endif %}
 
   <p>Please confirm your acceptance by <strong>{{ offer.expires_at|date:"d M Y" }}</strong>. Once we
-     approve your acceptance, you can download this letter{% if not offer.is_employee %} and you will receive a link to complete your enrolment{% endif %}.</p>
+     approve your acceptance, you can download this letter{% if not offer.is_employee and not offer.employee_id %} and you will receive a link to complete your enrolment{% endif %}.</p>
   <p>We look forward to welcoming you to the team.</p>
 
   <div class="ofr-sign">

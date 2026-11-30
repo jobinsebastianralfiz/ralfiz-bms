@@ -96,6 +96,11 @@ class ResignationRequest(models.Model):
     certificate = models.OneToOneField('employees.Certificate', on_delete=models.SET_NULL, null=True,
                                        blank=True, related_name='resignation')
 
+    # ---- Frozen when the person rejoins, so these letters keep saying what was true ----
+    snapshot_joined_on = models.DateField(null=True, blank=True)
+    snapshot_role = models.CharField(max_length=100, blank=True)
+    snapshot_is_intern = models.BooleanField(null=True, blank=True)
+
     # ---- No-due form: HR clears each line, then the person signs it ----
     no_dues = models.JSONField(default=list, blank=True,
                                help_text='[{key, label, status, remarks}] - the clearance checklist')
@@ -158,7 +163,19 @@ class ResignationRequest(models.Model):
 
     @property
     def is_intern(self):
+        if self.snapshot_is_intern is not None:
+            return self.snapshot_is_intern
         return self.employee.employment_type == 'intern' or self.employee.role == 'intern'
+
+    @property
+    def joined_on(self):
+        return self.snapshot_joined_on or self.employee.joining_date
+
+    def freeze(self):
+        """Keep the period this resignation belongs to, before the profile changes."""
+        role, is_intern, joined = self.role_title, self.is_intern, self.joined_on
+        self.snapshot_role, self.snapshot_is_intern, self.snapshot_joined_on = role, is_intern, joined
+        self.save()
 
     @property
     def name(self):
@@ -170,7 +187,7 @@ class ResignationRequest(models.Model):
 
     @property
     def role_title(self):
-        return self.employee.designation or ('Intern' if self.is_intern else 'Employee')
+        return self.snapshot_role or self.employee.designation or ('Intern' if self.is_intern else 'Employee')
 
     @property
     def reason_line(self):
@@ -186,7 +203,7 @@ class ResignationRequest(models.Model):
     @property
     def tenure_label(self):
         """'4 months', '1 year 2 months', '3 weeks' - joining date to relieving date."""
-        start, end = self.employee.joining_date, self.final_date
+        start, end = self.joined_on, self.final_date
         if not start or not end or end < start:
             return ''
         months = (end.year - start.year) * 12 + end.month - start.month - (end.day < start.day)
@@ -390,7 +407,7 @@ class ResignationRequest(models.Model):
 
         emp = self.employee
         enrolment = self._enrolment()
-        start, end = emp.joining_date, self.final_date
+        start, end = self.joined_on, self.final_date
         cert = Certificate(
             template=template,
             certificate_type=template.certificate_type,

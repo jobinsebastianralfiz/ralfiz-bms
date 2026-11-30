@@ -80,6 +80,7 @@
           {% if approved_whatsapp %}<a href="{{ approved_whatsapp }}" target="_blank" rel="noopener" class="btn btn-primary"><i class="fab fa-whatsapp"></i> Send letter{% if offer.enrolment %} + enrolment link{% endif %}</a>{% endif %}
           {% if offer.enrolment %}
           <a href="{% url 'enrolment_detail' offer.enrolment.pk %}" class="btn btn-ghost"><i class="fas fa-user-plus"></i> Enrolment: {{ offer.enrolment.status_label }}</a>
+          {% elif offer.employee %}
           {% elif offer.is_employee %}
           <a href="{% url 'emp_employee_create' %}?offer={{ offer.pk }}" class="btn btn-ghost"><i class="fas fa-user-plus"></i> Add as employee</a>
           {% else %}
@@ -92,6 +93,8 @@
       </div>
     </div>
     {% endif %}
+
+    {% include 'hr/_offer_rejoin.html' %}
 
     <div class="card mb-4">
       <div class="card-header"><h3 class="card-title"><i class="fas fa-briefcase"></i> Offer</h3></div>
@@ -148,7 +151,7 @@
         <p class="text-sm">{% if offer.signed_name %}Accepted by <strong>{{ offer.signed_name }}</strong>{% else %}Accepted by email or in person, recorded{% endif %} on {{ offer.responded_at|date:"d M Y, g:i a" }}</p>
         <form method="post" action="{% url 'offer_approve' offer.pk %}">
           {% csrf_token %}
-          {% if not offer.is_employee %}<label class="d-flex gap-2 mb-3 text-sm" style="cursor: pointer;">
+          {% if not offer.is_employee and not offer.employee %}<label class="d-flex gap-2 mb-3 text-sm" style="cursor: pointer;">
             <input type="checkbox" name="create_enrolment" checked>
             <span>Also create their enrolment link, with the college and start date filled in</span>
           </label>{% endif %}

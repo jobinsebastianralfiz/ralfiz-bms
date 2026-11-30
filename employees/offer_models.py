@@ -181,6 +181,9 @@ class InternOffer(models.Model):
                                     related_name='offers_approved')
     enrolment = models.OneToOneField(InternEnrolment, on_delete=models.SET_NULL, null=True,
                                      blank=True, related_name='offer')
+    employee = models.ForeignKey('employees.Employee', on_delete=models.SET_NULL, null=True, blank=True,
+                                 related_name='offers', help_text='Earlier profile, when they are rejoining')
+    rejoined_at = models.DateTimeField(null=True, blank=True)
     hr_notes = models.TextField(blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
@@ -489,7 +492,7 @@ class InternOffer(models.Model):
             self.status = self.STATUS_APPROVED
             self.approved_by = by
             self.approved_at = timezone.now()
-            if create_enrolment and not self.enrolment_id and not self.is_employee:
+            if create_enrolment and not self.enrolment_id and not self.is_employee and not self.employee_id:
                 self.enrolment = self.build_enrolment(by)
             self.save()
 

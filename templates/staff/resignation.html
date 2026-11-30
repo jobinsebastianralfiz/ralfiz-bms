@@ -56,4 +56,11 @@
     {% endif %}
   </div>
 {% endif %}
+{% for r in earlier %}
+  <div class="sf-card">
+    <div class="sf-section-title">Earlier: {{ r.role_title }}</div>
+    <p>{{ r.joined_on|date:"d M Y" }} to {{ r.final_date|date:"d M Y" }}</p>
+    <p><a href="{% url 'resignation_done' r.token %}">My letters from that time</a></p>
+  </div>
+{% endfor %}
 {% endblock %}

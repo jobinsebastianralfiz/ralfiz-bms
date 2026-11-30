@@ -1,0 +1,51 @@
+{% if rejoin.login %}
+<div class="card mb-4" style="border: 2px solid var(--success);">
+  <div class="card-header"><h3 class="card-title"><i class="fas fa-key"></i> Their staff login</h3></div>
+  <div class="card-body">
+    <p class="mb-2">Username <strong>{{ rejoin.login.username }}</strong>{% if rejoin.login.password %}<br>New password <strong>{{ rejoin.login.password }}</strong> (shown only once){% else %}<br>Password unchanged{% endif %}</p>
+    {% if rejoin.login.whatsapp %}<a href="{{ rejoin.login.whatsapp }}" target="_blank" rel="noopener" class="btn btn-primary"><i class="fab fa-whatsapp"></i> Send welcome back message</a>{% endif %}
+  </div>
+</div>
+{% endif %}
+{% if offer.employee %}
+<div class="card mb-4">
+  <div class="card-header"><h3 class="card-title"><i class="fas fa-rotate-left"></i> Rejoining</h3></div>
+  <div class="card-body">
+    <p class="mb-2"><a href="{% url 'emp_employee_detail' offer.employee.pk %}"><strong>{{ offer.employee.full_name }}</strong></a> &middot; {{ offer.employee.employee_id }} &middot; {{ offer.employee.get_status_display }}</p>
+    {% if offer.rejoined_at %}
+    <p class="text-muted mb-0">Profile and staff dashboard activated on {{ offer.rejoined_at|date:"d M Y" }}.</p>
+    {% else %}
+    <p class="text-sm text-muted">Earlier: {{ offer.employee.designation|default:offer.employee.get_employment_type_display }}, {{ offer.employee.joining_date|date:"d M Y" }}{% if rejoin.last_day %} to {{ rejoin.last_day|date:"d M Y" }}{% endif %}. This is kept as history, and letters already issued do not change.</p>
+    {% if rejoin.open_work %}<p class="text-sm" style="color: var(--warning);"><i class="fas fa-triangle-exclamation"></i> {{ rejoin.open_work }} unfinished work assignment{{ rejoin.open_work|pluralize }} from before will show on their dashboard again. Cancel them first if they no longer apply.</p>{% endif %}
+    {% if offer.status == 'approved' %}
+    <form method="post" action="{% url 'offer_rejoin' offer.pk %}">
+      {% csrf_token %}
+      <label class="form-label" for="rejoin-date">New joining date</label>
+      <input type="date" name="joining_date" id="rejoin-date" class="form-control mb-2" value="{{ offer.start_date|date:'Y-m-d' }}" required style="max-width: 220px;">
+      <label class="d-flex gap-2 mb-3 text-sm" style="cursor: pointer;"><input type="checkbox" name="new_password" checked> <span>Make a new password for them</span></label>
+      <button type="submit" class="btn btn-primary"><i class="fas fa-user-check"></i> Activate profile &amp; dashboard</button>
+    </form>
+    {% else %}
+    <p class="text-sm mb-2">Once the offer is accepted and you approve it, you can activate their profile here.</p>
+    {% endif %}
+    <form method="post" action="{% url 'offer_link_profile' offer.pk %}" class="mt-2">{% csrf_token %}<button name="action" value="unlink" class="btn btn-ghost btn-sm">Not this person? Unlink</button></form>
+    {% endif %}
+  </div>
+</div>
+{% elif rejoin.profiles %}
+<div class="card mb-4"{% if rejoin.suggested %} style="border: 2px solid var(--warning);"{% endif %}>
+  <div class="card-header"><h3 class="card-title"><i class="fas fa-rotate-left"></i> Worked here before?</h3></div>
+  <div class="card-body">
+    {% if rejoin.suggested %}<p>The phone or email matches <strong>{{ rejoin.suggested.full_name }}</strong> ({{ rejoin.suggested.employee_id }}, {{ rejoin.suggested.get_status_display }}). Link them to reuse their old profile and login.</p>
+    {% else %}<p class="text-muted text-sm">If this is a previous intern or employee, link their old profile so it can be activated again.</p>{% endif %}
+    <form method="post" action="{% url 'offer_link_profile' offer.pk %}" class="d-flex gap-2" style="flex-wrap: wrap;">
+      {% csrf_token %}
+      <select name="employee" class="form-control" style="flex: 1 1 220px;" required aria-label="Earlier profile">
+        <option value="">Choose a person</option>
+        {% for p in rejoin.profiles %}<option value="{{ p.pk }}"{% if p.pk == rejoin.suggested.pk %} selected{% endif %}>{{ p.full_name }} ({{ p.employee_id }}, {{ p.get_status_display }})</option>{% endfor %}
+      </select>
+      <button type="submit" class="btn btn-ghost"><i class="fas fa-link"></i> Link profile</button>
+    </form>
+  </div>
+</div>
+{% endif %}

@@ -161,7 +161,7 @@
       </div>
       <div class="tenure">{% if res.tenure_label %}{{ res.tenure_label }} with us{% else %}Part of the Ralfiz family{% endif %}</div>
       <div class="dates">
-        <div class="date"><div class="date-k">Joined</div><div class="date-v">{{ employee.joining_date|date:"d M Y" }}</div></div>
+        <div class="date"><div class="date-k">Joined</div><div class="date-v">{{ res.joined_on|date:"d M Y" }}</div></div>
         <div class="line"></div>
         <div class="date end"><div class="date-k">Last day</div><div class="date-v">{{ res.final_date|date:"d M Y" }}</div></div>
       </div>
