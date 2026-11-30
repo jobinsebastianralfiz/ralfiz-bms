@@ -31,12 +31,13 @@
     .terms li { margin-bottom: .6mm; padding-left: 1mm; }
 
     .tc-page { page-break-after: always; }
-    .tc-head { font-size: 14pt; font-weight: 800; color: #004aad; margin: 0 0 4mm; }
-    .tc-block { margin-bottom: 3.5mm; page-break-inside: avoid; }
-    .tc-title { font-size: 10pt; font-weight: 700; color: #004aad; margin: 0 0 1.2mm; }
-    .tc-list { margin: 0 0 2mm 5mm; font-size: 9.5pt; line-height: 1.5; color: #1f2937; }
-    .ofr-full .ofr-p { font-size: 10pt; line-height: 1.6; margin-bottom: 3mm; }
-    .ofr-full .tc-block .ofr-p { font-size: 9.5pt; line-height: 1.5; margin-bottom: 1.8mm; text-align: left; }
+    @media screen { .tc-page { border-top: 2px dashed #cbd5e1; margin: 14mm 0 10mm; } }
+    .tc-head { font-size: 14pt; font-weight: 800; color: #004aad; margin: 0 0 2.5mm; }
+    .tc-block { margin-bottom: 2mm; page-break-inside: avoid; }
+    .tc-title { font-size: 8.8pt; font-weight: 700; color: #004aad; margin: 0 0 .5mm; }
+    .tc-list { margin: 0 0 .7mm 5mm; font-size: 8.1pt; line-height: 1.32; color: #1f2937; }
+    .ofr-full .ofr-p { font-size: 9.7pt; line-height: 1.5; margin-bottom: 2.6mm; }
+    .ofr-full .tc-block .ofr-p { font-size: 8.1pt; line-height: 1.32; margin-bottom: .7mm; text-align: left; }
     .sign-grid { display: flex; gap: 14mm; margin-top: 4mm; page-break-inside: avoid; }
     .sign-cell { flex: 1; font-size: 8.5pt; color: #4b5563; }
     .sign-area { height: 17mm; display: flex; align-items: flex-end; gap: 3mm; }
@@ -48,7 +49,7 @@
     .sign-cell span { display: block; line-height: 1.5; }
     .pending { color: #94a3b8; font-style: italic; font-size: 8.5pt; }
 
-    .record { margin-top: 6mm; padding: 3mm 4mm; background: #f3f7fd; font-size: 7.5pt; color: #4b5563; page-break-inside: avoid; }
+    .record { margin-top: 4mm; padding: 3mm 4mm; background: #f3f7fd; font-size: 7.5pt; color: #4b5563; page-break-inside: avoid; }
     .record strong { color: #004aad; font-size: 8pt; letter-spacing: .06em; text-transform: uppercase; }
     .record-grid { display: flex; flex-wrap: wrap; gap: 1mm 6mm; margin: 1.5mm 0; }
     .record-grid div { width: 76mm; }
@@ -107,37 +108,9 @@
     {% if not offer.is_full %}<p class="ofr-p">{{ offer.money_sentence }}</p>{% endif %}
     {% endif %}
 
-    {% if offer.is_full %}
-    <div class="sign-cell" style="margin-top: 6mm; width: 80mm; page-break-inside: avoid;">
-      <div class="sign-area">
-        {% if signed %}
-        {% if sign.signature_src %}<img class="sig" src="{{ sign.signature_src }}" alt="Authorized signature">{% endif %}
-        {% if sign.seal_src %}<img class="seal" src="{{ sign.seal_src }}" alt="Company seal">{% endif %}
-        {% endif %}
-      </div>
-      <strong>{% firstof sign.signatory_name 'Authorized Signatory' %}</strong>
-      <span>{{ sign.signatory_designation }}</span>
-      <span>{{ letterhead.company_name }}</span>
-    </div>
-    <div class="tc-page"></div>
-    {% endif %}
+    {% if not offer.is_full %}{% include "offers/_letter_terms.html" %}{% endif %}
 
-    {% if offer.term_blocks %}
-    <div class="tc-head">Terms and Conditions</div>
-    {% for block in offer.term_blocks %}
-    <div class="tc-block">
-      <h3 class="tc-title">{{ forloop.counter }}. {{ block.title }}</h3>
-      {% include "offers/_parts.html" with parts=block.parts pc="ofr-p" ul="tc-list" %}
-    </div>
-    {% endfor %}
-    {% elif offer.term_lines %}
-    <div class="terms-head">Terms of this offer</div>
-    <ol class="terms">
-      {% for line in offer.term_lines %}<li>{{ line }}</li>{% endfor %}
-    </ol>
-    {% endif %}
-
-    <p class="ofr-p">Please confirm your acceptance by <strong>{{ offer.expires_at|date:"d M Y" }}</strong>. Once we
+    <p class="ofr-p">{% if offer.is_full %}The Terms and Conditions on the following page form part of this offer. {% endif %}Please confirm your acceptance by <strong>{{ offer.expires_at|date:"d M Y" }}</strong>. Once we
       approve your acceptance, you can download this letter{% if not offer.is_employee %} and you will receive a link to complete your enrolment{% endif %}.
       We look forward to welcoming you to the team.</p>
 
@@ -180,6 +153,11 @@
       </div>
       {% if offer.body_hash %}<div><span style="color:#64748b;">Document fingerprint (SHA-256):</span> <code>{{ offer.body_hash }}</code></div>{% endif %}
     </div>
+    {% endif %}
+
+    {% if offer.is_full and offer.terms %}
+    <div class="tc-page"></div>
+    {% include "offers/_letter_terms.html" %}
     {% endif %}
   </div>
 </body>

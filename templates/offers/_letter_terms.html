@@ -1,0 +1,15 @@
+    {% if offer.term_blocks %}
+    <div class="tc-head">Terms and Conditions</div>
+    {% for block in offer.term_blocks %}
+    <div class="tc-block">
+      <h3 class="tc-title">{{ forloop.counter }}. {{ block.title }}</h3>
+      {% include "offers/_parts.html" with parts=block.parts pc="ofr-p" ul="tc-list" %}
+    </div>
+    {% endfor %}
+    {% elif offer.term_lines %}
+    <div class="terms-head">Terms of this offer</div>
+    <ol class="terms">
+      {% for line in offer.term_lines %}<li>{{ line }}</li>{% endfor %}
+    </ol>
+    {% endif %}
+
