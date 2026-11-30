@@ -242,6 +242,22 @@
         <i class="fas fa-id-badge"></i>
         <span>Employees</span>
       </a>
+      <a href="{% url 'offer_list' %}" class="nav-item {% if 'offer_' in n %}active{% endif %}">
+        <i class="fas fa-envelope-open-text"></i>
+        <span>Offer Letters</span>
+      </a>
+      <a href="{% url 'resignation_list' %}" class="nav-item {% if 'resignation' in n %}active{% endif %}">
+        <i class="fas fa-door-open"></i>
+        <span>Resignations</span>
+      </a>
+      <a href="{% url 'certificate_list' %}" class="nav-item {% if n == 'certificate_list' or n == 'certificate_create' or n == 'certificate_detail' %}active{% endif %}">
+        <i class="fas fa-award"></i>
+        <span>Certificates</span>
+      </a>
+      <a href="{% url 'certificate_template_list' %}" class="nav-item {% if 'certificate_template' in n %}active{% endif %}">
+        <i class="fas fa-file-alt"></i>
+        <span>Cert Templates</span>
+      </a>
       <a href="{% url 'emp_attendance_list' %}" class="nav-item {% if 'emp_attendance' in n %}active{% endif %}">
         <i class="fas fa-fingerprint"></i>
         <span>Attendance</span>
@@ -284,10 +300,6 @@
         <i class="fas fa-user-plus"></i>
         <span>Intern Enrolments</span>
       </a>
-      <a href="{% url 'offer_list' %}" class="nav-item {% if 'offer_' in n %}active{% endif %}">
-        <i class="fas fa-envelope-open-text"></i>
-        <span>Offer Letters</span>
-      </a>
       <a href="{% url 'emp_class_list' %}" class="nav-item {% if 'emp_class' in n %}active{% endif %}">
         <i class="fas fa-chalkboard-teacher"></i>
         <span>Intern Classes</span>
@@ -307,18 +319,6 @@
       <a href="{% url 'wallet:list' %}" class="nav-item {% if request.resolver_match.namespace == 'wallet' and n != 'approvals' %}active{% endif %}">
         <i class="fas fa-wallet"></i>
         <span>XP Wallets</span>
-      </a>
-      <a href="{% url 'resignation_list' %}" class="nav-item {% if 'resignation' in n %}active{% endif %}">
-        <i class="fas fa-door-open"></i>
-        <span>Resignations</span>
-      </a>
-      <a href="{% url 'certificate_list' %}" class="nav-item {% if n == 'certificate_list' or n == 'certificate_create' or n == 'certificate_detail' %}active{% endif %}">
-        <i class="fas fa-award"></i>
-        <span>Certificates</span>
-      </a>
-      <a href="{% url 'certificate_template_list' %}" class="nav-item {% if 'certificate_template' in n %}active{% endif %}">
-        <i class="fas fa-file-alt"></i>
-        <span>Cert Templates</span>
       </a>
       <a href="{% url 'academy:manage_home' %}" class="nav-item {% if n == 'manage_home' %}active{% endif %}">
         <i class="fas fa-graduation-cap"></i>
