@@ -17,7 +17,7 @@ from .offer_models import InternOffer
 
 logger = logging.getLogger(__name__)
 
-DOC = {'heading': 'Internship Offer Letter'}
+DOC = {'heading': 'Offer Letter'}
 
 
 def _get(token):
@@ -124,7 +124,7 @@ def offer_done(request, token):
     return render(request, 'offers/done.html', {'offer': offer, 'doc': DOC})
 
 
-def letterhead_context(offer, for_pdf=False, pdf_url=''):
+def letterhead_context(offer, for_pdf=False, pdf_url='', issued=False):
     """The letter on the blue company letterhead used by invoices and quotes."""
     return {
         'offer': offer,
@@ -132,17 +132,20 @@ def letterhead_context(offer, for_pdf=False, pdf_url=''):
         'sign': company_countersignature(for_pdf=True),
         'for_pdf': for_pdf,
         'pdf_url': pdf_url,
+        # Signed copy to send before the candidate answers, e.g. by email.
+        'issued': issued,
+        'signed': issued or offer.can_download,
     }
 
 
-def render_offer_pdf(offer, base_url=None):
+def render_offer_pdf(offer, base_url=None, issued=False):
     """PDF bytes, or None when WeasyPrint cannot run."""
     try:
         from weasyprint import HTML
     except Exception as exc:  # ImportError, or OSError from the native libs
         logger.warning('WeasyPrint unavailable, serving HTML offer instead: %s', exc)
         return None
-    html = render_to_string('offers/letterhead.html', letterhead_context(offer, for_pdf=True))
+    html = render_to_string('offers/letterhead.html', letterhead_context(offer, for_pdf=True, issued=issued))
     try:
         return HTML(string=html, base_url=base_url).write_pdf()
     except Exception as exc:

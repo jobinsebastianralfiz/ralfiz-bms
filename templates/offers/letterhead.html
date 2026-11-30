@@ -30,6 +30,13 @@
     .terms { margin: 0 0 3mm 5mm; font-size: 8.8pt; line-height: 1.45; color: #1f2937; }
     .terms li { margin-bottom: .6mm; padding-left: 1mm; }
 
+    .tc-page { page-break-after: always; }
+    .tc-head { font-size: 14pt; font-weight: 800; color: #004aad; margin: 0 0 4mm; }
+    .tc-block { margin-bottom: 3.5mm; page-break-inside: avoid; }
+    .tc-title { font-size: 10pt; font-weight: 700; color: #004aad; margin: 0 0 1.2mm; }
+    .tc-list { margin: 0 0 2mm 5mm; font-size: 9.5pt; line-height: 1.5; color: #1f2937; }
+    .ofr-full .ofr-p { font-size: 10pt; line-height: 1.6; margin-bottom: 3mm; }
+    .ofr-full .tc-block .ofr-p { font-size: 9.5pt; line-height: 1.5; margin-bottom: 1.8mm; text-align: left; }
     .sign-grid { display: flex; gap: 14mm; margin-top: 4mm; page-break-inside: avoid; }
     .sign-cell { flex: 1; font-size: 8.5pt; color: #4b5563; }
     .sign-area { height: 17mm; display: flex; align-items: flex-end; gap: 3mm; }
@@ -62,10 +69,10 @@
   </div>
   {% endif %}
 
-  <div class="sheet">
+  <div class="sheet{% if offer.is_full %} ofr-full{% endif %}">
     {% include "pdf/_letterhead.html" with company=letterhead doc_title="OFFER LETTER" doc_number=offer.reference %}
 
-    {% if not offer.can_download %}
+    {% if not signed %}
     <div class="draft-note">Preview. The company signature and seal are added once the candidate accepts and you approve.</div>
     {% endif %}
 
@@ -74,35 +81,56 @@
         <div class="label">To</div>
         <div class="name">{{ offer.signed_name|default:offer.candidate_name }}</div>
         {% if offer.education_line %}<div class="edu">{{ offer.education_line }}</div>{% endif %}
+        {% if offer.address %}<div class="edu" style="white-space: pre-line;">{{ offer.address }}</div>{% endif %}
+        {% if offer.email %}<div class="edu">{{ offer.email }}</div>{% endif %}
         {% if offer.phone %}<div class="edu">{{ offer.phone }}</div>{% endif %}
       </div>
       <div class="meta">
         <div class="meta-row"><span>Reference</span><span>{{ offer.reference }}</span></div>
-        <div class="meta-row"><span>Date</span><span>{{ offer.sent_at|date:"d M Y" }}</span></div>
+        <div class="meta-row"><span>Date</span><span>{{ offer.date|date:"d M Y" }}</span></div>
         {% if offer.approved_at %}<div class="meta-row"><span>Approved</span><span>{{ offer.approved_at|date:"d M Y" }}</span></div>
         {% else %}<div class="meta-row"><span>Respond by</span><span>{{ offer.expires_at|date:"d M Y" }}</span></div>{% endif %}
       </div>
     </div>
 
-    <div class="ofr-subject">Subject: Offer of internship as <span>{{ offer.position }}</span></div>
+    <div class="ofr-subject">Subject: Offer of {{ offer.role_noun }} as <span>{{ offer.position }}</span></div>
 
     <p class="ofr-p">Dear {{ offer.first_name }},</p>
-    <p class="ofr-p">We are pleased to offer you an internship at <strong>{{ letterhead.company_name }}</strong> as
-      <strong>{{ offer.position }}</strong>. We were impressed by your interest and enthusiasm, and we look
-      forward to helping you build practical skills on real projects.</p>
+    {% include "offers/_parts.html" with parts=offer.intro_parts pc="ofr-p" ul="terms" %}
 
+    {% if not offer.is_full %}
     <div class="facts">
-      <div><div class="label">Position</div><div class="v">{{ offer.position }}</div></div>
-      <div><div class="label">Start date</div><div class="v">{{ offer.start_date|date:"d M Y" }}</div></div>
-      <div><div class="label">Duration</div><div class="v">{% if offer.duration_months %}{{ offer.duration_label }}{% if offer.end_date %}<div class="sub">until {{ offer.end_date|date:"d M Y" }}</div>{% endif %}{% else %}As agreed{% endif %}</div></div>
-      <div><div class="label">Work mode</div><div class="v">{{ offer.get_work_mode_display }}</div></div>
-      <div><div class="label">Location</div><div class="v">KIMS Avenue, Perinthalmanna</div></div>
-      <div><div class="label">{% if offer.money_mode == 'stipend' %}Stipend{% elif offer.money_mode == 'fee' %}Internship fee{% else %}Fee / stipend{% endif %}</div><div class="v">{{ offer.money_label }}</div></div>
+      {% for label, value, note in offer.facts %}<div><div class="label">{{ label }}</div><div class="v">{{ value }}{% if note %}<div class="sub">{{ note }}</div>{% endif %}</div></div>
+      {% endfor %}
     </div>
 
-    <p class="ofr-p">{{ offer.money_sentence }}</p>
+    {% if not offer.is_full %}<p class="ofr-p">{{ offer.money_sentence }}</p>{% endif %}
+    {% endif %}
 
-    {% if offer.term_lines %}
+    {% if offer.is_full %}
+    <div class="sign-cell" style="margin-top: 6mm; width: 80mm; page-break-inside: avoid;">
+      <div class="sign-area">
+        {% if signed %}
+        {% if sign.signature_src %}<img class="sig" src="{{ sign.signature_src }}" alt="Authorized signature">{% endif %}
+        {% if sign.seal_src %}<img class="seal" src="{{ sign.seal_src }}" alt="Company seal">{% endif %}
+        {% endif %}
+      </div>
+      <strong>{% firstof sign.signatory_name 'Authorized Signatory' %}</strong>
+      <span>{{ sign.signatory_designation }}</span>
+      <span>{{ letterhead.company_name }}</span>
+    </div>
+    <div class="tc-page"></div>
+    {% endif %}
+
+    {% if offer.term_blocks %}
+    <div class="tc-head">Terms and Conditions</div>
+    {% for block in offer.term_blocks %}
+    <div class="tc-block">
+      <h3 class="tc-title">{{ forloop.counter }}. {{ block.title }}</h3>
+      {% include "offers/_parts.html" with parts=block.parts pc="ofr-p" ul="tc-list" %}
+    </div>
+    {% endfor %}
+    {% elif offer.term_lines %}
     <div class="terms-head">Terms of this offer</div>
     <ol class="terms">
       {% for line in offer.term_lines %}<li>{{ line }}</li>{% endfor %}
@@ -110,14 +138,14 @@
     {% endif %}
 
     <p class="ofr-p">Please confirm your acceptance by <strong>{{ offer.expires_at|date:"d M Y" }}</strong>. Once we
-      approve your acceptance, you can download this letter and you will receive a link to complete your enrolment.
+      approve your acceptance, you can download this letter{% if not offer.is_employee %} and you will receive a link to complete your enrolment{% endif %}.
       We look forward to welcoming you to the team.</p>
 
     <div class="sign-grid">
       <div class="sign-cell">
         <div class="label">For {{ letterhead.company_name }}</div>
         <div class="sign-area">
-          {% if offer.can_download %}
+          {% if signed %}
           {% if sign.signature_src %}<img class="sig" src="{{ sign.signature_src }}" alt="Authorized signature">{% endif %}
           {% if sign.seal_src %}<img class="seal" src="{{ sign.seal_src }}" alt="Company seal">{% endif %}
           {% endif %}
@@ -131,7 +159,8 @@
         <div class="label">Accepted by the candidate</div>
         <div class="sign-area">
           {% if offer.signed_name %}<div class="sign-typed">{{ offer.signed_name }}</div>
-          {% else %}<div class="pending">Awaiting acceptance</div>{% endif %}
+          {% elif offer.accepted_offline %}<div class="pending">Accepted by email or in person</div>
+          {% elif issued %}{% else %}<div class="pending">Awaiting acceptance</div>{% endif %}
         </div>
         <div class="sign-line"></div>
         <strong>{{ offer.signed_name|default:offer.candidate_name }}</strong>

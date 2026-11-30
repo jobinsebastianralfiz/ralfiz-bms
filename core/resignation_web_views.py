@@ -10,7 +10,7 @@ from django.views.decorators.http import require_POST
 
 from employees.models import Certificate, CertificateTemplate, Employee
 from employees.resignation_models import ResignationRequest, default_resignation_expiry
-from employees.resignation_views import KINDS, letter_context, pdf_response
+from employees.resignation_views import KINDS, letter_context, letter_template, pdf_response
 
 from .enrolment_web_views import enrolment_admin
 
@@ -65,20 +65,38 @@ def resignation_detail(request, pk):
         'whatsapp': res.whatsapp_url(request),
         'approved_whatsapp': res.approved_whatsapp_url(request),
         'thanks_url': request.build_absolute_uri(res.thanks_path()),
-        'cert_templates': _cert_templates(),
+        'cert_templates': _cert_templates(res),
+        'no_due_statuses': ResignationRequest.NO_DUE_STATUSES,
+        'no_due_rows': _no_due_rows(res),
+        'no_dues_url': request.build_absolute_uri(res.no_dues_path()),
+        'no_dues_whatsapp': res.no_dues_whatsapp_url(request),
         'salutations': Certificate.SALUTATION_CHOICES,
     })
 
 
-def _cert_templates():
-    return CertificateTemplate.objects.filter(is_active=True, certificate_type='inter')
+def _cert_templates(res):
+    """Internship templates for interns, experience templates for employees."""
+    return CertificateTemplate.objects.filter(is_active=True, certificate_type=res.certificate_type)
+
+
+def _no_due_rows(res):
+    """The checklist, with what the app already knows is still open next to it."""
+    emp = res.employee
+    work = emp.work_assignments.exclude(status__in=('completed', 'cancelled')).count()
+    payroll = emp.payrolls.exclude(status='paid').count()
+    hints = {}
+    if work:
+        hints['handover'] = f'{work} open work assignment{"s" if work != 1 else ""}'
+    if payroll:
+        hints['pay'] = f'{payroll} payslip{"s" if payroll != 1 else ""} not marked paid'
+    return [dict(row, hint=hints.get(row['key'], '')) for row in res.no_due_rows]
 
 
 def _issue_from_post(request, res):
     """Issue the certificate from the approve / issue form. Returns an error or ''."""
-    template = _cert_templates().filter(pk=request.POST.get('cert_template') or None).first()
+    template = _cert_templates(res).filter(pk=request.POST.get('cert_template') or None).first()
     if template is None:
-        return 'Choose an internship certificate template.'
+        return f'Choose a template for the {res.certificate_label.lower()}.'
     salutation = request.POST.get('salutation', '')
     if salutation not in dict(Certificate.SALUTATION_CHOICES):
         return 'Choose Mr. or Ms. for the certificate.'
@@ -95,7 +113,7 @@ def resignation_preview(request, pk, kind):
     res = get_object_or_404(ResignationRequest, pk=pk)
     if kind not in KINDS or not res.submitted_at:
         return redirect('resignation_detail', pk=pk)
-    return render(request, 'resignations/letterhead.html',
+    return render(request, letter_template(kind),
                   letter_context(res, kind, pdf_url=f'/hr/resignations/{res.pk}/{kind}.pdf'))
 
 
@@ -121,7 +139,7 @@ def resignation_approve(request, pk):
         messages.error(request, 'The relieving date is before the joining date.')
         return redirect('resignation_detail', pk=pk)
     if request.POST.get('issue_certificate') and request.POST.get('salutation') not in dict(Certificate.SALUTATION_CHOICES):
-        messages.error(request, 'Choose Mr. or Ms. for the certificate, or untick "Also issue the internship certificate".')
+        messages.error(request, f'Choose Mr. or Ms. for the certificate, or untick "Also issue the {res.certificate_label.lower()}".')
         return redirect('resignation_detail', pk=pk)
     try:
         res.approve(request.user, relieving_date=relieving, note=request.POST.get('relieving_note', ''),
@@ -135,7 +153,7 @@ def resignation_approve(request, pk):
             if error:
                 messages.error(request, f'Certificate not issued: {error}')
             else:
-                messages.success(request, f'Internship certificate {res.certificate.certificate_number} issued.')
+                messages.success(request, f'{res.certificate_label} {res.certificate.certificate_number} issued.')
     return redirect('resignation_detail', pk=pk)
 
 
@@ -207,5 +225,28 @@ def resignation_issue_certificate(request, pk):
     if error:
         messages.error(request, error)
     else:
-        messages.success(request, f'Internship certificate {res.certificate.certificate_number} issued.')
+        messages.success(request, f'{res.certificate_label} {res.certificate.certificate_number} issued.')
+    return redirect('resignation_detail', pk=pk)
+
+
+@enrolment_admin
+@require_POST
+def resignation_no_dues(request, pk):
+    """Save the no-due checklist, or reopen one that was already signed."""
+    res = get_object_or_404(ResignationRequest.objects.select_related('employee'), pk=pk)
+    if request.POST.get('action') == 'reopen':
+        res.reopen_no_dues()
+        messages.success(request, f'No-due form reopened. {res.first_name} will need to sign it again.')
+        return redirect('resignation_detail', pk=pk)
+    rows = {key: (request.POST.get(f'status_{key}', ''), request.POST.get(f'remarks_{key}', ''))
+            for key, _ in ResignationRequest.NO_DUE_ITEMS}
+    try:
+        res.save_no_dues(rows, request.user)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    else:
+        if res.no_dues_ready:
+            messages.success(request, f'No-due form cleared. Send it to {res.first_name} to sign.')
+        else:
+            messages.success(request, f'No-due form saved, {len(res.no_dues_pending)} still pending.')
     return redirect('resignation_detail', pk=pk)

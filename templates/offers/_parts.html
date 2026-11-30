@@ -1,0 +1,2 @@
+{% for part in parts %}{% if part.items_list %}<ul class="{{ ul }}">{% for item in part.items_list %}<li>{{ item }}</li>{% endfor %}</ul>{% else %}<p class="{{ pc }}">{{ part.p }}</p>{% endif %}
+{% endfor %}

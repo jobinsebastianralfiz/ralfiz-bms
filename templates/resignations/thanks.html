@@ -11,10 +11,12 @@
   <link rel="icon" type="image/svg+xml" href="{% static 'favicon.svg' %}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Source+Serif+4:ital,wght@0,400;0,600;1,400;1,600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Source+Serif+4:ital,wght@0,400;0,600;1,400;1,600&display=swap" rel="stylesheet">
   {% endif %}
   <style>
     {% if for_pdf %}
+    @font-face { font-family: 'Poppins'; src: url({{ font_dir }}/Poppins-400.ttf); font-weight: 400; }
+    @font-face { font-family: 'Source Serif 4'; src: url({{ font_dir }}/SourceSerif4-400i.ttf); font-weight: 400; font-style: italic; }
     @font-face { font-family: 'Poppins'; src: url({{ font_dir }}/Poppins-500.ttf); font-weight: 500; }
     @font-face { font-family: 'Poppins'; src: url({{ font_dir }}/Poppins-600.ttf); font-weight: 600; }
     @font-face { font-family: 'Poppins'; src: url({{ font_dir }}/Poppins-700.ttf); font-weight: 700; }
@@ -62,16 +64,20 @@
     .brand-tile img { width: 100%; height: auto; display: block; }
     .brand-name { font-weight: 700; font-size: 13px; letter-spacing: .04em; }
     .brand-tag { font-size: 10.5px; opacity: .75; letter-spacing: .08em; text-transform: uppercase; }
+    .hero { text-align: center; padding: 26px 26px 78px; }
+    .brand { justify-content: center; text-align: left; }
+    .conf { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+    .eyebrow { position: relative; margin-top: 30px; font-size: 10.5px; font-weight: 600; letter-spacing: .26em; text-transform: uppercase; color: #fde68a; }
     .thanks {
-      position: relative; margin: 34px 0 0; font-family: 'Source Serif 4', Georgia, serif;
-      font-style: italic; font-weight: 400; font-size: 50px; line-height: 1; letter-spacing: -.01em;
+      position: relative; margin: 6px 0 0; font-family: 'Source Serif 4', Georgia, serif;
+      font-style: italic; font-weight: 400; font-size: 62px; line-height: 1.05; letter-spacing: -.02em;
     }
-    .name { position: relative; margin: 6px 0 0; font-weight: 800; font-size: 31px; line-height: 1.15; letter-spacing: -.01em; }
-    .chip {
-      position: relative; display: inline-block; margin-top: 16px; padding: 6px 14px; border-radius: 14px;
-      background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .28);
-      font-size: 12px; font-weight: 500;
-    }
+    .flourish { position: relative; display: block; width: 150px; height: 14px; margin: 4px auto 0; }
+    .name { position: relative; margin: 10px 0 0; font-weight: 700; font-size: 27px; line-height: 1.2; }
+    .role { position: relative; margin-top: 5px; font-size: 13px; font-weight: 400; opacity: .85; }
+    .medal { position: relative; width: 84px; height: 84px; margin: -54px auto 0; }
+    .medal svg { display: block; width: 84px; height: 84px; }
+    .tenure { text-align: center; margin: 8px 0 18px; font-size: 12px; font-weight: 600; color: var(--violet); }
     .curve { position: absolute; left: 0; right: 0; bottom: -1px; height: 30px; background: #fff; border-radius: 30px 30px 0 0; }
     .content { padding: 2px 30px 6px; }
     .dates { display: flex; align-items: center; gap: 12px; padding: 0 0 20px; border-bottom: 1px dashed #dbe3f0; }
@@ -124,9 +130,12 @@
   <article class="card">
     <header class="hero">
       <span class="orb a"></span><span class="orb b"></span><span class="orb c"></span>
-      <span class="spark" style="right: 34px; top: 92px;">&#10022;</span>
-      <span class="spark" style="right: 110px; top: 52px; font-size: 9px;">&#10022;</span>
-      <span class="spark" style="right: 70px; top: 178px; font-size: 11px;">&#10022;</span>
+      <svg class="conf" viewBox="0 0 430 330" preserveAspectRatio="none" aria-hidden="true">
+        <g fill="#fde68a"><circle cx="52" cy="112" r="3"/><circle cx="384" cy="148" r="4"/><circle cx="330" cy="36" r="2.5"/><rect x="28" y="212" width="11" height="4" rx="2" transform="rotate(35 33 214)"/><rect x="368" y="236" width="12" height="4" rx="2" transform="rotate(-30 374 238)"/></g>
+        <g fill="#f9a8d4"><circle cx="36" cy="60" r="4"/><circle cx="398" cy="88" r="3"/><rect x="62" y="172" width="11" height="4" rx="2" transform="rotate(-40 67 174)"/><rect x="346" y="106" width="11" height="4" rx="2" transform="rotate(25 351 108)"/></g>
+        <g fill="#93c5fd"><circle cx="88" cy="34" r="3"/><circle cx="64" cy="246" r="3.5"/><circle cx="352" cy="200" r="3"/><rect x="384" y="44" width="11" height="4" rx="2" transform="rotate(50 389 46)"/></g>
+        <g fill="#ffffff" fill-opacity=".85"><path d="M96 138l2.4 6.6 6.6 2.4-6.6 2.4-2.4 6.6-2.4-6.6-6.6-2.4 6.6-2.4z"/><path d="M322 148l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2z"/><path d="M392 196l1.6 4.4 4.4 1.6-4.4 1.6-1.6 4.4-1.6-4.4-4.4-1.6 4.4-1.6z"/></g>
+      </svg>
       <div class="brand">
         <div class="brand-tile"><img src="{{ letterhead.logo_data_uri }}" alt=""></div>
         <div>
@@ -134,13 +143,23 @@
           <div class="brand-tag">{{ letterhead.tagline }}</div>
         </div>
       </div>
+      <div class="eyebrow">With love from the team</div>
       <div class="thanks">Thank you,</div>
+      <svg class="flourish" viewBox="0 0 150 14" aria-hidden="true"><path d="M4 9C40 1 66 2 78 7s40 4 68-3" fill="none" stroke="#fde68a" stroke-width="2.4" stroke-linecap="round"/></svg>
       <div class="name">{{ res.name }}</div>
-      <div class="chip">{{ res.role_title }}{% if res.tenure_label %} &middot; {{ res.tenure_label }} with us{% endif %}</div>
+      <div class="role">{{ res.role_title }}</div>
       <div class="curve"></div>
     </header>
 
     <div class="content">
+      <div class="medal">
+        <svg viewBox="0 0 84 84" aria-hidden="true">
+          <defs><linearGradient id="mg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f472b6"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs>
+          <circle cx="42" cy="42" r="42" fill="#fff"/><circle cx="42" cy="42" r="35" fill="url(#mg)"/>
+          <path d="M42 59S24 48.500 24 36.800A9.800 9.800 0 0 1 42 31.500 9.800 9.800 0 0 1 60 36.800C60 48.500 42 59 42 59z" fill="#fff"/>
+        </svg>
+      </div>
+      <div class="tenure">{% if res.tenure_label %}{{ res.tenure_label }} with us{% else %}Part of the Ralfiz family{% endif %}</div>
       <div class="dates">
         <div class="date"><div class="date-k">Joined</div><div class="date-v">{{ employee.joining_date|date:"d M Y" }}</div></div>
         <div class="line"></div>
@@ -149,7 +168,7 @@
       <div class="note">
         <div class="quote">&ldquo;</div>
         <p{% if res.thanks_text|length > 420 %} class="long"{% endif %}>{{ res.thanks_text }}</p>
-        <div class="sign">With gratitude,<strong>Team {{ letterhead.company_name }}</strong></div>
+        <div class="sign">{% if sign.signature_src %}<img src="{{ sign.signature_src }}" alt="" style="display:block;height:38px;margin-bottom:2px;">{% endif %}With gratitude,<strong>Team {{ letterhead.company_name }}</strong></div>
       </div>
     </div>
 
@@ -183,7 +202,7 @@
   <nav class="below">
     <a href="{% url 'resignation_thanks_pdf' res.token %}">Download this card (PDF)</a>
     <a href="{% url 'relieving_letter_pdf' res.token %}">Relieving letter</a>
-    {% if res.has_certificate %}<a href="{% url 'resignation_certificate_pdf' res.token %}">Internship certificate</a>{% endif %}
+    {% if res.has_certificate %}<a href="{% url 'resignation_certificate_pdf' res.token %}">{{ res.certificate_label }}</a>{% endif %}
   </nav>
   {% endif %}
 </body>

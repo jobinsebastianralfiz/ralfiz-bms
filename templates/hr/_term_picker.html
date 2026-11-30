@@ -1,0 +1,117 @@
+<style>
+  .of-kinds { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+  .of-kind { flex: 1 1 180px; cursor: pointer; }
+  .of-kind input { position: absolute; opacity: 0; }
+  .of-kind span { display: flex; align-items: center; justify-content: center; gap: 0.6rem; padding: 0.9rem; border: 2px solid var(--border-color, #e2e8f0); border-radius: 12px; font-weight: 600; background: #fff; }
+  .of-kind input:checked + span { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; }
+  .of-kind input:focus-visible + span { outline: 2px solid #2563eb; outline-offset: 2px; }
+  .tp-row { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.35rem 0.5rem; border-radius: 10px; }
+  .tp-row:hover { background: #f8fafc; }
+  .tp-row > input[type=checkbox] { margin-top: 0.6rem; width: 17px; height: 17px; flex: 0 0 17px; }
+  .tp-body { flex: 1; min-width: 0; }
+  .tp-head { width: 100%; border: 1px solid transparent; background: transparent; border-radius: 8px; padding: 0.35rem 0.5rem 0; font: inherit; font-weight: 600; color: inherit; }
+  .tp-head:focus { border-color: #2563eb; background: #fff; outline: none; }
+  .tp-row.off .tp-head { color: #94a3b8; font-weight: 500; }
+  .tp-row textarea { width: 100%; min-width: 0; border: 1px solid transparent; background: transparent; border-radius: 8px; padding: 0.35rem 0.5rem; font: inherit; line-height: 1.45; resize: none; overflow: hidden; color: inherit; }
+  .tp-row textarea:hover { border-color: #e2e8f0; }
+  .tp-row textarea:focus { border-color: #2563eb; background: #fff; outline: none; }
+  .tp-row.off textarea { color: #94a3b8; }
+  .tp-row .tp-x { border: 0; background: none; color: #94a3b8; padding: 0.4rem; cursor: pointer; }
+  .tp-row .tp-x:hover { color: #dc2626; }
+  .tp-keep { font-size: 0.75rem; color: #64748b; white-space: nowrap; padding-top: 0.55rem; cursor: pointer; }
+  .tp-bar { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-top: 0.6rem; }
+  .tp-bar .tp-count { margin-left: auto; font-size: 0.85rem; color: #64748b; }
+  @media (max-width: 560px) { .tp-row { flex-wrap: wrap; } .tp-body { flex-basis: 70%; } .tp-keep { padding: 0 0 0 1.9rem; flex-basis: 100%; } }
+</style>
+<script>
+/* Tick-and-type list of terms: each row is a checkbox plus editable text. */
+function TermPicker(box, options) {
+  options = options || {};
+  var list = document.createElement('div');
+  var bar = document.createElement('div');
+  bar.className = 'tp-bar';
+  bar.innerHTML = '<button type="button" class="btn btn-ghost btn-sm" data-a="add"><i class="fas fa-plus"></i> Type my own term</button>'
+    + '<button type="button" class="btn btn-ghost btn-sm" data-a="all">Tick all</button>'
+    + '<button type="button" class="btn btn-ghost btn-sm" data-a="none">Untick all</button>'
+    + '<span class="tp-count"></span>';
+  box.appendChild(list);
+  box.appendChild(bar);
+
+  function grow(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; }
+  function rowEls() { return Array.prototype.slice.call(list.children); }
+  function count() {
+    var on = rowEls().filter(function (r) { return r.check.checked && r.text.value.trim(); }).length;
+    bar.querySelector('.tp-count').textContent = on + ' of ' + rowEls().length + ' ticked';
+  }
+  function add(data) {
+    var row = document.createElement('div');
+    row.className = 'tp-row' + (data.on ? '' : ' off');
+    row.check = document.createElement('input');
+    row.check.type = 'checkbox';
+    row.check.checked = !!data.on;
+    row.check.setAttribute('aria-label', 'Include this term');
+    row.text = document.createElement('textarea');
+    row.text.rows = 1;
+    row.text.maxLength = 4000;
+    row.text.value = data.text || '';
+    row.text.placeholder = 'Type the term here';
+    row.text.setAttribute('aria-label', 'Term text');
+    row.head = document.createElement('input');
+    row.head.type = 'text';
+    row.head.maxLength = 120;
+    row.head.value = data.title || '';
+    row.head.className = 'tp-head';
+    row.head.placeholder = 'Heading (optional)';
+    row.head.setAttribute('aria-label', 'Term heading');
+    var body = document.createElement('div');
+    body.className = 'tp-body';
+    if (data.title || data.own || !options.remember) body.appendChild(row.head);
+    body.appendChild(row.text);
+    row.appendChild(row.check);
+    row.appendChild(body);
+    if (options.remember && data.own) {
+      var label = document.createElement('label');
+      label.className = 'tp-keep';
+      row.keep = document.createElement('input');
+      row.keep.type = 'checkbox';
+      row.keep.checked = !!data.remember;
+      label.appendChild(row.keep);
+      label.appendChild(document.createTextNode(' Keep for next time'));
+      row.appendChild(label);
+    }
+    row.own = !!data.own;
+    if (!options.remember || data.own) {
+      var x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'tp-x';
+      x.innerHTML = '<i class="fas fa-trash"></i>';
+      x.setAttribute('aria-label', 'Remove this term');
+      x.onclick = function () { row.remove(); count(); };
+      row.appendChild(x);
+    }
+    row.check.onchange = function () { row.classList.toggle('off', !row.check.checked); count(); };
+    row.text.oninput = function () { grow(row.text); count(); };
+    row.head.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); row.text.focus(); } };
+    list.appendChild(row);
+    grow(row.text);
+    return row;
+  }
+  bar.onclick = function (e) {
+    var button = e.target.closest('button');
+    if (!button) return;
+    var action = button.getAttribute('data-a');
+    if (action === 'add') add({ on: true, own: true }).text.focus();
+    else rowEls().forEach(function (r) { r.check.checked = action === 'all'; r.check.onchange(); });
+    count();
+  };
+  window.addEventListener('resize', function () { rowEls().forEach(function (r) { grow(r.text); }); });
+  return {
+    load: function (rows) { list.innerHTML = ''; rows.forEach(add); count(); },
+    rows: function () {
+      return rowEls().map(function (r) {
+        return { title: r.head.value.trim(), text: r.text.value.trim(), on: r.check.checked, own: r.own, remember: !!(r.keep && r.keep.checked) };
+      });
+    }
+  };
+}
+</script>

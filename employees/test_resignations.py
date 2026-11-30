@@ -296,3 +296,107 @@ class ResignationCertificateTests(TestCase):
         self.assertEqual(self.res.default_salutation, 'Mr.')
         page = self.client.get(reverse('resignation_detail', args=[self.res.pk]))
         self.assertEqual(page.status_code, 200)
+
+
+class EmployeeExitTests(TestCase):
+    """Experience certificate and no-due form."""
+
+    def setUp(self):
+        from employees.models import CertificateTemplate
+        self.hr = User.objects.create_superuser('boss', 'boss@example.com', 'pw-123456')
+        user = User.objects.create_user('meera', first_name='Meera', last_name='Krishnan')
+        self.emp = Employee.objects.create(user=user, employee_id='EMP905', employment_type='fulltime',
+                                           role='employee', designation='Flutter Developer', phone='9876543210',
+                                           joining_date=date(2024, 6, 3), status='active', gender='female')
+        self.template = CertificateTemplate.objects.get(certificate_type='exp')  # seeded by migration 0054
+        self.res = ResignationRequest.objects.create(
+            employee=self.emp, status=ResignationRequest.STATUS_SUBMITTED, signed_name='Meera Krishnan',
+            reason_category='new_job', reason='Joining another company.',
+            last_working_day=date(2026, 11, 30), submitted_at=timezone.now())
+        self.client.force_login(self.hr)
+
+    def save_dues(self, **extra):
+        data = {f'status_{key}': 'cleared' for key, _ in ResignationRequest.NO_DUE_ITEMS}
+        data.update(extra)
+        self.client.post(reverse('resignation_no_dues', args=[self.res.pk]), data)
+        self.res.refresh_from_db()
+
+    def sign_dues(self, **extra):
+        data = {'signed_name': 'Meera Krishnan', 'agree': 'on'}
+        data.update(extra)
+        response = self.client.post(reverse('no_dues', args=[self.res.token]), data)
+        self.res.refresh_from_db()
+        return response
+
+    def test_experience_certificate_on_approval(self):
+        self.assertContains(self.client.get(reverse('resignation_detail', args=[self.res.pk])),
+                            'Also issue the experience certificate')
+        self.client.post(reverse('resignation_approve', args=[self.res.pk]),
+                         {'relieving_date': '2026-11-30', 'issue_certificate': 'on', 'salutation': 'Ms.',
+                          'cert_template': str(self.template.pk)})
+        self.res.refresh_from_db()
+        cert = self.res.certificate
+        self.assertIn('/exp/', cert.certificate_number)
+        body = cert.render_body_html()
+        self.assertIn('Flutter Developer', body)
+        self.assertIn('3rd June 2024', body)
+        self.assertIn('she carried out her', body)
+        self.assertNotIn('{', body)
+        self.assertIn('Experience certificate', self.res.approved_whatsapp_url().replace('%20', ' '))
+        self.assertContains(self.client.get(reverse('resignation_done', args=[self.res.token])),
+                            'Download experience certificate')
+
+    def test_intern_template_is_refused_for_an_employee(self):
+        from employees.models import CertificateTemplate
+        intern = CertificateTemplate.objects.create(name='I', certificate_type='inter', title='X', body_text='y')
+        self.client.post(reverse('resignation_approve', args=[self.res.pk]),
+                         {'relieving_date': '2026-11-30', 'issue_certificate': 'on', 'salutation': 'Ms.',
+                          'cert_template': str(intern.pk)})
+        self.res.refresh_from_db()
+        self.assertIsNone(self.res.certificate)
+
+    def test_no_dues_cannot_be_signed_while_something_is_pending(self):
+        self.save_dues(status_laptop='pending')
+        self.assertEqual([r['key'] for r in self.res.no_dues_pending], ['laptop'])
+        self.assertRedirects(self.sign_dues(), reverse('resignation_done', args=[self.res.token]))
+        self.assertFalse(self.res.no_dues_signed)
+
+    def test_no_dues_clear_sign_lock_reopen(self):
+        self.assertFalse(self.res.no_dues_ready)
+        self.save_dues(status_advances='na', remarks_laptop='MacBook Air returned')
+        self.assertTrue(self.res.no_dues_ready)
+        self.assertContains(self.client.get(reverse('resignation_detail', args=[self.res.pk])), 'Send to sign')
+        self.assertContains(self.client.get(reverse('no_dues', args=[self.res.token])), 'MacBook Air returned')
+        self.assertEqual(self.sign_dues(signed_name='', agree='').status_code, 400)
+        self.sign_dues()
+        self.assertTrue(self.res.no_dues_signed)
+        self.assertContains(self.client.get(reverse('no_dues', args=[self.res.token])), 'NO DUE FORM')
+
+        self.save_dues(remarks_laptop='changed after signing')
+        self.assertNotIn('changed after signing', str(self.res.no_dues))
+
+        self.client.post(reverse('resignation_no_dues', args=[self.res.pk]), {'action': 'reopen'})
+        self.res.refresh_from_db()
+        self.assertFalse(self.res.no_dues_signed or self.res.no_dues_ready)
+        self.assertIn('MacBook Air returned', str(self.res.no_dues))
+
+    def test_no_dues_shows_open_work_and_relieving_letter_mentions_it(self):
+        from employees.models import WorkAssignment
+        WorkAssignment.objects.create(title='Open job').assigned_to.add(self.emp)
+        self.assertContains(self.client.get(reverse('resignation_detail', args=[self.res.pk])),
+                            '1 open work assignment')
+        self.save_dues()
+        self.sign_dues()
+        self.client.post(reverse('resignation_approve', args=[self.res.pk]), {'relieving_date': '2026-11-30'})
+        self.res.refresh_from_db()
+        self.assertContains(self.client.get(reverse('relieving_letter', args=[self.res.token])),
+                            'no-due form has been signed')
+        self.assertIn('no-dues.pdf', self.res.approved_whatsapp_url())
+
+    def test_thank_you_note_is_not_the_intern_one(self):
+        self.assertNotIn('learned', self.res.default_thanks_note)
+
+    def test_only_hr_can_clear(self):
+        self.client.force_login(self.emp.user)
+        self.save_dues()
+        self.assertEqual(self.res.no_dues, [])

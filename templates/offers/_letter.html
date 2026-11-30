@@ -2,14 +2,14 @@
 The offer letter itself. Shared by the accept page, the HR preview and the
 downloadable copy so the wording can never drift between them.
 {% endcomment %}
-<p class="doc-eyebrow">Internship Offer</p>
+<p class="doc-eyebrow">{% if offer.is_employee %}Employment{% else %}Internship{% endif %} Offer</p>
 <h1 class="doc-title">Offer Letter</h1>
 <div class="doc-rule"></div>
 
 <div class="ofr-body">
   <div class="ofr-meta">
     <div>Ref: <strong>{{ offer.reference }}</strong></div>
-    <div>Date: <strong>{{ offer.sent_at|date:"d M Y" }}</strong></div>
+    <div>Date: <strong>{{ offer.date|date:"d M Y" }}</strong></div>
   </div>
 
   <div class="ofr-to">
@@ -18,25 +18,26 @@ downloadable copy so the wording can never drift between them.
     {% if offer.education_line %}<br>{{ offer.education_line }}{% endif %}
   </div>
 
-  <p class="ofr-subject">Subject: Offer of internship as {{ offer.position }}</p>
+  <p class="ofr-subject">Subject: Offer of {{ offer.role_noun }} as {{ offer.position }}</p>
 
   <p>Dear {{ offer.first_name }},</p>
-  <p>We are pleased to offer you an internship at <strong>{{ company.company_name }}</strong> as
-     <strong>{{ offer.position }}</strong>. We were impressed by your interest and enthusiasm, and we
-     look forward to helping you build practical skills on real projects.</p>
+  {% include "offers/_parts.html" with parts=offer.intro_parts pc="" ul="agr-list" %}
 
   <div class="kv-grid">
-    <div><label>Position</label>{{ offer.position }}</div>
-    <div><label>Start date</label>{{ offer.start_date|date:"d M Y" }}</div>
-    <div><label>Duration</label>{% if offer.duration_months %}{{ offer.duration_label }}{% if offer.end_date %}<div class="kv-sub">until {{ offer.end_date|date:"d M Y" }}</div>{% endif %}{% else %}As agreed{% endif %}</div>
-    <div><label>Work mode</label>{{ offer.get_work_mode_display }}</div>
-    <div><label>Location</label>KIMS Avenue, Perinthalmanna, Kerala</div>
-    <div><label>{% if offer.money_mode == 'stipend' %}Stipend{% elif offer.money_mode == 'fee' %}Internship fee{% else %}Fee / stipend{% endif %}</label>{{ offer.money_label }}</div>
+    {% for label, value, note in offer.facts %}<div><label>{{ label }}</label>{{ value }}{% if note %}<div class="kv-sub">{{ note }}</div>{% endif %}</div>
+    {% endfor %}
   </div>
 
-  <p>{{ offer.money_sentence }}</p>
+  {% if not offer.is_full %}<p>{{ offer.money_sentence }}</p>{% endif %}
 
-  {% if offer.term_lines %}
+  {% if offer.term_blocks %}
+  {% for block in offer.term_blocks %}
+  <section class="agr-section">
+    <div class="agr-section-head"><span class="agr-no">{{ forloop.counter }}</span><h2>{{ block.title }}</h2></div>
+    {% include "offers/_parts.html" with parts=block.parts pc="" ul="agr-list" %}
+  </section>
+  {% endfor %}
+  {% elif offer.term_lines %}
   <section class="agr-section">
     <div class="agr-section-head">
       <span class="agr-no">&bull;</span>
@@ -49,8 +50,7 @@ downloadable copy so the wording can never drift between them.
   {% endif %}
 
   <p>Please confirm your acceptance by <strong>{{ offer.expires_at|date:"d M Y" }}</strong>. Once we
-     approve your acceptance, you can download this letter and you will receive a link to complete
-     your enrolment.</p>
+     approve your acceptance, you can download this letter{% if not offer.is_employee %} and you will receive a link to complete your enrolment{% endif %}.</p>
   <p>We look forward to welcoming you to the team.</p>
 
   <div class="ofr-sign">

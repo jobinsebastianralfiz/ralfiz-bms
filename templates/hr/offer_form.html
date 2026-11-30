@@ -12,9 +12,27 @@
   </div>
 </div>
 
-<form method="post" style="max-width: 820px;">
+<form method="post" id="offer-form" style="max-width: 820px;">
   {% csrf_token %}
   {% if errors %}<div class="alert alert-danger mb-3">Please fix the highlighted fields.</div>{% endif %}
+
+  <div class="of-kinds mb-4" role="radiogroup" aria-label="Who is this offer for?">
+    {% for key, label in kinds %}
+    <label class="of-kind">
+      <input type="radio" name="kind" value="{{ key }}"{% if key == posted.kind %} checked{% elif not posted.kind and key == 'intern' %} checked{% endif %}>
+      <span><i class="fas {% if key == 'intern' %}fa-graduation-cap{% else %}fa-briefcase{% endif %}"></i> {{ label }}</span>
+    </label>
+    {% endfor %}
+  </div>
+
+  <div class="of-kinds mb-4" role="radiogroup" aria-label="Letter layout">
+    {% for key, label in layouts %}
+    <label class="of-kind">
+      <input type="radio" name="layout" value="{{ key }}"{% if key == posted.layout %} checked{% elif not posted.layout and key == 'short' %} checked{% endif %}>
+      <span><i class="fas {% if key == 'full' %}fa-file-lines{% else %}fa-file{% endif %}"></i> {{ label }}</span>
+    </label>
+    {% endfor %}
+  </div>
 
   <div class="card mb-4">
     <div class="card-header"><h3 class="card-title"><i class="fas fa-user"></i> Candidate</h3></div>
@@ -42,6 +60,11 @@
         </div>
       </div>
 
+      <div class="mb-3">
+        <label class="form-label" for="address">Address <span class="text-muted">(optional, printed on the letter)</span></label>
+        <textarea name="address" id="address" class="form-control" rows="2">{{ posted.address|default:'' }}</textarea>
+      </div>
+      <div data-kind="intern">
       <label class="d-flex align-items-center gap-2 mb-3" style="cursor: pointer;">
         <input type="checkbox" name="is_student" id="is_student" {% if posted.is_student %}checked{% endif %}>
         <span class="fw-medium">Candidate is a student</span>
@@ -71,6 +94,7 @@
             </div>
           </div>
         </div>
+      </div>
       </div>
     </div>
   </div>
@@ -102,13 +126,27 @@
             {% if errors.start_date %}<div class="text-sm text-danger mt-1">{{ errors.start_date }}</div>{% endif %}
           </div>
         </div>
-        <div class="col-4 col-sm-12" style="padding: 0 0.5rem;">
+        <div class="col-4 col-sm-12" style="padding: 0 0.5rem;" data-kind="employee">
+          <div class="mb-3">
+            <label class="form-label" for="employment_type">Employment</label>
+            <select name="employment_type" id="employment_type" class="form-control">
+              {% for key, label in employment_types %}<option value="{{ key }}"{% if key == posted.employment_type %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="col-4 col-sm-12" style="padding: 0 0.5rem;" data-kind="intern">
           <div class="mb-3">
             <label class="form-label" for="duration_months">Duration</label>
             <select name="duration_months" id="duration_months" class="form-control">
               <option value="">Not fixed</option>
               {% for n in durations %}<option value="{{ n }}"{% if posted.duration_months|stringformat:"s" == n|stringformat:"s" %} selected{% endif %}>{{ n }} month{{ n|pluralize }}</option>{% endfor %}
             </select>
+          </div>
+        </div>
+        <div class="col-4 col-sm-12" style="padding: 0 0.5rem;" data-kind="intern">
+          <div class="mb-3">
+            <label class="form-label" for="duration_text">Or type the duration</label>
+            <input type="text" name="duration_text" id="duration_text" class="form-control" maxlength="60" value="{{ posted.duration_text|default:'' }}" placeholder="e.g. 45 days">
           </div>
         </div>
         <div class="col-4 col-sm-12" style="padding: 0 0.5rem;">
@@ -119,7 +157,7 @@
             </select>
           </div>
         </div>
-        <div class="col-8 col-sm-12" style="padding: 0 0.5rem;">
+        <div class="col-8 col-sm-12" style="padding: 0 0.5rem;" data-kind="intern">
           <div class="mb-3">
             <label class="form-label" for="money_mode">Fee / stipend</label>
             <select name="money_mode" id="money_mode" class="form-control">
@@ -129,15 +167,51 @@
         </div>
         <div class="col-4 col-sm-12" style="padding: 0 0.5rem;" id="amount-field">
           <div class="mb-3">
-            <label class="form-label" for="amount">Amount per month (&#8377;)</label>
+            <label class="form-label" for="amount"><span id="amount-label">Amount per month</span> (&#8377;)</label>
             <input type="text" inputmode="decimal" name="amount" id="amount" class="form-control" value="{{ posted.amount|default:'' }}" placeholder="e.g. 750">
             {% if errors.amount %}<div class="text-sm text-danger mt-1">{{ errors.amount }}</div>{% endif %}
           </div>
         </div>
       </div>
+      <div class="row">
+        <div class="col-4 col-sm-12" style="padding: 0 0.5rem;" data-kind="employee">
+          <div class="mb-3">
+            <label class="form-label" for="probation_months">Probation (months)</label>
+            <input type="number" min="0" max="24" name="probation_months" id="probation_months" class="form-control" value="{{ posted.probation_months|default:'' }}" placeholder="None">
+          </div>
+        </div>
+        <div class="col-4 col-sm-12" style="padding: 0 0.5rem;">
+          <div class="mb-3">
+            <label class="form-label" for="notice_days">Notice period (days)</label>
+            <input type="number" min="0" max="180" name="notice_days" id="notice_days" class="form-control" value="{{ posted.notice_days|default:'' }}" placeholder="15">
+          </div>
+        </div>
+        <div class="col-4 col-sm-12" style="padding: 0 0.5rem;">
+          <div class="mb-3">
+            <label class="form-label" for="working_hours">Working hours <span class="text-muted">(optional)</span></label>
+            <input type="text" name="working_hours" id="working_hours" class="form-control" maxlength="120" value="{{ posted.working_hours|default:'' }}" placeholder="e.g. 10:00 AM to 4:00 PM, Monday to Friday">
+          </div>
+        </div>
+      </div>
       <div class="mb-3">
-        <label class="form-label" for="terms">Terms <span class="text-muted">(one per line)</span></label>
-        <textarea name="terms" id="terms" class="form-control" rows="9">{{ posted.terms|default:'' }}</textarea>
+        <label class="form-label" for="intro">Letter <span class="text-muted">(edit it freely; leave a blank line between paragraphs)</span></label>
+        <textarea name="intro" id="intro" class="form-control" rows="9">{{ posted.intro|default:'' }}</textarea>
+        <p class="text-sm text-muted mt-1 mb-0">These fill in by themselves, in the letter and in the terms: {% for p in placeholders %}<code>{{ '{' }}{{ p }}{{ '}' }}</code> {% endfor %}</p>
+      </div>
+      <div class="row">
+        <div class="col-6 col-sm-12" style="padding: 0 0.5rem;">
+          <div class="mb-3">
+            <label class="form-label" for="reference">Reference <span class="text-muted">(blank = automatic)</span></label>
+            <input type="text" name="reference" id="reference" class="form-control" maxlength="40" value="{{ posted.reference|default:'' }}" placeholder="e.g. HR/OFFR/2026/07">
+            {% if errors.reference %}<div class="text-sm text-danger mt-1">{{ errors.reference }}</div>{% endif %}
+          </div>
+        </div>
+        <div class="col-6 col-sm-12" style="padding: 0 0.5rem;">
+          <div class="mb-3">
+            <label class="form-label" for="letter_date">Date on the letter</label>
+            <input type="date" name="letter_date" id="letter_date" class="form-control" value="{{ posted.letter_date|default:'' }}">
+          </div>
+        </div>
       </div>
       <div class="mb-1">
         <label class="form-label" for="accept_days">Candidate must respond within</label>
@@ -152,11 +226,26 @@
     </div>
   </div>
 
+  <div class="card mb-4">
+    <div class="card-header"><h3 class="card-title"><i class="fas fa-list-check"></i> Terms and conditions</h3><a href="{% url 'offer_terms' %}" target="_blank" rel="noopener" class="text-sm">Edit the list</a></div>
+    <div class="card-body">
+      <p class="text-muted text-sm">Tick the terms for this offer. Click any heading or text to reword it for this person, or type your own. Start a line with "- " for a bullet.</p>
+      <div class="tp" id="term-picker"></div>
+      <noscript><p class="text-sm">One term per line:</p></noscript>
+      <textarea name="terms" id="terms" class="form-control" rows="9" aria-label="Terms, one per line">{{ posted.terms|default:'' }}</textarea>
+      <textarea name="remember_terms" id="remember_terms" style="display: none;"></textarea>
+    </div>
+  </div>
+
   <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> {% if offer %}Save changes{% else %}Create offer &amp; get link{% endif %}</button>
 </form>
 {% endblock %}
 
 {% block extra_js %}
+{% include 'hr/_term_picker.html' %}
+{{ term_library|json_script:"term-library" }}
+{{ letter_library|json_script:"letter-library" }}
+{{ current_terms|json_script:"current-terms" }}
 <script>
 (function () {
   var student = document.getElementById('is_student');
@@ -164,9 +253,63 @@
   student.addEventListener('change', function () { fields.hidden = !student.checked; });
   var mode = document.getElementById('money_mode');
   var amount = document.getElementById('amount-field');
-  function sync() { amount.style.display = mode.value === 'none' ? 'none' : ''; }
+  var form = document.getElementById('offer-form');
+  var library = JSON.parse(document.getElementById('term-library').textContent);
+  var terms = document.getElementById('terms');
+  var isFirst = {% if offer or errors %}false{% else %}true{% endif %};
+  var states = {};
+  var current = null;
+  function kind() { return form.querySelector('input[name="kind"]:checked').value; }
+
+  var letters = JSON.parse(document.getElementById('letter-library').textContent);
+  var saved = JSON.parse(document.getElementById('current-terms').textContent);
+  var intro = document.getElementById('intro');
+  function key() { return kind() + (form.querySelector('input[name="layout"]:checked').value === 'full' ? '_full' : ''); }
+  function same(a, b) { return (a.title || '') === (b.title || '') && a.text === b.text; }
+
+  // Start from what is already on the offer, then the rest of the library unticked.
+  function rowsFor(k, useSaved) {
+    if (!useSaved) return library[k].map(function (r) { return { title: r.title, text: r.text, on: r.on }; });
+    var extra = library[k].filter(function (r) {
+      return !saved.some(function (s) { return same(s, r) || (s.title && s.title === r.title); });
+    });
+    return saved.map(function (s) {
+      return { title: s.title, text: s.text, on: true, own: !library[k].some(function (r) { return same(s, r); }) };
+    }).concat(extra.map(function (r) { return { title: r.title, text: r.text, on: false }; }));
+  }
+  var picker = TermPicker(document.getElementById('term-picker'), { remember: true });
+  terms.style.display = "none";
+
+  function sync() {
+    var employee = kind() === 'employee';
+    var k = key();
+    Array.prototype.forEach.call(form.querySelectorAll('[data-kind]'), function (el) {
+      el.style.display = el.getAttribute('data-kind') === kind() ? '' : 'none';
+    });
+    amount.style.display = !employee && mode.value === 'none' ? 'none' : '';
+    document.getElementById('amount-label').textContent = employee ? 'Salary per month' : 'Amount per month';
+    document.getElementById('position').placeholder = employee ? 'e.g. Flutter Developer' : 'e.g. Flutter Developer Intern';
+    document.getElementById('notice_days').placeholder = employee ? '30' : '15';
+    if (current !== k) {
+      if (current) states[current] = { rows: picker.rows(), intro: intro.value };
+      var state = states[k];
+      picker.load(state ? state.rows : rowsFor(k, current === null && !isFirst));
+      if (state) intro.value = state.intro;
+      else if (current !== null || !intro.value.trim()) intro.value = letters[k];
+      current = k;
+    }
+  }
   mode.addEventListener('change', sync);
+  Array.prototype.forEach.call(form.querySelectorAll('input[name="kind"], input[name="layout"]'), function (r) { r.addEventListener('change', sync); });
   sync();
+  form.addEventListener('submit', function () {
+    var rows = picker.rows().filter(function (r) { return r.text; });
+    var on = rows.filter(function (r) { return r.on; });
+    var plain = on.every(function (r) { return !r.title && r.text.indexOf('\n') < 0; });
+    terms.value = on.map(function (r) { return plain ? r.text : '## ' + r.title + '\n' + r.text; }).join(plain ? '\n' : '\n\n');
+    document.getElementById('remember_terms').value = JSON.stringify(
+      rows.filter(function (r) { return r.remember; }).map(function (r) { return { title: r.title, text: r.text }; }));
+  });
 })();
 </script>
 {% endblock %}

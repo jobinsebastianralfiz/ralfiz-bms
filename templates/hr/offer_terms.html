@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block title %}Offer Terms - Ralfiz BMS{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Offer Terms</h1>
+    <p class="page-subtitle mb-0">The letter and terms you start from when writing an offer. Ticked terms are selected by default. Offers already sent do not change.</p>
+  </div>
+  <div class="page-actions">
+    <a href="{% url 'offer_list' %}" class="btn btn-ghost"><i class="fas fa-arrow-left"></i> Offer Letters</a>
+  </div>
+</div>
+<p class="text-sm text-muted">These fill in by themselves: {% for p in placeholders %}<code>{{ '{' }}{{ p }}{{ '}' }}</code> {% endfor %}</p>
+{% for g in groups %}
+<form method="post" class="card mb-4 terms-form" style="max-width: 900px;">
+  {% csrf_token %}
+  <input type="hidden" name="key" value="{{ g.key }}">
+  <input type="hidden" name="rows">
+  <div class="card-header"><h3 class="card-title">{{ g.label }}</h3></div>
+  <div class="card-body">
+    <label class="form-label" for="letter-{{ g.key }}">Letter</label>
+    <textarea name="letter" id="letter-{{ g.key }}" class="form-control mb-3" rows="6">{{ g.letter }}</textarea>
+    <label class="form-label">Terms and conditions</label>
+    <div class="tp"></div>
+    <div class="d-flex gap-2 mt-3" style="flex-wrap: wrap;">
+      <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Save</button>
+      <button type="submit" name="action" value="reset" class="btn btn-ghost" onclick="return confirm('Go back to the built-in wording? Your changes here are lost.')">Restore built-in wording</button>
+    </div>
+  </div>
+  {{ g.rows|json_script }}
+</form>
+{% endfor %}
+{% endblock %}
+
+{% block extra_js %}
+{% include 'hr/_term_picker.html' %}
+<script>
+Array.prototype.forEach.call(document.querySelectorAll('.terms-form'), function (form) {
+  var picker = TermPicker(form.querySelector('.tp'));
+  picker.load(JSON.parse(form.querySelector('script[type="application/json"]').textContent));
+  form.addEventListener('submit', function () { form.elements.rows.value = JSON.stringify(picker.rows()); });
+});
+</script>
+{% endblock %}

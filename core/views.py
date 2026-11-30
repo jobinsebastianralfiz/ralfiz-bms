@@ -8563,11 +8563,26 @@ def revoke_login(account):
     account.save(update_fields=['is_active', 'password'])
 
 
+def _approved_employee_offer(request):
+    """The accepted offer named by ?offer=, for people who may see offers."""
+    from employees.models import InternOffer
+    from .enrolment_web_views import can_manage_enrolments
+    import uuid as _uuid
+    try:
+        pk = _uuid.UUID(request.GET.get('offer', ''))
+    except ValueError:
+        return None
+    if not can_manage_enrolments(request.user):
+        return None
+    return InternOffer.objects.filter(pk=pk, kind='employee', status='approved').first()
+
+
 @login_required
 def emp_employee_create(request):
     """Create a new employee"""
     from employees.models import Employee
     from django.contrib.auth.models import User
+    from django.utils.dateparse import parse_date
 
     if request.method == 'POST':
         # Create or get User
@@ -8607,6 +8622,7 @@ def emp_employee_create(request):
             emergency_contact=request.POST.get('emergency_contact', ''),
             address=request.POST.get('address', ''),
             status='active',
+            joining_date=parse_date(request.POST.get('joining_date') or '') or timezone.localdate(),
             monthly_salary=request.POST.get('monthly_salary') or None,
             hourly_rate=request.POST.get('hourly_rate') or None,
         )
@@ -8622,7 +8638,17 @@ def emp_employee_create(request):
         'employment_types': Employee.EMPLOYMENT_TYPE_CHOICES,
         'roles': Employee.ROLE_CHOICES,
         'departments': Employee.DEPARTMENT_CHOICES,
+        'today': timezone.localdate(),
     }
+    offer = _approved_employee_offer(request)
+    if offer:
+        first, _, last = (offer.signed_name or offer.candidate_name).partition(' ')
+        context['prefill'] = {
+            'first_name': first, 'last_name': last, 'email': offer.email, 'phone': offer.phone,
+            'designation': offer.position, 'department': offer.department,
+            'employment_type': offer.employment_type, 'joining_date': offer.start_date.isoformat(),
+            'monthly_salary': str(offer.amount or ''),
+        }
     return render(request, 'hr/employee_create.html', context)
 
 

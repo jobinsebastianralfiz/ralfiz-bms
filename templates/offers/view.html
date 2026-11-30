@@ -1,6 +1,6 @@
 {% extends 'offers/_base.html' %}
 
-{% block title %}Internship Offer - {{ company.company_name }}{% endblock %}
+{% block title %}Offer Letter - {{ company.company_name }}{% endblock %}
 
 {% block body %}
 <main class="doc-main">
@@ -60,7 +60,7 @@
     </div>
     <div class="confirm-check {% if errors.agree %}has-error{% endif %}">
       <input type="checkbox" id="agree" name="agree" {% if posted.agree %}checked{% endif %}>
-      <label for="agree">I have read this offer and I accept the internship as {{ offer.position }} on the terms above.</label>
+      <label for="agree">I have read this offer and I accept the {{ offer.role_noun }} as {{ offer.position }} on the terms above.</label>
     </div>
     {% if errors.agree %}<div class="field-error" style="margin-top:-8px;margin-bottom:14px;">{{ errors.agree }}</div>{% endif %}
     <button type="submit" class="btn-submit">Accept the offer</button>

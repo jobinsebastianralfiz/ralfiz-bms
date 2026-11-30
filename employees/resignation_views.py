@@ -19,7 +19,10 @@ from .resignation_models import ResignationRequest
 logger = logging.getLogger(__name__)
 
 DOC = {'heading': 'Resignation Letter'}
-KINDS = {'letter': 'RESIGNATION', 'relieving': 'RELIEVING LETTER'}
+KINDS = {'letter': 'RESIGNATION', 'relieving': 'RELIEVING LETTER',
+         'no-dues': 'NO DUE FORM'}
+TEMPLATES = {'no-dues': 'resignations/no_dues_letterhead.html'}
+FILE_LABELS = {'letter': 'Resignation', 'relieving': 'Relieving-Letter', 'no-dues': 'No-Due-Certificate'}
 
 
 def _get(token):
@@ -97,6 +100,10 @@ def resignation_done(request, token):
 # The letters, on the blue letterhead
 # ---------------------------------------------------------------------------
 
+def letter_template(kind):
+    return TEMPLATES.get(kind, 'resignations/letterhead.html')
+
+
 def letter_context(res, kind, for_pdf=False, pdf_url=''):
     return {
         'res': res,
@@ -116,7 +123,7 @@ def render_resignation_pdf(res, kind, base_url=None):
     except Exception as exc:  # ImportError, or OSError from the native libs
         logger.warning('WeasyPrint unavailable, serving HTML letter instead: %s', exc)
         return None
-    html = render_to_string('resignations/letterhead.html', letter_context(res, kind, for_pdf=True))
+    html = render_to_string(letter_template(kind), letter_context(res, kind, for_pdf=True))
     try:
         return HTML(string=html, base_url=base_url).write_pdf()
     except Exception as exc:
@@ -125,8 +132,7 @@ def render_resignation_pdf(res, kind, base_url=None):
 
 
 def pdf_filename(res, kind):
-    label = 'Relieving-Letter' if kind == 'relieving' else 'Resignation'
-    return f'Ralfiz-{label}-{res.reference.replace("/", "-")}.pdf'
+    return f'Ralfiz-{FILE_LABELS[kind]}-{res.reference.replace("/", "-")}.pdf'
 
 
 def pdf_response(res, kind, request, disposition='attachment'):
@@ -183,6 +189,7 @@ def thanks_context(res, for_pdf=False):
         'letterhead': brand_letterhead(),
         'office': office_visit(),
         'for_pdf': for_pdf,
+        'sign': company_countersignature(for_pdf=True),
         'font_dir': (settings.BASE_DIR / 'static' / 'certificates' / 'fonts').as_uri(),
     }
 
@@ -196,7 +203,7 @@ def render_thanks_pdf(res, base_url=None):
     try:
         # The card is one sheet whose height follows the message: grow the
         # page until it all fits rather than letting the footer spill over.
-        for height in (228, 240, 255, 272, 292, 316, 345):
+        for height in range(200, 400, 5):
             context = thanks_context(res, for_pdf=True)
             context['page_height'] = height
             document = HTML(string=render_to_string('resignations/thanks.html', context),
@@ -228,8 +235,47 @@ def resignation_thanks_pdf(request, token):
     return response
 
 
+# ---------------------------------------------------------------------------
+# No-due form: cleared line by line by HR, then signed by the person
+# ---------------------------------------------------------------------------
+
+@require_http_methods(['GET', 'POST'])
+def no_dues(request, token):
+    res = _get(token)
+    if not res.no_dues_ready:
+        return redirect('resignation_done', token=token)
+    if res.no_dues_signed:
+        return render(request, letter_template('no-dues'),
+                      letter_context(res, 'no-dues', pdf_url=f'/resign/{res.token}/no-dues.pdf'))
+    errors, posted = {}, {}
+    if request.method == 'POST':
+        posted = request.POST.dict()
+        name = (posted.get('signed_name') or '').strip()
+        if not name:
+            errors['signed_name'] = 'Type your full name to sign.'
+        if posted.get('agree') != 'on':
+            errors['agree'] = 'Please confirm the declaration.'
+        if not errors:
+            res.no_dues_signed_name = name[:200]
+            res.no_dues_signed_at = timezone.now()
+            res.no_dues_ip = _client_ip(request)
+            res.save(update_fields=['no_dues_signed_name', 'no_dues_signed_at', 'no_dues_ip', 'updated_at'])
+            return redirect('no_dues', token=token)
+    return render(request, 'resignations/no_dues_form.html', {
+        'res': res, 'doc': {'heading': 'No Due Form'}, 'employee': res.employee, 'rows': res.no_due_rows,
+        'errors': errors, 'posted': posted, 'today': timezone.localdate(),
+    }, status=400 if errors else 200)
+
+
+def no_dues_pdf(request, token):
+    res = _get(token)
+    if not (res.no_dues_ready and res.no_dues_signed):
+        return redirect('resignation_done', token=token)
+    return pdf_response(res, 'no-dues', request) or redirect('no_dues', token=token)
+
+
 def resignation_certificate_pdf(request, token):
-    """The internship certificate issued with the resignation, if there is one."""
+    """The internship or experience certificate issued with the resignation, if there is one."""
     res = _get(token)
     if not (res.can_download and res.has_certificate):
         return redirect('resignation_done', token=token)

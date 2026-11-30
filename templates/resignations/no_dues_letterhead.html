@@ -1,0 +1,104 @@
+{% load money %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>No Due Certificate - {{ res.reference }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+{% include "pdf/_letterhead_style.html" %}
+
+{% include "resignations/_letter_style.html" %}
+    .due { width: 100%; border-collapse: collapse; margin: 1mm 0 5mm; }
+    .due th { background: #004aad; color: #fff; text-align: left; font-size: 8pt; font-weight: 600; letter-spacing: .04em; padding: 2mm 3mm; }
+    .due td { font-size: 9pt; padding: 2mm 3mm; border-bottom: .2mm solid #dbe5f3; color: #1f2937; vertical-align: top; line-height: 1.4; }
+    .due tr:nth-child(even) td { background: #f3f7fd; }
+    .due .no { width: 9mm; }
+    .due td.no { color: #64748b; }
+    .due .st { width: 30mm; font-weight: 600; white-space: nowrap; }
+    .due .st.cleared { color: #15803d; }
+    .due .st.na { color: #64748b; font-weight: 500; }
+    .due .st.pending { color: #b45309; }
+    .due .rm { width: 52mm; }
+    .due td.rm { color: #4b5563; }
+    .sign-grid { margin-top: 5mm; }
+  </style>
+</head>
+<body>
+  {% if not for_pdf %}
+  <div class="download-bar no-print">
+    <div class="download-bar-title">No due certificate - {{ res.reference }}</div>
+    <div class="download-bar-actions">
+      <button type="button" class="download-btn secondary" onclick="window.print()">Print</button>
+      {% if pdf_url %}<a href="{{ pdf_url }}" class="download-btn">Download PDF</a>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="sheet">
+    {% include "pdf/_letterhead.html" with company=letterhead doc_title=doc_title doc_number=res.reference %}
+
+    {% if not res.no_dues_signed %}
+    <div class="draft-note">Preview. This becomes final once every line is cleared and {{ res.first_name }} has signed it.</div>
+    {% endif %}
+
+    <div class="ltr-row">
+      <div class="ltr-to">
+        <div class="label">Issued to</div>
+        <div class="name">{{ res.name }}</div>
+        <div class="sub">Employee ID {{ employee.employee_id }}</div>
+      </div>
+      <div class="meta">
+        <div class="meta-row"><span>Reference</span><span>{{ res.reference }}</span></div>
+        <div class="meta-row"><span>Date</span><span>{% now "d M Y" as today %}{% firstof res.no_dues_signed_at|date:"d M Y" res.no_dues_at|date:"d M Y" today %}</span></div>
+      </div>
+    </div>
+
+    <div class="facts">
+      <div><div class="label">{% if res.is_intern %}Internship{% else %}Designation{% endif %}</div><div class="v">{{ res.role_title }}</div></div>
+      <div><div class="label">Joined</div><div class="v">{{ employee.joining_date|date:"d M Y" }}</div></div>
+      <div><div class="label">Last working day</div><div class="v">{{ res.final_date|date:"d M Y" }}</div></div>
+    </div>
+
+    {% if res.no_dues_ready %}<p class="ltr-p">This is to certify that <strong>{{ res.name }}</strong> has completed the exit formalities of
+      <strong>{{ letterhead.company_name }}</strong>. Each item below has been checked and, apart from any remarks shown, no dues are pending.</p>{% endif %}
+
+    <table class="due">
+      <thead><tr><th class="no">#</th><th>Item</th><th class="st">Status</th><th class="rm">Remarks</th></tr></thead>
+      <tbody>
+        {% for row in res.no_due_rows %}{% if row.key != 'other' or row.remarks %}
+        <tr><td class="no">{{ forloop.counter }}</td><td>{{ row.label }}</td><td class="st {{ row.status }}">{{ row.status_label }}</td><td class="rm">{{ row.remarks|default:"-" }}</td></tr>
+        {% endif %}{% endfor %}
+      </tbody>
+    </table>
+
+    <p class="ltr-p" style="font-size: 9.5pt;"><strong>Declaration.</strong> I confirm that the items above are correct. I have returned all company property
+      in my possession and, apart from any remarks shown, nothing is due from me to the company or from the company to me.</p>
+
+    <div class="sign-grid">
+      <div class="sign-cell">
+        <div class="label">Signed by</div>
+        <div class="sign-area"><div class="sign-typed">{{ res.no_dues_signed_name }}</div></div>
+        <div class="sign-line"></div>
+        <strong>{{ res.name }}</strong>
+        <span>{% if res.no_dues_signed %}Signed electronically on {{ res.no_dues_signed_at|date:"d M Y, g:i a" }}{% else %}Not signed yet{% endif %}</span>
+      </div>
+      <div class="sign-cell">
+        <div class="label">For {{ letterhead.company_name }}</div>
+        <div class="sign-area">
+          {% if res.no_dues_signed and res.no_dues_ready %}
+          {% if sign.signature_src %}<img class="sig" src="{{ sign.signature_src }}" alt="Authorized signature">{% endif %}
+          {% if sign.seal_src %}<img class="seal" src="{{ sign.seal_src }}" alt="Company seal">{% endif %}
+          {% endif %}
+        </div>
+        <div class="sign-line"></div>
+        <strong>{% firstof sign.signatory_name 'Authorized Signatory' %}</strong>
+        <span>{{ sign.signatory_designation }}</span>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

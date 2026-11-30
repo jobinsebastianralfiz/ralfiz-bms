@@ -178,3 +178,156 @@ class OfferTests(TestCase):
     def test_end_date(self):
         offer = self.create(start_date='2026-11-30', duration_months='3')
         self.assertEqual(offer.end_date.isoformat(), '2027-02-27')
+
+
+class EmployeeOfferTests(TestCase):
+    def setUp(self):
+        self.hr = User.objects.create_superuser('boss', 'boss@example.com', 'pw-123456')
+        self.client.force_login(self.hr)
+
+    def create(self, **overrides):
+        data = offer_data(kind='employee', employment_type='fulltime', position='Flutter Developer',
+                          amount='35000', probation_months='3', notice_days='30', money_mode='none')
+        data.update(overrides)
+        self.response = self.client.post(reverse('offer_new'), data)
+        return InternOffer.objects.order_by('-created_at').first()
+
+    def test_employee_letter(self):
+        offer = self.create(working_hours='9:30 am to 6 pm')
+        self.assertEqual((offer.money_mode, offer.is_student, offer.duration_months), ('salary', False, None))
+        self.client.logout()
+        page = self.client.get(reverse('offer_view', args=[offer.token]))
+        for text in ('Offer of employment as Flutter Developer', '₹35,000 per month', '₹4,20,000 per year',
+                     'Probation', '30 days', '9:30 am to 6 pm', 'I accept the employment'):
+            self.assertContains(page, text)
+        self.assertNotContains(page, 'nternship')
+        self.assertIn('employment', offer.whatsapp_url())
+
+    def test_salary_is_required(self):
+        self.assertIsNone(self.create(amount=''))
+        self.assertContains(self.response, 'Enter the monthly salary.')
+
+    def test_accept_approve_then_add_employee_prefilled(self):
+        offer = self.create(intro='Welcome to the mobile team.')
+        self.client.logout()
+        self.client.post(reverse('offer_view', args=[offer.token]),
+                         {'decision': 'accept', 'signed_name': 'Anjali Menon', 'agree': 'on'})
+        self.client.force_login(self.hr)
+        self.client.post(reverse('offer_approve', args=[offer.pk]), {'create_enrolment': 'on'})
+        offer.refresh_from_db()
+        self.assertEqual(offer.status, InternOffer.STATUS_APPROVED)
+        self.assertIsNone(offer.enrolment)
+        self.assertEqual(offer.body_hash, offer.compute_body_hash())
+        self.assertContains(self.client.get(reverse('offer_copy', args=[offer.token])), 'Welcome to the mobile team.')
+        self.assertContains(self.client.get(reverse('offer_detail', args=[offer.pk])), 'Add as employee')
+        form = self.client.get(reverse('emp_employee_create'), {'offer': str(offer.pk)})
+        self.assertEqual(form.context['prefill']['designation'], 'Flutter Developer')
+        self.client.post(reverse('emp_employee_create'), {'username': 'anjali', 'joining_date': '2026-12-01'})
+        self.assertEqual(str(Employee.objects.get(user__username='anjali').joining_date), '2026-12-01')
+
+    def test_own_term_is_kept_in_the_right_library(self):
+        from employees.models import OfferSettings
+        self.create(terms='Be kind.', remember_terms='[{"title": "", "text": "Be kind."}]')
+        settings = OfferSettings.get()
+        self.assertIn({'title': '', 'text': 'Be kind.', 'on': False}, settings.library('employee'))
+        self.assertNotIn('Be kind.', [r['text'] for r in settings.library('intern')])
+
+    def test_terms_page_saves_and_restores(self):
+        from employees.models import OfferSettings
+        url = reverse('offer_terms')
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.client.post(url, {'key': 'intern', 'rows': '[{"text": "A", "on": true}, {"text": "a"}, {"text": " "}]'})
+        self.assertEqual(OfferSettings.get().library('intern'), [{'title': '', 'text': 'A', 'on': True}])
+        self.client.post(url, {'key': 'intern', 'rows': '[]', 'action': 'reset'})
+        self.assertGreater(len(OfferSettings.get().library('intern')), 5)
+        self.client.post(url, {'key': 'intern', 'rows': 'not json'})
+
+    def test_intern_fingerprint_did_not_change_shape(self):
+        offer = self.create(kind='intern', money_mode='none')
+        self.assertNotIn('kind', offer.content_snapshot())
+
+
+class FullLetterTests(TestCase):
+    """The multi-page letter with headed terms, and emailing it."""
+
+    def setUp(self):
+        self.hr = User.objects.create_superuser('boss', 'boss@example.com', 'pw-123456')
+        self.client.force_login(self.hr)
+
+    def create(self, **overrides):
+        from employees import offer_presets as presets
+        data = offer_data(layout='full', kind='intern', money_mode='none', email='amal@example.com',
+                          position='Jr. Python Developer Intern', duration_text='45 days', notice_days='15',
+                          working_hours='10:00 AM to 4:00 PM, Monday to Friday', reference='HR/OFFR/2026/07',
+                          letter_date='2026-05-24', address='Moorkkanad, Malappuram', intro=presets.LETTERS['intern_full'],
+                          terms='\n\n'.join(f"## {t['title']}\n{t['text']}" for t in presets.TERMS['intern_full'] if t['on']))
+        data.update(overrides)
+        self.response = self.client.post(reverse('offer_new'), data)
+        return InternOffer.objects.order_by('-created_at').first()
+
+    def test_full_letter_fills_every_placeholder(self):
+        for url in ('offer_preview', 'offer_view'):
+            InternOffer.objects.all().delete()
+            offer = self.create()
+            page = self.client.get(reverse(url, args=[offer.token if url == 'offer_view' else offer.pk]))
+            for text in ('HR/OFFR/2026/07', '24 May 2026', '45 days', '10:00 AM to 4:00 PM', 'Long-Term Association',
+                         'no stipend', 'notice period of 15 days', '<li>Two recent passport-size photographs</li>'):
+                self.assertContains(page, text)
+            self.assertNotContains(page, '{working_hours}')
+            self.assertNotContains(page, '##')
+        self.assertEqual(len(offer.term_blocks), 9)
+
+    def test_every_preset_has_only_known_placeholders(self):
+        import re
+        from employees import offer_presets as presets
+        text = ' '.join(presets.LETTERS.values()) + str(presets.TERMS)
+        self.assertLessEqual(set(re.findall(r'\{(\w+)\}', text)), set(presets.PLACEHOLDERS))
+
+    def test_typed_text_is_escaped(self):
+        offer = self.create(terms='## <b>X</b>\n<script>bad()</script>')
+        self.assertNotContains(self.client.get(reverse('offer_preview', args=[offer.pk])), '<script>bad')
+
+    def test_duplicate_reference_is_refused(self):
+        self.create()
+        self.create()
+        self.assertEqual(InternOffer.objects.count(), 1)
+        self.assertContains(self.response, 'already uses this reference')
+
+    def test_email_sends_the_letter(self):
+        from unittest.mock import patch
+        from django.core import mail
+        from core.models import CompanySettings
+        offer = self.create()
+        url = reverse('offer_email', args=[offer.pk])
+        body = {'to': 'amal@example.com', 'subject': 'Offer', 'body': offer.email_body()}
+        self.client.post(url, body)
+        self.assertEqual(len(mail.outbox), 0)  # SMTP not set up
+        company = CompanySettings.get_settings()
+        company.smtp_host, company.smtp_user = 'smtp.example.com', 'hr@example.com'
+        company.save()
+        connection = mail.get_connection('django.core.mail.backends.locmem.EmailBackend')
+        with patch('core.offer_web_views.render_offer_pdf', return_value=b'%PDF') as render, \
+                patch('django.core.mail.get_connection', return_value=connection):
+            self.client.post(url, body)
+        self.assertTrue(render.call_args.kwargs['issued'])
+        self.assertEqual(mail.outbox[0].attachments[0][2], 'application/pdf')
+        self.assertIn('Jr. Python Developer Intern', mail.outbox[0].body)
+        self.assertIn(offer.public_path(), mail.outbox[0].body)
+        offer.refresh_from_db()
+        self.assertIsNotNone(offer.emailed_at)
+
+    def test_accepted_by_reply(self):
+        offer = self.create()
+        self.client.post(reverse('offer_accept_offline', args=[offer.pk]))
+        self.client.post(reverse('offer_approve', args=[offer.pk]), {})
+        offer.refresh_from_db()
+        self.assertEqual(offer.status, InternOffer.STATUS_APPROVED)
+        self.assertContains(self.client.get(reverse('offer_copy', args=[offer.token])), 'Accepted by email or in person')
+        self.assertEqual(self.client.get(reverse('offer_detail', args=[offer.pk])).status_code, 200)
+
+    def test_saved_wording_is_used(self):
+        self.client.post(reverse('offer_terms'), {'key': 'intern_full', 'letter': 'Our own letter.',
+                                                  'rows': '[{"title": "T", "text": "- a\\n- b", "on": true}]'})
+        page = self.client.get(reverse('offer_new'))
+        self.assertEqual(page.context['letter_library']['intern_full'], 'Our own letter.')
+        self.assertEqual(page.context['term_library']['intern_full'][0]['title'], 'T')

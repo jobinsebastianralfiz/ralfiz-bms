@@ -96,6 +96,16 @@ class ResignationRequest(models.Model):
     certificate = models.OneToOneField('employees.Certificate', on_delete=models.SET_NULL, null=True,
                                        blank=True, related_name='resignation')
 
+    # ---- No-due form: HR clears each line, then the person signs it ----
+    no_dues = models.JSONField(default=list, blank=True,
+                               help_text='[{key, label, status, remarks}] - the clearance checklist')
+    no_dues_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='no_dues_cleared')
+    no_dues_at = models.DateTimeField(null=True, blank=True, help_text='When every line was cleared')
+    no_dues_signed_name = models.CharField(max_length=200, blank=True)
+    no_dues_signed_at = models.DateTimeField(null=True, blank=True)
+    no_dues_ip = models.GenericIPAddressField(null=True, blank=True)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -193,6 +203,10 @@ class ResignationRequest(models.Model):
 
     @property
     def default_thanks_note(self):
+        if not self.is_intern:
+            return (f'Thank you for everything you gave to Ralfiz, {self.first_name}: your hard work, your '
+                    'dedication and the care you put into every project. You helped shape what we are today, '
+                    'and the team will miss you. We wish you every success in the road ahead.')
         return (f'Thank you for everything you brought to Ralfiz, {self.first_name}: your effort, your ideas '
                 'and your good company. It has been a real pleasure having you on the team. We are proud of '
                 'what you learned and built here, and we cannot wait to see where you go next.')
@@ -248,6 +262,94 @@ class ResignationRequest(models.Model):
         self.approved_by = by
         self.approved_at = timezone.now()
         self.save()
+
+    # ---- No-due form ----
+    NO_DUE_STATUSES = [('pending', 'Pending'), ('cleared', 'Cleared'), ('na', 'Not applicable')]
+
+    NO_DUE_ITEMS = [
+        ('handover', 'Work, code and documents handed over'),
+        ('laptop', 'Laptop, charger and accessories returned'),
+        ('id_card', 'ID card, keys and access cards returned'),
+        ('accounts', 'Email, GitHub, server and tool access removed'),
+        ('data', 'Company and client data returned or deleted'),
+        ('advances', 'Advances, loans and expense claims settled'),
+        ('pay', 'Final salary and leave balance settled'),
+        ('other', 'Anything else'),
+    ]
+    NO_DUE_INTERN_LABELS = {
+        'pay': 'Stipend settled',
+        'advances': 'Internship fee and advances settled',
+        'handover': 'Project work, code and documents handed over',
+    }
+
+    @property
+    def no_due_rows(self):
+        """Every checklist line with what HR has saved against it so far."""
+        saved = {row.get('key'): row for row in self.no_dues or []}
+        status_labels = dict(self.NO_DUE_STATUSES)
+        rows = []
+        for key, label in self.NO_DUE_ITEMS:
+            if self.is_intern:
+                label = self.NO_DUE_INTERN_LABELS.get(key, label)
+            row = saved.get(key, {})
+            # 'Anything else' is usually empty, so it never holds the form up.
+            status = row.get('status') or ('na' if key == 'other' else 'pending')
+            rows.append({'key': key, 'label': row.get('label') or label, 'status': status,
+                         'status_label': status_labels.get(status, status), 'remarks': row.get('remarks', '')})
+        return rows
+
+    @property
+    def no_dues_pending(self):
+        return [row for row in self.no_due_rows if row['status'] == 'pending']
+
+    @property
+    def can_clear_dues(self):
+        return self.status in (self.STATUS_SUBMITTED, self.STATUS_APPROVED) and not self.no_dues_signed_at
+
+    @property
+    def no_dues_ready(self):
+        """Cleared by HR, so the person can read and sign it."""
+        return (self.status in (self.STATUS_SUBMITTED, self.STATUS_APPROVED)
+                and bool(self.no_dues_at) and not self.no_dues_pending)
+
+    @property
+    def no_dues_signed(self):
+        return bool(self.no_dues_signed_at)
+
+    def save_no_dues(self, rows, by):
+        """Store the checklist. `rows` maps key -> (status, remarks)."""
+        if not self.can_clear_dues:
+            raise ValueError('The no-due form can be filled after the resignation is signed, '
+                             'and is locked once the person has signed it.')
+        statuses = dict(self.NO_DUE_STATUSES)
+        saved = []
+        for row in self.no_due_rows:
+            status, remarks = rows.get(row['key'], ('', ''))
+            saved.append({'key': row['key'], 'label': row['label'],
+                          'status': status if status in statuses else row['status'],
+                          'remarks': (remarks or '').strip()[:120]})
+        self.no_dues = saved
+        cleared = not self.no_dues_pending
+        self.no_dues_by = by if cleared else None
+        self.no_dues_at = timezone.now() if cleared else None
+        self.save(update_fields=['no_dues', 'no_dues_by', 'no_dues_at', 'updated_at'])
+
+    def reopen_no_dues(self):
+        self.no_dues_signed_name = ''
+        self.no_dues_signed_at = self.no_dues_ip = None
+        self.no_dues_by = self.no_dues_at = None
+        self.save(update_fields=['no_dues_signed_name', 'no_dues_signed_at', 'no_dues_ip',
+                                 'no_dues_by', 'no_dues_at', 'updated_at'])
+
+    @property
+    def certificate_type(self):
+        if self.certificate_id:
+            return self.certificate.certificate_type
+        return 'inter' if self.is_intern else 'exp'
+
+    @property
+    def certificate_label(self):
+        return 'Experience certificate' if self.certificate_type == 'exp' else 'Internship certificate'
 
     @property
     def has_certificate(self):
@@ -340,6 +442,19 @@ class ResignationRequest(models.Model):
             'Our office doors are always open. Drop by any time!'
         )
 
+    def no_dues_path(self):
+        return f'/resign/{self.token}/no-dues/'
+
+    def no_dues_whatsapp_url(self, request=None):
+        if not self.no_dues_ready or self.no_dues_signed:
+            return ''
+        link = request.build_absolute_uri(self.no_dues_path()) if request else self.no_dues_path()
+        return self._wa(
+            f'Hi {self.first_name},\n\n'
+            'Your no-due form from Ralfiz Technologies is ready. Please check it and sign here:\n'
+            f'{link}\n\nThank you.'
+        )
+
     def _wa(self, message):
         digits = self.employee.whatsapp_number
         return f'https://wa.me/{digits}?text={quote(message)}' if digits else ''
@@ -358,15 +473,17 @@ class ResignationRequest(models.Model):
         def link(path):
             return request.build_absolute_uri(path) if request else path
 
-        certificate = (f'🎓 Internship certificate:\n{link(f"/resign/{self.token}/certificate.pdf")}\n\n'
+        certificate = (f'🎓 {self.certificate_label}:\n{link(f"/resign/{self.token}/certificate.pdf")}\n\n'
                        if self.has_certificate else '')
+        no_dues = (f'✅ No-due certificate:\n{link(f"/resign/{self.token}/no-dues.pdf")}\n\n'
+                   if self.no_dues_signed else '')
         return self._wa(
             f'Hi {self.first_name},\n\n'
             'Your resignation has been accepted. Your relieving date is '
             f'*{self.final_date:%d %b %Y}*.\n\n'
             f'📄 Relieving letter:\n{link(f"/resign/{self.token}/relieving.pdf")}\n\n'
             f'📝 Your signed resignation:\n{link(f"/resign/{self.token}/letter.pdf")}\n\n'
-            f'{certificate}'
+            f'{certificate}{no_dues}'
             'Thank you for your time with us, and all the best for what comes next!\n'
             'Team Ralfiz Technologies'
         )

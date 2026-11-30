@@ -1,10 +1,14 @@
-"""Internship offer letters, sent before enrolment.
+"""Offer letters for interns and employees.
 
 HR fills in the position, dates and money, and the candidate (who has no login
 or Employee record yet) gets a personal link to read and accept the offer. HR
 then approves the acceptance, which unlocks the countersigned copy for the
 candidate to download and, optionally, creates their enrolment link so the
-same person moves straight on to the enrolment form.
+same person moves straight on to the enrolment form. An approved employee offer
+opens the Add Employee form prefilled instead.
+
+Terms are picked from a library HR edits at /hr/offers/terms/ (OfferSettings)
+and can be reworded or added to on each offer; the offer stores its own copy.
 """
 import calendar
 import hashlib
@@ -19,23 +23,45 @@ from django.contrib.auth.models import User
 from django.db import models
 from django.utils import timezone
 
+from . import offer_presets as presets
 from .agreement_models import MONEY_MODE_CHOICES, MONEY_NONE, MONEY_STIPEND, rupees_in_words
 from .enrolment_models import WORK_MODE_CHOICES, InternEnrolment, duration_label
 
-DEFAULT_TERMS = '\n'.join((
-    'This internship is a learning programme and is not an offer of employment.',
-    'You will follow office timings and mark your attendance every working day through the '
-    'Ralfiz staff portal.',
-    'Leave must be applied for through the staff portal and approved in advance.',
-    'You will keep all client, project and company information confidential, during and after '
-    'the internship.',
-    'Work you create during the internship belongs to Ralfiz Technologies and its clients.',
-    'An internship certificate is issued on successful completion, subject to attendance and '
-    'performance.',
-    'Ralfiz Technologies may end the internship early for misconduct or repeated unapproved '
-    'absence.',
-    'This offer is subject to you completing the enrolment form with a valid ID proof.',
-))
+DEFAULT_TERMS = '\n'.join(presets.INTERN_TERMS)
+
+
+class OfferSettings(models.Model):
+    """HR's own wording, per library (intern, employee, intern_full,
+    employee_full). A library that is not in here uses the built-in one."""
+
+    terms = models.JSONField(default=dict, blank=True, help_text='{library: [{title, text, on}]}')
+    letters = models.JSONField(default=dict, blank=True, help_text='{library: opening letter}')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Offer settings'
+        verbose_name_plural = 'Offer settings'
+
+    @classmethod
+    def get(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+    def library(self, key):
+        return self.terms.get(key, presets.TERMS[key])
+
+    def letter(self, key):
+        return self.letters.get(key) or presets.LETTERS[key]
+
+    def add_terms(self, key, rows):
+        new = [dict(row, on=False) for row in presets.clean_rows(rows)]
+        self.terms[key] = presets.clean_rows(list(self.library(key)) + new)
+        self.save()
+
+    def reset(self, key):
+        self.terms.pop(key, None)
+        self.letters.pop(key, None)
+        self.save()
 
 
 def default_offer_expiry():
@@ -49,6 +75,16 @@ def generate_offer_token():
 def _wa_digits(phone):
     digits = ''.join(ch for ch in (phone or '') if ch.isdigit())
     return '91' + digits if len(digits) == 10 else digits
+
+
+def _rupees(amount):
+    """₹3,06,950 - Indian grouping, paise only when there are any."""
+    whole, paise = f'{amount:.2f}'.split('.')
+    head, tail = whole[:-3], whole[-3:]
+    while head:
+        tail = f'{head[-2:]},{tail}'
+        head = head[:-2]
+    return f'₹{tail}' + ('' if paise == '00' else f'.{paise}')
 
 
 class InternOffer(models.Model):
@@ -70,6 +106,12 @@ class InternOffer(models.Model):
 
     YEAR_CHOICES = InternEnrolment.YEAR_CHOICES
 
+    KIND_INTERN = 'intern'
+    KIND_EMPLOYEE = 'employee'
+    KIND_CHOICES = [(KIND_INTERN, 'Intern'), (KIND_EMPLOYEE, 'Employee')]
+    EMPLOYMENT_TYPES = [('fulltime', 'Full-time'), ('parttime', 'Part-time')]
+    MONEY_SALARY = 'salary'
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     token = models.CharField(max_length=64, unique=True, db_index=True, default=generate_offer_token)
     reference = models.CharField(max_length=40, blank=True, db_index=True,
@@ -83,15 +125,32 @@ class InternOffer(models.Model):
     email = models.EmailField(blank=True)
 
     # ---- The offer ----
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES, default=KIND_INTERN)
+    employment_type = models.CharField(max_length=10, choices=EMPLOYMENT_TYPES, default='fulltime',
+                                       help_text='Employee offers only')
+    probation_months = models.PositiveSmallIntegerField(null=True, blank=True, help_text='Employee offers only')
+    notice_days = models.PositiveSmallIntegerField(null=True, blank=True, help_text='Employee offers only')
+    working_hours = models.CharField(max_length=120, blank=True)
+    LAYOUT_SHORT = 'short'
+    LAYOUT_FULL = 'full'
+    LAYOUT_CHOICES = [(LAYOUT_FULL, 'Full letter with Terms and Conditions pages'),
+                      (LAYOUT_SHORT, 'Short letter')]
+    layout = models.CharField(max_length=10, choices=LAYOUT_CHOICES, default=LAYOUT_SHORT)
+    letter_date = models.DateField(null=True, blank=True, help_text='Printed date; blank = the day it was created')
+    address = models.TextField(blank=True, help_text="Candidate's address, printed under their name")
+    duration_text = models.CharField(max_length=60, blank=True, help_text='e.g. 45 days; overrides the months')
+    intro = models.TextField(blank=True, help_text='The letter itself; blank = the standard wording')
+    emailed_at = models.DateTimeField(null=True, blank=True)
     position = models.CharField(max_length=200, help_text='e.g. Flutter Developer Intern')
     department = models.CharField(max_length=20, blank=True,
                                   help_text='Employee department key, used when they enrol')
     start_date = models.DateField()
     duration_months = models.PositiveSmallIntegerField(null=True, blank=True)
     work_mode = models.CharField(max_length=10, choices=WORK_MODE_CHOICES, default='onsite')
-    money_mode = models.CharField(max_length=10, choices=MONEY_MODE_CHOICES, default=MONEY_NONE)
+    money_mode = models.CharField(max_length=10, choices=MONEY_MODE_CHOICES + [(MONEY_SALARY, 'Monthly salary')],
+                                  default=MONEY_NONE)
     amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True,
-                                 help_text='Monthly fee or stipend')
+                                 help_text='Monthly fee, stipend or salary')
     terms = models.TextField(default=DEFAULT_TERMS, blank=True, help_text='One term per line')
 
     # ---- Education (HR may prefill; the candidate confirms when accepting) ----
@@ -134,7 +193,7 @@ class InternOffer(models.Model):
         return f'{self.reference} - {self.candidate_name} ({self.get_status_display()})'
 
     def save(self, *args, **kwargs):
-        if not self.reference:
+        if not self.reference:  # HR may type their own, e.g. HR/OFFR/2026/07
             prefix = f'RT/OFR/{str(timezone.now().year)[-2:]}/'
             last = (InternOffer.objects.filter(reference__startswith=prefix)
                     .order_by('-reference').values_list('reference', flat=True).first())
@@ -184,18 +243,118 @@ class InternOffer(models.Model):
         return (self.candidate_name or '').split(' ')[0] or 'there'
 
     @property
+    def is_employee(self):
+        return self.kind == self.KIND_EMPLOYEE
+
+    @property
+    def role_noun(self):
+        return 'employment' if self.is_employee else 'internship'
+
+    @property
+    def an_offer_of(self):
+        return 'employment' if self.is_employee else 'an internship'
+
+    @property
+    def is_full(self):
+        return self.layout == self.LAYOUT_FULL
+
+    @property
+    def library_key(self):
+        return f'{self.kind}_full' if self.is_full else self.kind
+
+    @property
+    def date(self):
+        return self.letter_date or timezone.localtime(self.sent_at).date()
+
+    @property
+    def notice_label(self):
+        return f'{self.notice_days or (30 if self.is_employee else 15)} days'
+
+    @property
+    def accepted_offline(self):
+        """HR recorded a yes that came by email or on paper, so nobody typed a signature."""
+        return self.status in (self.STATUS_ACCEPTED, self.STATUS_APPROVED) and not self.signed_name
+
+    def placeholder_values(self):
+        return {
+            'name': self.candidate_name,
+            'position': self.position,
+            'company': 'Ralfiz Technologies',
+            'joining_date': f'{self.start_date:%d %b %Y}',
+            'duration': self.duration_label or 'the agreed period',
+            'working_hours': self.working_hours or 'our regular office hours',
+            'compensation': self.money_sentence,
+            'salary': self.money_label,
+            'notice': self.notice_label,
+            'probation': duration_label(self.probation_months) or 'the agreed period',
+            'location': (f'{self.location_label}, Kerala' if self.location_label != 'Remote' else 'Remote'),
+            'work_mode': self.get_work_mode_display(),
+            'department': self.department_label or 'assigned',
+        }
+
+    def fill(self, text):
+        """Fill {placeholders}; anything we do not know is left as typed."""
+        for key, value in self.placeholder_values().items():
+            text = text.replace('{' + key + '}', str(value))
+        return text
+
+    @property
+    def intro_text(self):
+        return self.fill(self.intro or presets.LETTERS[self.library_key])
+
+    @property
+    def intro_parts(self):
+        return presets.text_parts(self.intro_text)
+
+    @property
+    def term_blocks(self):
+        """[{title, parts}] for headed terms; empty when they are a plain list."""
+        blocks = presets.parse_terms(self.terms)
+        if not any(b['title'] for b in blocks):
+            return []
+        return [{'title': b['title'] or 'Other', 'parts': presets.text_parts(self.fill(b['text']))} for b in blocks]
+
+    @property
+    def location_label(self):
+        return 'Remote' if self.work_mode == 'remote' else 'KIMS Avenue, Perinthalmanna'
+
+    @property
+    def facts(self):
+        """(label, value, small print) for the key-details grid in both letter layouts."""
+        rows = [('Position', self.position, ''),
+                ('Joining date' if self.is_employee else 'Start date', f'{self.start_date:%d %b %Y}', '')]
+        if self.is_employee:
+            rows += [('Employment', self.get_employment_type_display(), ''),
+                     ('Work mode', self.get_work_mode_display(), ''),
+                     ('Location', self.location_label, ''),
+                     ('Salary', self.money_label, '')]
+            if self.probation_months:
+                rows.append(('Probation', duration_label(self.probation_months), ''))
+            rows.append(('Notice period', self.notice_label, ''))
+        else:
+            rows += [('Duration', self.duration_label or 'As agreed',
+                      f'until {self.end_date:%d %b %Y}' if self.end_date else ''),
+                     ('Work mode', self.get_work_mode_display(), ''),
+                     ('Location', self.location_label, ''),
+                     ({'stipend': 'Stipend', 'fee': 'Internship fee'}.get(self.money_mode, 'Fee / stipend'),
+                      self.money_label, '')]
+        if self.working_hours:
+            rows.append(('Working hours', self.working_hours, ''))
+        return rows
+
+    @property
     def department_label(self):
         from .models import Employee
         return dict(Employee.DEPARTMENT_CHOICES).get(self.department, '')
 
     @property
     def duration_label(self):
-        return duration_label(self.duration_months)
+        return self.duration_text or duration_label(self.duration_months)
 
     @property
     def end_date(self):
         """Last day of the internship: start + N months - 1 day."""
-        if not (self.start_date and self.duration_months):
+        if not (self.start_date and self.duration_months) or self.duration_text:
             return None
         month = self.start_date.month - 1 + self.duration_months
         year = self.start_date.year + month // 12
@@ -215,7 +374,9 @@ class InternOffer(models.Model):
         amount = self.money_amount
         if amount is None:
             return 'No fee and no stipend'
-        rupees = f'₹{amount:,.2f}'.rstrip('0').rstrip('.')
+        rupees = _rupees(amount)
+        if self.money_mode == self.MONEY_SALARY:
+            return f'{rupees} per month'
         if self.money_mode == MONEY_STIPEND:
             return f'Stipend of {rupees} per month'
         return f'Internship fee of {rupees} per month'
@@ -229,8 +390,13 @@ class InternOffer(models.Model):
         """The sentence in the letter body."""
         amount = self.money_amount
         if amount is None:
+            if self.is_employee:
+                return ''
             return 'This internship carries no fee and no stipend.'
-        rupees = f'₹{amount:,.2f}'.rstrip('0').rstrip('.')
+        rupees = _rupees(amount)
+        if self.money_mode == self.MONEY_SALARY:
+            return (f'Your gross salary will be {rupees} ({self.money_words}) per month, '
+                    f'which is {_rupees(amount * 12)} per year.')
         words = self.money_words
         if self.money_mode == MONEY_STIPEND:
             return (f'You will receive a monthly stipend of {rupees} ({words}), paid in arrears '
@@ -240,7 +406,8 @@ class InternOffer(models.Model):
 
     @property
     def term_lines(self):
-        return [line.strip() for line in (self.terms or '').splitlines() if line.strip()]
+        """The plain one-line terms, as printed."""
+        return [self.fill(line.strip()) for line in (self.terms or '').splitlines() if line.strip()]
 
     @property
     def education_line(self):
@@ -253,7 +420,7 @@ class InternOffer(models.Model):
     # ---- Evidence ----
     def content_snapshot(self):
         """Everything the candidate is agreeing to, for the fingerprint."""
-        return {
+        data = {
             'reference': self.reference,
             'candidate_name': self.candidate_name,
             'position': self.position,
@@ -268,6 +435,20 @@ class InternOffer(models.Model):
             'course': self.course,
             'year_of_study': self.year_of_study,
         }
+        # Added only when used, so offers accepted before these fields existed
+        # still produce the fingerprint they were signed with.
+        if self.is_employee:
+            data.update(kind=self.kind, employment_type=self.employment_type,
+                        probation_months=self.probation_months, notice_days=self.notice_days)
+        if self.is_full:
+            data.update(layout=self.layout, notice=self.notice_label)
+        if self.duration_text:
+            data['duration_text'] = self.duration_text
+        if self.working_hours:
+            data['working_hours'] = self.working_hours
+        if self.intro:
+            data['intro'] = self.intro
+        return data
 
     def compute_body_hash(self):
         payload = json.dumps(self.content_snapshot(), sort_keys=True, ensure_ascii=False)
@@ -281,6 +462,23 @@ class InternOffer(models.Model):
                 self.status = self.STATUS_OPENED
             self.save(update_fields=['first_opened_at', 'status', 'updated_at'])
 
+    def accept_offline(self):
+        """The candidate said yes by email or on paper."""
+        if self.status not in self.OPEN_STATUSES:
+            raise ValueError('This offer has already been answered.')
+        self.status = self.STATUS_ACCEPTED
+        self.responded_at = timezone.now()
+        self.save()
+
+    def email_subject(self):
+        return f'{"Employment" if self.is_employee else "Internship"} Offer Letter - Ralfiz Technologies'
+
+    def email_body(self, request=None):
+        about = presets.EMAIL_ABOUT[self.kind]
+        kind = 'Employment' if self.is_employee else 'Internship'
+        text = presets.EMAIL.replace('{about}', about).replace('{Kind}', kind)
+        return self.fill(text).replace('{link}', self.public_url(request))
+
     def approve(self, by, create_enrolment=True):
         """HR countersigns an accepted offer; optionally opens their enrolment link."""
         from django.db import transaction
@@ -291,7 +489,7 @@ class InternOffer(models.Model):
             self.status = self.STATUS_APPROVED
             self.approved_by = by
             self.approved_at = timezone.now()
-            if create_enrolment and not self.enrolment_id:
+            if create_enrolment and not self.enrolment_id and not self.is_employee:
                 self.enrolment = self.build_enrolment(by)
             self.save()
 
@@ -334,7 +532,7 @@ class InternOffer(models.Model):
             return ''
         message = (
             f'Hi {self.first_name},\n\n'
-            f'Congratulations! Ralfiz Technologies is pleased to offer you an internship as '
+            f'Congratulations! Ralfiz Technologies is pleased to offer you {self.an_offer_of} as '
             f'*{self.position}*.\n\n'
             f'Please read your offer letter and accept it here:\n{self.public_url(request)}\n\n'
             f'Kindly respond by {timezone.localtime(self.expires_at):%d %b %Y}. '
@@ -353,7 +551,7 @@ class InternOffer(models.Model):
 
         lines = [
             f'Hi {self.first_name},\n',
-            f'Your internship offer as *{self.position}* at Ralfiz Technologies is confirmed. 🎉\n',
+            f'Your {self.role_noun} offer as *{self.position}* at Ralfiz Technologies is confirmed. 🎉\n',
             f'📄 Download your offer letter:\n{link(f"/offer/{self.token}/copy.pdf")}\n',
         ]
         if self.enrolment_id and self.enrolment.is_open:

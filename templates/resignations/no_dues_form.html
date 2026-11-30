@@ -1,0 +1,53 @@
+{% extends 'agreements/_doc_base.html' %}
+
+{% block title %}No Due Form - Ralfiz Technologies{% endblock %}
+{% block band_label %}No Due Form{% endblock %}
+
+{% block body %}
+<main class="doc-main">
+  <p class="doc-eyebrow">{% if res.is_intern %}Internship{% else %}Employment{% endif %}</p>
+  <h1 class="doc-title">No Due Form</h1>
+  <div class="doc-rule"></div>
+  <div class="doc-greeting">
+    <p class="greet-name">Hi {{ res.first_name }},</p>
+    <p>We have checked and closed each item below. Please read it and sign. If something is not right, contact us before signing.</p>
+  </div>
+  <div class="kv-grid">
+    <div><label>Name</label>{{ res.name }}</div>
+    <div><label>Employee ID</label>{{ employee.employee_id }}</div>
+    <div><label>Role</label>{{ res.role_title }}</div>
+    <div><label>Last working day</label>{{ res.final_date|date:"d M Y" }}</div>
+  </div>
+  <div style="margin-top:22px;">
+    {% for row in rows %}{% if row.key != 'other' or row.remarks %}
+    <div style="display:flex;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--agr-line);">
+      <div>{{ row.label }}{% if row.remarks %}<div style="font-size:13px;color:var(--agr-muted);">{{ row.remarks }}</div>{% endif %}</div>
+      <span class="pill{% if row.status == 'cleared' %} ok{% endif %}" style="align-self:flex-start;white-space:nowrap;{% if row.status != 'cleared' %}background:#f1f5f9;color:#475569;{% endif %}">{{ row.status_label }}</span>
+    </div>
+    {% endif %}{% endfor %}
+  </div>
+</main>
+
+<form class="doc-form" method="post" novalidate>
+  {% csrf_token %}
+  <hr class="form-divider">
+  {% if errors %}<div class="alert-error">Please check the highlighted fields below and try again.</div>{% endif %}
+  <h3 class="form-heading">Sign</h3>
+  <div class="field {% if errors.signed_name %}has-error{% endif %}">
+    <label for="signed_name">Type your full name to sign</label>
+    <input type="text" id="signed_name" name="signed_name" value="{{ posted.signed_name|default:'' }}" placeholder="e.g. {{ res.name }}" autocomplete="name">
+    {% if errors.signed_name %}<div class="field-error">{{ errors.signed_name }}</div>{% endif %}
+  </div>
+  <div class="field">
+    <label for="today">Date</label>
+    <input type="text" id="today" value="{{ today|date:'d M Y' }}" readonly>
+  </div>
+  <div class="confirm-check {% if errors.agree %}has-error{% endif %}">
+    <input type="checkbox" id="agree" name="agree" {% if posted.agree %}checked{% endif %}>
+    <label for="agree">I confirm the items above are correct. I have returned all company property in my possession
+      and, apart from any remarks shown, nothing is due from me to the company or from the company to me.</label>
+  </div>
+  {% if errors.agree %}<div class="field-error" style="margin-top:-8px;margin-bottom:14px;">{{ errors.agree }}</div>{% endif %}
+  <button type="submit" class="btn-submit">Sign my no-due form</button>
+</form>
+{% endblock %}

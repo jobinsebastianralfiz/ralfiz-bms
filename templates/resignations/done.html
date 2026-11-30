@@ -38,8 +38,16 @@
   <div style="margin-top:26px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
     <a href="{% url 'relieving_letter_pdf' res.token %}" class="copy-btn primary">Download relieving letter (PDF)</a>
     <a href="{% url 'resignation_letter_pdf' res.token %}" class="copy-btn">Download my resignation (PDF)</a>
-    {% if res.has_certificate %}<a href="{% url 'resignation_certificate_pdf' res.token %}" class="copy-btn primary">Download internship certificate</a>{% endif %}
+    {% if res.has_certificate %}<a href="{% url 'resignation_certificate_pdf' res.token %}" class="copy-btn primary">Download {{ res.certificate_label|lower }}</a>{% endif %}
+    {% if res.no_dues_signed %}<a href="{% url 'no_dues_pdf' res.token %}" class="copy-btn">Download no-due certificate</a>{% endif %}
     {% if res.thanks_sent_at %}<a href="{% url 'resignation_thanks' res.token %}" class="copy-btn">Open your thank-you card</a>{% endif %}
+  </div>
+  {% endif %}
+
+  {% if res.no_dues_ready and not res.no_dues_signed %}
+  <div style="margin-top:22px;">
+    <p>Your no-due form is ready. Please check it and sign.</p>
+    <a href="{% url 'no_dues' res.token %}" class="copy-btn primary">Sign my no-due form</a>
   </div>
   {% endif %}
 

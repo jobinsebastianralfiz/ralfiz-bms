@@ -14,7 +14,7 @@
     <p>Your resignation ({{ current.reference }}) has been accepted. Relieving date: <strong>{{ current.final_date|date:"d M Y" }}</strong>.</p>
     <a class="sf-btn" href="{% url 'relieving_letter_pdf' current.token %}"><i class="fas fa-download"></i> Relieving letter (PDF)</a>
     <p style="margin-top:10px"><a href="{% url 'resignation_letter_pdf' current.token %}">Download my signed resignation</a></p>
-    {% if current.has_certificate %}<p style="margin-top:6px"><a href="{% url 'resignation_certificate_pdf' current.token %}">Download my internship certificate</a></p>{% endif %}
+    {% if current.has_certificate %}<p style="margin-top:6px"><a href="{% url 'resignation_certificate_pdf' current.token %}">Download my {{ current.certificate_label|lower }}</a></p>{% endif %}
     {% if current.thanks_sent_at %}<p style="margin-top:6px"><a href="{% url 'resignation_thanks' current.token %}">Open your thank-you card</a></p>{% endif %}
   </div>
 {% elif current and current.status == 'submitted' %}
@@ -42,6 +42,18 @@
       {% csrf_token %}
       <button type="submit" class="sf-btn"><i class="fas fa-door-open"></i> Start my resignation</button>
     </form>
+  </div>
+{% endif %}
+{% if current and current.no_dues_ready %}
+  <div class="sf-card">
+    <div class="sf-section-title">No-due form</div>
+    {% if current.no_dues_signed %}
+    <p>You signed it on {{ current.no_dues_signed_at|date:"d M Y" }}.</p>
+    <a class="sf-btn" href="{% url 'no_dues_pdf' current.token %}"><i class="fas fa-download"></i> No-due certificate (PDF)</a>
+    {% else %}
+    <p>HR has cleared your no-due form. Please check it and sign.</p>
+    <a class="sf-btn" href="{% url 'no_dues' current.token %}"><i class="fas fa-pen"></i> Sign my no-due form</a>
+    {% endif %}
   </div>
 {% endif %}
 {% endblock %}
