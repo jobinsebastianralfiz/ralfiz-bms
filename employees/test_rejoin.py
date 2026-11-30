@@ -155,3 +155,53 @@ class RejoinTests(TestCase):
         self.client.force_login(User.objects.get(pk=self.user.pk))
         self.rejoin()
         self.assertFalse(EmploymentPeriod.objects.exists())
+
+    def released_with_enrolment(self):
+        InternOffer.objects.filter(pk=self.offer.pk).update(kind='intern', money_mode='none', amount=None)
+        self.approve()
+        self.offer.refresh_from_db()
+        return self.offer.enrolment
+
+    def test_link_after_the_letter_was_released(self):
+        for status in ('sent', 'submitted'):
+            with self.subTest(status=status):
+                InternOffer.objects.filter(pk=self.offer.pk).update(status='accepted', enrolment=None, employee=None)
+                enrolment = self.released_with_enrolment()
+                enrolment.status = status
+                enrolment.save()
+                url = reverse('offer_copy', args=[self.offer.token])
+                letter = self.client.get(url).content
+                page = self.client.get(reverse('offer_detail', args=[self.offer.pk]))
+                self.assertContains(page, 'Linking cancels the enrolment link')
+                # Picking nobody must not cancel anything.
+                self.client.post(reverse('offer_link_profile', args=[self.offer.pk]), {'employee': ''})
+                enrolment.refresh_from_db()
+                self.assertEqual(enrolment.status, status)
+                self.link()
+                enrolment.refresh_from_db()
+                self.assertEqual(enrolment.status, 'cancelled')
+                self.assertEqual(self.client.get(url).content, letter)
+                page = self.client.get(reverse('offer_detail', args=[self.offer.pk]))
+                self.assertContains(page, 'Activate profile')
+                self.assertNotContains(page, '+ enrolment link')
+                self.assertNotContains(self.client.get(reverse('offer_done', args=[self.offer.token])), 'enrolment form')
+        self.rejoin()
+        self.assertEqual((self.emp.status, self.emp.role), ('active', 'intern'))
+
+    def test_unlink_after_release_allows_a_fresh_enrolment(self):
+        old = self.released_with_enrolment()
+        self.link()
+        self.client.post(reverse('offer_link_profile', args=[self.offer.pk]), {'action': 'unlink'})
+        self.assertContains(self.client.get(reverse('offer_detail', args=[self.offer.pk])), 'Create enrolment link')
+        self.client.post(reverse('offer_create_enrolment', args=[self.offer.pk]))
+        self.offer.refresh_from_db()
+        self.assertNotEqual(self.offer.enrolment, old)
+
+    def test_approved_enrolment_blocks_linking(self):
+        enrolment = self.released_with_enrolment()
+        enrolment.status = 'approved'
+        enrolment.save()
+        self.assertNotContains(self.client.get(reverse('offer_detail', args=[self.offer.pk])), 'Worked here before?')
+        self.link()
+        self.offer.refresh_from_db()
+        self.assertIsNone(self.offer.employee)

@@ -111,7 +111,7 @@
     {% if not offer.is_full %}{% include "offers/_letter_terms.html" %}{% endif %}
 
     <p class="ofr-p">{% if offer.is_full %}The Terms and Conditions on the following page form part of this offer. {% endif %}Please confirm your acceptance by <strong>{{ offer.expires_at|date:"d M Y" }}</strong>. Once we
-      approve your acceptance, you can download this letter{% if not offer.is_employee and not offer.employee_id %} and you will receive a link to complete your enrolment{% endif %}.
+      approve your acceptance, you can download this letter{% if not offer.is_employee and not offer.employee_id or offer.enrolment_id %} and you will receive a link to complete your enrolment{% endif %}.
       We look forward to welcoming you to the team.</p>
 
     <div class="sign-grid">

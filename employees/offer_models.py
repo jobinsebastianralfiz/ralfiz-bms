@@ -496,6 +496,11 @@ class InternOffer(models.Model):
                 self.enrolment = self.build_enrolment(by)
             self.save()
 
+    @property
+    def enrolment_live(self):
+        """An enrolment that still counts (a cancelled one is only kept for the record)."""
+        return bool(self.enrolment_id and self.enrolment.status != 'cancelled')
+
     def build_enrolment(self, by):
         """An enrolment link with what the offer already knows filled in."""
         from .enrolment_models import EnrolmentSettings

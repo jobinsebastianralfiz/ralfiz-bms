@@ -75,10 +75,10 @@
     <div class="card mb-4" style="border: 2px solid var(--success);">
       <div class="card-header"><h3 class="card-title"><i class="fas fa-check-circle"></i> Approved &mdash; letter ready</h3></div>
       <div class="card-body">
-        <p class="mb-2">{{ offer.signed_name|default:offer.candidate_name }} can now download the signed offer letter from their link{% if offer.enrolment %}, and fill in their enrolment form{% endif %}.</p>
+        <p class="mb-2">{{ offer.signed_name|default:offer.candidate_name }} can now download the signed offer letter from their link{% if offer.enrolment_live %}, and fill in their enrolment form{% endif %}.</p>
         <div class="d-flex gap-2" style="flex-wrap: wrap;">
-          {% if approved_whatsapp %}<a href="{{ approved_whatsapp }}" target="_blank" rel="noopener" class="btn btn-primary"><i class="fab fa-whatsapp"></i> Send letter{% if offer.enrolment %} + enrolment link{% endif %}</a>{% endif %}
-          {% if offer.enrolment %}
+          {% if approved_whatsapp %}<a href="{{ approved_whatsapp }}" target="_blank" rel="noopener" class="btn btn-primary"><i class="fab fa-whatsapp"></i> Send letter{% if offer.enrolment_live %} + enrolment link{% endif %}</a>{% endif %}
+          {% if offer.enrolment_live %}
           <a href="{% url 'enrolment_detail' offer.enrolment.pk %}" class="btn btn-ghost"><i class="fas fa-user-plus"></i> Enrolment: {{ offer.enrolment.status_label }}</a>
           {% elif offer.employee %}
           {% elif offer.is_employee %}

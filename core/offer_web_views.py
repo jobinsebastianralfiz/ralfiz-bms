@@ -20,7 +20,7 @@ from employees.enrolment_models import WORK_MODE_CHOICES, EnrolmentSettings
 from employees.models import Employee
 from employees.offer_models import (DEFAULT_TERMS, InternOffer, OfferSettings, default_offer_expiry)
 from employees.offer_presets import PLACEHOLDERS, clean_rows, parse_terms
-from employees.rejoin import last_day_before, rejoin, rejoin_candidates, suggest_profile
+from employees.rejoin import last_day_before, link_profile, rejoin, rejoin_candidates, suggest_profile
 from employees.offer_views import letterhead_context, offer_pdf_filename, render_offer_pdf
 
 from .enrolment_web_views import PASSWORD_ALPHABET, enrolment_admin
@@ -281,7 +281,8 @@ def offer_approve(request, pk):
 @require_POST
 def offer_create_enrolment(request, pk):
     offer = get_object_or_404(InternOffer, pk=pk)
-    if offer.status == InternOffer.STATUS_APPROVED and not (offer.enrolment_id or offer.is_employee or offer.employee_id):
+    if offer.status == InternOffer.STATUS_APPROVED and not (
+            offer.enrolment_live or offer.is_employee or offer.employee_id):
         offer.enrolment = offer.build_enrolment(request.user)
         offer.save(update_fields=['enrolment', 'updated_at'])
         messages.success(request, 'Enrolment link created.')
@@ -399,6 +400,11 @@ def offer_accept_offline(request, pk):
     return redirect('offer_detail', pk=pk)
 
 
+def _enrolled(offer):
+    """Their enrolment was approved, so a new profile already exists."""
+    return bool(offer.enrolment and offer.enrolment.status == 'approved')
+
+
 def _rejoin_context(request, offer):
     """Everything the "Rejoining" card shows."""
     emp = offer.employee
@@ -415,7 +421,7 @@ def _rejoin_context(request, offer):
     if emp:
         ctx['last_day'] = last_day_before(emp, offer.start_date)
         ctx['open_work'] = emp.work_assignments.exclude(status__in=('completed', 'cancelled')).count()
-    elif not offer.enrolment_id and offer.status not in (offer.STATUS_DECLINED, offer.STATUS_CANCELLED):
+    elif not _enrolled(offer) and offer.status not in (offer.STATUS_DECLINED, offer.STATUS_CANCELLED):
         ctx['suggested'] = suggest_profile(offer.phone, offer.email)
         ctx['profiles'] = rejoin_candidates()
     return ctx
@@ -426,17 +432,24 @@ def _rejoin_context(request, offer):
 def offer_link_profile(request, pk):
     """Say which earlier profile this candidate is, or undo it."""
     offer = get_object_or_404(InternOffer, pk=pk)
+    unlink = request.POST.get('action') == 'unlink'
+    profile = None if unlink else _profile(request.POST.get('employee'))
     if offer.rejoined_at:
         messages.error(request, 'The profile has already been activated for this offer.')
-    elif offer.enrolment_id:
-        messages.error(request, 'This offer already has an enrolment link, which makes a new profile.')
-    else:
-        offer.employee = None if request.POST.get('action') == 'unlink' else _profile(request.POST.get('employee'))
+    elif not unlink and profile is None:
+        messages.error(request, 'Choose the earlier profile to link.')
+    elif unlink:
+        offer.employee = None
         offer.save(update_fields=['employee', 'updated_at'])
-        if offer.employee:
-            messages.success(request, f'Linked to {offer.employee.full_name} ({offer.employee.employee_id}).')
+        messages.info(request, 'Not linked to any earlier profile.')
+    else:
+        try:
+            cancelled = link_profile(offer, profile)
+        except ValueError as exc:
+            messages.error(request, str(exc))
         else:
-            messages.info(request, 'Not linked to any earlier profile.')
+            messages.success(request, f'Linked to {profile.full_name} ({profile.employee_id}).'
+                             + (' Their enrolment link was cancelled, it is not needed.' if cancelled else ''))
     return redirect('offer_detail', pk=pk)
 
 

@@ -122,3 +122,25 @@ def rejoin(offer, joining_date, password=''):
     offer.rejoined_at = timezone.now()
     offer.save(update_fields=['rejoined_at', 'updated_at'])
     return Employee.objects.get(pk=emp.pk)
+
+
+@transaction.atomic
+def link_profile(offer, profile):
+    """Link an offer to an earlier profile, cancelling an enrolment it no longer needs.
+
+    The offer keeps its cancelled enrolment, so a letter already released still
+    reads the same. Returns True when an enrolment was cancelled.
+    """
+    from .enrolment_models import InternEnrolment
+    cancelled = False
+    if offer.enrolment_id:
+        enrolment = InternEnrolment.objects.select_for_update().get(pk=offer.enrolment_id)
+        if enrolment.status == InternEnrolment.STATUS_APPROVED:
+            raise ValueError('Their enrolment is already approved, so a new profile exists for this offer.')
+        if enrolment.status in (*InternEnrolment.OPEN_STATUSES, InternEnrolment.STATUS_SUBMITTED):
+            enrolment.status = InternEnrolment.STATUS_CANCELLED
+            enrolment.save(update_fields=['status', 'updated_at'])
+            cancelled = True
+    offer.employee = profile
+    offer.save(update_fields=['employee', 'updated_at'])
+    return cancelled

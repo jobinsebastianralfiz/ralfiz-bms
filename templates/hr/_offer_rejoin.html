@@ -38,6 +38,7 @@
   <div class="card-body">
     {% if rejoin.suggested %}<p>The phone or email matches <strong>{{ rejoin.suggested.full_name }}</strong> ({{ rejoin.suggested.employee_id }}, {{ rejoin.suggested.get_status_display }}). Link them to reuse their old profile and login.</p>
     {% else %}<p class="text-muted text-sm">If this is a previous intern or employee, link their old profile so it can be activated again.</p>{% endif %}
+    {% if offer.enrolment_live %}<p class="text-sm" style="color: var(--warning);"><i class="fas fa-triangle-exclamation"></i> Linking cancels the enrolment link sent with this offer{% if offer.enrolment.status == 'submitted' %} (they have already filled it in; their answers are kept){% endif %}, so a second profile is not created.</p>{% endif %}
     <form method="post" action="{% url 'offer_link_profile' offer.pk %}" class="d-flex gap-2" style="flex-wrap: wrap;">
       {% csrf_token %}
       <select name="employee" class="form-control" style="flex: 1 1 220px;" required aria-label="Earlier profile">
