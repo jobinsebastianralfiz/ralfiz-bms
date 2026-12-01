@@ -13,8 +13,8 @@ from django.utils.dateparse import parse_datetime
 from django.views.decorators.cache import never_cache
 
 from .forms import JointUpdateForm
-from .models import BusinessPartner, JointIssue, JointPayment, JointProject, JointQuote, JointUpdate
-from .views import ITEMS, send_item_file
+from .models import BusinessPartner, JointInvoice, JointIssue, JointPayment, JointProject, JointQuote, JointUpdate
+from .views import ITEMS, send_invoice_pdf, send_item_file
 
 
 def _company():
@@ -166,6 +166,7 @@ def dashboard(request):
         projects=live, upcoming=upcoming, recent=recent,
         recent_pays=[{**e, 'date': d['date']} for d in recent for e in d['events']][:3],
         balance=-t['due_to_partner'],
+        open_invoices=[i for i in _invoices(partner) if i.is_open],
     ))
 
 
@@ -194,6 +195,7 @@ def project_detail(request, pk):
         return redirect(reverse('bizpartners_portal:project', args=[pk]) + '#updates')
     return render(request, 'bizpartners/portal/project_detail.html', _ctx(
         request, 'projects', project=project, m=project.money(),
+        invoices=_invoices(request.partner).filter(project=project),
         quotes=project.quotes.exclude(status='draft'), payments=project.payments.all(),
         expenses=project.expenses.all(), credentials=project.access_list(for_partner=True),
         updates=project.updates.select_related('author'), update_form=JointUpdateForm(),
@@ -211,6 +213,26 @@ def payments(request):
 def quotes(request):
     qs = JointQuote.objects.filter(project__partner=request.partner).exclude(status='draft').select_related('project')
     return render(request, 'bizpartners/portal/quotes.html', _ctx(request, 'quotes', quotes=qs))
+
+
+def _invoices(partner):
+    """What the partner may see: every invoice sent to them, and those cancelled after being sent."""
+    return (JointInvoice.objects.filter(project__partner=partner, sent_at__isnull=False).exclude(status='draft')
+            .select_related('project__partner').prefetch_related('items', 'payments'))
+
+
+@partner_required
+def invoices(request):
+    items = list(_invoices(request.partner))
+    live = [i for i in items if i.status == 'sent']
+    return render(request, 'bizpartners/portal/invoices.html', _ctx(
+        request, 'invoices', invoices=items, count=len(live), billed=sum(i.total for i in live),
+        paid=sum(i.paid for i in live), balance=sum(i.balance for i in live)))
+
+
+@partner_required
+def invoice_pdf(request, pk):
+    return send_invoice_pdf(request, get_object_or_404(_invoices(request.partner), pk=pk))
 
 
 @partner_required
@@ -280,6 +302,12 @@ def alerts(request):
                       'title': f'{YOUR_KIND.get(p.kind, p.get_kind_display())}: {request.partner.currency} {sar(p.amount)}',
                       'project': p.project.title, 'url': url(p.project_id, 'payments'),
                       'detail': p.payment_date.strftime('%d %b %Y')})
+
+    for inv in _invoices(request.partner).filter(status='sent', sent_at__gt=seen).order_by('-sent_at')[:20]:
+        items.append({'kind': 'invoice', 'at': inv.sent_at.isoformat(), 'count': 1,
+                      'title': f'New invoice {inv.invoice_number}: {request.partner.currency} {sar(inv.total)}',
+                      'project': inv.project.title, 'url': reverse('bizpartners_portal:invoices'),
+                      'detail': inv.title[:140]})
 
     items.sort(key=lambda r: r['at'], reverse=True)
     return JsonResponse({'now': now.isoformat(), 'count': sum(i['count'] for i in items), 'items': items[:12]})

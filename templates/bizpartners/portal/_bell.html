@@ -21,7 +21,7 @@ opened it (issues marked done, messages, payments), and a list when clicked. Che
   if (!bell || bell.dataset.ready) return;
   bell.dataset.ready = '1';
   var URL_ = "{% url 'bizpartners_portal:alerts' %}", SEEN = 'ppBellSeen', items = [], lastNow = null, panel = null;
-  var ICON = { done: 'fas fa-check', message: 'far fa-comment', payment: 'fas fa-money-bill-transfer' };
+  var ICON = { done: 'fas fa-check', message: 'far fa-comment', payment: 'fas fa-money-bill-transfer', invoice: 'fas fa-file-invoice' };
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
   function badge(n) {
     var b = bell.querySelector('.pp-bell-n');

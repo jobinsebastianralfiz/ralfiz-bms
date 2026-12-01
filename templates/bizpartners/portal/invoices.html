@@ -1,0 +1,27 @@
+{% extends 'bizpartners/portal/base.html' %}
+{% load sar %}
+{% block title %}Invoices{% endblock %}
+{% block content %}
+{% with cur=partner.currency %}
+<h1 style="font-size:1.35rem; margin:0 0 1rem">Invoices</h1>
+{% if invoices %}
+<div class="bp-money">
+  <div><small>Invoiced</small><strong><span class="bp-cur">{{ cur }}</span>{{ billed|sar }}</strong><span>{{ count }} invoice{{ count|pluralize }}</span></div>
+  <div class="pos"><small>Paid</small><strong><span class="bp-cur">{{ cur }}</span>{{ paid|sar }}</strong></div>
+  <div class="{% if balance > 0 %}neg{% endif %}"><small>Left to pay</small><strong><span class="bp-cur">{{ cur }}</span>{{ balance|sar }}</strong></div>
+</div>
+{% endif %}
+<section class="pv-card"><div class="bp-table-wrap"><table class="bp-table">
+  <thead><tr><th>Number</th><th>Project</th><th>Date</th><th>Due</th><th>Status</th><th class="num">Total</th><th class="num">Balance</th><th>PDF</th></tr></thead>
+  <tbody>
+  {% for i in invoices %}
+  <tr><td style="white-space:nowrap"><strong>{{ i.invoice_number }}</strong></td>
+    <td><a href="{% url 'bizpartners_portal:project' i.project_id %}#invoices">{{ i.project.title }}</a>{% if i.title != i.project.title %}<div class="bp-muted" style="font-size:.78rem">{{ i.title }}</div>{% endif %}</td>
+    <td style="white-space:nowrap">{{ i.issue_date|date:"d M Y" }}</td><td style="white-space:nowrap">{{ i.due_date|date:"d M Y"|default:"On receipt" }}</td>
+    <td><span class="bp-tag {{ i.state }}">{{ i.state_label }}</span></td>
+    <td class="num">{{ cur }} {{ i.total|sar }}</td><td class="num">{{ cur }} {{ i.balance|sar }}</td>
+    <td style="white-space:nowrap"><a href="{% url 'bizpartners_portal:invoice_pdf' i.pk %}" target="_blank">View</a> · <a href="{% url 'bizpartners_portal:invoice_pdf' i.pk %}?download=1">Download</a></td></tr>
+  {% empty %}<tr><td colspan="8" class="pv-empty">No invoices yet. Invoices from Ralfiz will show here.</td></tr>{% endfor %}
+  </tbody></table></div></section>
+{% endwith %}
+{% endblock %}

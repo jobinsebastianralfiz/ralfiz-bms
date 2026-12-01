@@ -290,7 +290,7 @@ class StaffTests(TestCase):
                 'contract_value': '2900', 'partner_share_percent': '50'}
         r = self.client.post(url, {**base, 'amc_amount': '500'})
         self.assertContains(r, 'Pick the date the AMC start')
-        self.client.post(url, {**base, 'amc_amount': '500', 'amc_cycle': 'yearly', 'amc_start_date': '2026-12-01'})
+        self.client.post(url, {**base, 'amc_amount': '500', 'amc_cycle': 'yearly', 'amc_start_date': '2099-12-01'})
         project = JointProject.objects.get()
         self.assertTrue(project.is_fixed)
         self.assertEqual((project.server_amount, project.server_cycle), (D('0'), 'yearly'))

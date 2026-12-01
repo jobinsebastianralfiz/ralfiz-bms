@@ -1,9 +1,10 @@
 from decimal import ROUND_HALF_UP, Decimal
 
 from django import forms
+from django.db.models import Q
 
-from .models import (BusinessPartner, JointCredential, JointExpense, JointPayment, JointProject, JointQuote,
-                     JointUpdate)
+from .models import (BusinessPartner, JointCredential, JointExpense, JointInvoice, JointInvoiceItem, JointPayment,
+                     JointProject, JointQuote, JointUpdate)
 
 
 class _Styled(forms.ModelForm):
@@ -86,6 +87,35 @@ class JointQuoteForm(_Styled):
         widgets = {'quote_date': DATE, 'valid_until': DATE}
 
 
+class JointInvoiceForm(_Styled):
+    class Meta:
+        model = JointInvoice
+        fields = ['title', 'status', 'issue_date', 'due_date', 'discount', 'pay_details', 'notes']
+        widgets = {'issue_date': DATE, 'due_date': DATE,
+                   'pay_details': forms.Textarea(attrs={'rows': 3}), 'notes': forms.Textarea(attrs={'rows': 3})}
+
+
+class JointInvoiceItemForm(_Styled):
+    class Meta:
+        model = JointInvoiceItem
+        fields = ['description', 'quantity', 'unit_price']
+
+
+class _InvoiceItems(forms.BaseInlineFormSet):
+    def clean(self):
+        super().clean()
+        if any(self.errors):
+            return
+        lines = [f.cleaned_data for f in self.forms if f.cleaned_data and not f.cleaned_data.get('DELETE')]
+        self.subtotal = sum((l['quantity'] * l['unit_price'] for l in lines), Decimal('0'))
+        if self.subtotal <= 0:
+            raise forms.ValidationError('Add at least one line with an amount.')
+
+
+JointInvoiceItems = forms.inlineformset_factory(
+    JointInvoice, JointInvoiceItem, form=JointInvoiceItemForm, formset=_InvoiceItems, extra=0, min_num=1)
+
+
 class _ConvertedForm(_Styled):
     """Payment/expense form: type what was paid in the currency it was paid in.
 
@@ -159,13 +189,16 @@ class JointPaymentForm(_ConvertedForm):
     class Meta:
         model = JointPayment
         fields = ['kind', 'purpose', 'paid_currency', 'paid_amount', 'exchange_rate', 'payment_date', 'method',
-                  'reference', 'notes', 'receipt']
+                  'reference', 'invoice', 'notes', 'receipt']
         widgets = {'payment_date': DATE}
         labels = {'kind': 'Who paid whom'}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['purpose'].required = False
+        # A cancelled or draft invoice can't be paid, but keep one already linked so an edit doesn't drop it.
+        self.fields['invoice'].queryset = JointInvoice.objects.filter(
+            Q(project=self.project) & (Q(status='sent') | Q(pk=self.instance.invoice_id)))
         if self.instance._state.adding and not self.is_bound and self.project.is_fixed:
             self.initial['kind'] = 'partner_to_ralfiz'
 
@@ -173,6 +206,8 @@ class JointPaymentForm(_ConvertedForm):
         data = super().clean()
         if not data.get('purpose'):
             data['purpose'] = 'development'
+        if data.get('invoice') and data.get('kind') not in ('partner_to_ralfiz', 'client_to_ralfiz'):
+            self.add_error('invoice', 'Only money paid to Ralfiz can settle an invoice.')
         return data
 
 

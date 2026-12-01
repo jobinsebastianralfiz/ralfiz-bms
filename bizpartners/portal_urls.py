@@ -18,5 +18,7 @@ urlpatterns = [
     path('alerts/', v.alerts, name='alerts'),
     path('payments/', v.payments, name='payments'),
     path('quotes/', v.quotes, name='quotes'),
+    path('invoices/', v.invoices, name='invoices'),
+    path('invoices/<uuid:pk>/pdf/', v.invoice_pdf, name='invoice_pdf'),
     path('password/', v.change_password, name='password'),
 ]

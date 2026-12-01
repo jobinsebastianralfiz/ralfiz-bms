@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import BusinessPartner, JointExpense, JointIssue, JointPayment, JointProject, JointQuote, JointUpdate
+from .models import BusinessPartner, JointExpense, JointInvoice, JointIssue, JointPayment, JointProject, JointQuote, JointUpdate
 
 
 class _Inline(admin.TabularInline):
@@ -38,4 +38,4 @@ class JointProjectAdmin(admin.ModelAdmin):
     inlines = [QuoteInline, PaymentInline, ExpenseInline, IssueInline]
 
 
-admin.site.register(JointUpdate)
+admin.site.register([JointUpdate, JointInvoice])

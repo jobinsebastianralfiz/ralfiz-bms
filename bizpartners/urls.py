@@ -27,6 +27,12 @@ urlpatterns = [
     path('projects/<uuid:pk>/issues/<uuid:issue_id>/toggle/', iv.issue_toggle, name='issue_toggle'),
     path('projects/<uuid:pk>/issues/<uuid:issue_id>/save/', iv.issue_save, name='issue_save'),
     path('projects/<uuid:pk>/issues/<uuid:issue_id>/delete/', iv.issue_delete, name='issue_delete'),
+    # Invoices have lines, so they get their own form. Before the <str:kind> routes.
+    # Named bill_*: the sidebar and breadcrumbs light up "Invoices" for any url name with "invoice" in it.
+    path('projects/<uuid:project_pk>/invoice/new/', views.invoice_form, name='bill_create'),
+    path('projects/<uuid:project_pk>/invoice/<uuid:pk>/edit/', views.invoice_form, name='bill_edit'),
+    path('projects/<uuid:project_pk>/invoice/<uuid:pk>/delete/', views.invoice_delete, name='bill_delete'),
+    path('projects/<uuid:project_pk>/invoice/<uuid:pk>/pdf/', views.invoice_pdf, name='bill_pdf'),
     path('projects/<uuid:project_pk>/<str:kind>/new/', views.item_form, name='item_create'),
     path('projects/<uuid:project_pk>/<str:kind>/<uuid:pk>/edit/', views.item_form, name='item_edit'),
     path('projects/<uuid:project_pk>/<str:kind>/<uuid:pk>/delete/', views.item_delete, name='item_delete'),

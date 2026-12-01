@@ -4,14 +4,18 @@ import secrets
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
-from django.http import FileResponse, Http404
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from .forms import (BusinessPartnerForm, JointCredentialForm, JointExpenseForm, JointPaymentForm,
+from .forms import (BusinessPartnerForm, JointCredentialForm, JointExpenseForm, JointInvoiceForm,
+                    JointInvoiceItems, JointPaymentForm,
                     JointProjectForm, JointQuoteForm, JointUpdateForm)
-from .models import BusinessPartner, JointCredential, JointExpense, JointPayment, JointProject, JointQuote
+from .models import BusinessPartner, JointCredential, JointExpense, JointInvoice, JointPayment, JointProject, JointQuote
 
 # The three ledgers on a joint project share one add/edit/delete flow.
 ITEMS = {
@@ -146,6 +150,7 @@ def project_detail(request, pk):
     return render(request, 'bizpartners/project_detail.html', {
         'project': project, 'partner': project.partner, 'm': project.money(),
         'quotes': project.quotes.all(), 'payments': project.payments.all(), 'expenses': project.expenses.all(),
+        'invoices': project.invoices.prefetch_related('items', 'payments'),
         'credentials': project.access_list(for_partner=False),
         'updates': project.updates.select_related('author'), 'update_form': JointUpdateForm(),
         **issue_context(project, request.GET),
@@ -176,6 +181,13 @@ def item_form(request, project_pk, kind, pk=None):
         form = form_cls(request.POST, request.FILES, instance=obj, **extra)
     else:
         form = form_cls(instance=obj, **extra)
+        if kind == 'payment' and obj is None and request.GET.get('invoice'):
+            try:
+                inv = project.invoices.get(pk=request.GET['invoice'], status='sent')
+            except (JointInvoice.DoesNotExist, ValidationError):
+                raise Http404
+            form.initial.update(kind='partner_to_ralfiz', invoice=inv.pk, paid_currency=project.currency,
+                                paid_amount=inv.balance, exchange_rate=None)
     if request.method == 'POST' and form.is_valid():
         obj = form.save(commit=False)
         obj.project = project
@@ -221,3 +233,84 @@ def send_item_file(obj, kind):
 def item_file(request, project_pk, kind, pk):
     model = _item(kind)[0]
     return send_item_file(get_object_or_404(model, pk=pk, project_id=project_pk), kind)
+
+
+@login_required
+def invoice_form(request, project_pk, pk=None):
+    project = get_object_or_404(JointProject.objects.select_related('partner'), pk=project_pk)
+    invoice = get_object_or_404(JointInvoice, pk=pk, project=project) if pk else None
+    initial = {}
+    if invoice is None:
+        last = JointInvoice.objects.filter(project__partner=project.partner).order_by('-created_at').first()
+        initial = {'title': project.title, 'pay_details': last.pay_details if last else ''}
+    form = JointInvoiceForm(request.POST or None, instance=invoice, initial=initial)
+    items = JointInvoiceItems(request.POST or None, instance=invoice or JointInvoice(), prefix='items')
+    if request.method == 'POST':
+        ok = form.is_valid() & items.is_valid()
+        if ok and form.cleaned_data['discount'] >= items.subtotal:
+            form.add_error('discount', 'The discount must be less than the total of the lines.')
+            ok = False
+        if ok:
+            with transaction.atomic():
+                inv = form.save(commit=False)
+                inv.project = project
+                inv.save()
+                items.instance = inv
+                items.save()
+            messages.success(request, f'Invoice {inv.invoice_number} saved.' + (
+                ' The partner can see it.' if inv.status == 'sent' else ''))
+            return redirect(reverse('bizpartners:project', args=[project.pk]) + '#invoices')
+    m = project.money()
+    fills = []
+    if m['is_fixed']:
+        if m['fixed_agreed'] > 0:
+            fills.append(('Agreed amount', project.title, m['fixed_agreed']))
+        fills += [(line['label'], f"{line['label']}, {line['cycle_label'].lower()}", line['amount'])
+                  for line in m['recurring']]
+        if m['fixed_balance'] > 0:
+            fills.append(('Balance to collect', f'Balance payment, {project.title}', m['fixed_balance']))
+    elif m['due_to_partner'] < 0:
+        fills.append(('Ralfiz share due', f'Profit share, {project.title}', -m['due_to_partner']))
+    return render(request, 'bizpartners/invoice_form.html', {
+        'form': form, 'items': items, 'invoice': invoice, 'project': project, 'partner': project.partner,
+        'fills': fills, 'back': reverse('bizpartners:project', args=[project.pk]) + '#invoices',
+    })
+
+
+@login_required
+def invoice_delete(request, project_pk, pk):
+    """Only drafts: once the partner has had a number it is cancelled, never reused."""
+    invoice = get_object_or_404(JointInvoice, pk=pk, project_id=project_pk)
+    back = reverse('bizpartners:project', args=[project_pk]) + '#invoices'
+    if invoice.sent_at:
+        messages.error(request, f'{invoice} was already sent to the partner. Edit it and set the status to Cancelled.')
+        return redirect(back)
+    if request.method == 'POST':
+        invoice.delete()
+        messages.success(request, 'Draft invoice deleted.')
+        return redirect(back)
+    return render(request, 'bizpartners/confirm_delete.html', {'thing': f'draft invoice "{invoice}"', 'back': back})
+
+
+def send_invoice_pdf(request, invoice):
+    """The invoice on the letterhead. No GST is charged, so no GSTIN or HSN is printed."""
+    from weasyprint import HTML
+
+    from core.models import CompanySettings
+    company = CompanySettings.get_settings()
+    pay = company.payment_details(gst=False)
+    company.gst_number = company.hsn_code = ''  # in memory only, never saved
+    html = render_to_string('bizpartners/invoice_pdf.html', {
+        'invoice': invoice, 'partner': invoice.project.partner, 'company': company, 'pay': pay,
+        'cur': invoice.project.currency})
+    pdf = HTML(string=html, base_url=request.build_absolute_uri('/')).write_pdf()
+    response = HttpResponse(pdf, content_type='application/pdf')
+    how = 'attachment' if request.GET.get('download') else 'inline'
+    response['Content-Disposition'] = f'{how}; filename="{invoice.invoice_number}.pdf"'
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
+
+@login_required
+def invoice_pdf(request, project_pk, pk):
+    return send_invoice_pdf(request, get_object_or_404(JointInvoice, pk=pk, project_id=project_pk))

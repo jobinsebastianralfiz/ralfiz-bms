@@ -1,0 +1,7 @@
+<tr{% if f.DELETE.value %} hidden{% endif %}>
+  <td>{{ f.id }}{{ f.description }}{% for e in f.description.errors %}<div style="color:#dc3545; font-size:.78rem">{{ e }}</div>{% endfor %}</td>
+  <td>{{ f.quantity }}{% for e in f.quantity.errors %}<div style="color:#dc3545; font-size:.78rem">{{ e }}</div>{% endfor %}</td>
+  <td>{{ f.unit_price }}{% for e in f.unit_price.errors %}<div style="color:#dc3545; font-size:.78rem">{{ e }}</div>{% endfor %}</td>
+  <td class="num" data-amount-cell></td>
+  <td><span style="display:none">{{ f.DELETE }}</span><button type="button" class="btn btn-sm btn-ghost" data-remove aria-label="Remove line"><i class="fas fa-trash"></i></button></td>
+</tr>

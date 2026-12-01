@@ -12,8 +12,8 @@
   <link rel="stylesheet" href="{% static 'css/styles.css' %}">
   <link rel="stylesheet" href="{% static 'css/client_portal.css' %}">
   <link rel="stylesheet" href="{% static 'css/portal-velora.css' %}?v=3">
-  <link rel="stylesheet" href="{% static 'css/bizpartners.css' %}?v=9">
-  <link rel="stylesheet" href="{% static 'css/partner-portal.css' %}?v=6">
+  <link rel="stylesheet" href="{% static 'css/bizpartners.css' %}?v=10">
+  <link rel="stylesheet" href="{% static 'css/partner-portal.css' %}?v=7">
   {% block extra_css %}{% endblock %}
 </head>
 <body>
@@ -39,6 +39,7 @@
           <a href="{% url 'bizpartners_portal:dashboard' %}" class="{% if active_nav == 'dashboard' %}active{% endif %}"><i class="fas fa-house"></i> Dashboard</a>
           <a href="{% url 'bizpartners_portal:projects' %}" class="{% if active_nav == 'projects' %}active{% endif %}"><i class="far fa-folder-open"></i> Projects</a>
           <a href="{% url 'bizpartners_portal:payments' %}" class="{% if active_nav == 'payments' %}active{% endif %}"><i class="fas fa-money-bill-transfer"></i> Payments</a>
+          <a href="{% url 'bizpartners_portal:invoices' %}" class="{% if active_nav == 'invoices' %}active{% endif %}"><i class="fas fa-file-invoice"></i> Invoices</a>
           <a href="{% url 'bizpartners_portal:quotes' %}" class="{% if active_nav == 'quotes' %}active{% endif %}"><i class="far fa-file-lines"></i> Quotes</a>
           <hr>
           <a href="{% url 'bizpartners_portal:password' %}" class="{% if active_nav == 'password' %}active{% endif %}"><i class="fas fa-gear"></i> Password</a>

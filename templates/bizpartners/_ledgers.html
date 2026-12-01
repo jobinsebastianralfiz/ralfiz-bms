@@ -95,6 +95,27 @@ Told in plain words from the reader's side: "you" for the partner, the partner's
     </tbody></table></div></div>{% endif %}
 </div>
 
+<div class="bp-section" id="invoices">
+  <h2>Invoices <span class="bp-muted" style="font-weight:400; font-size:.8rem; margin-right:auto">{% if staff %}from Ralfiz to the partner, no GST{% else %}from Ralfiz{% endif %}</span>{% if staff %}<a class="btn btn-sm btn-outline-primary" href="{% url 'bizpartners:bill_create' project.pk %}"><i class="fas fa-plus"></i> New invoice</a>{% endif %}</h2>
+  {% if not invoices %}<div class="bp-empty {% if staff %}card{% else %}pv-card{% endif %}">No invoices yet.{% if not staff %} Invoices from Ralfiz will show here.{% endif %}</div>{% else %}
+  <div class="{% if staff %}card{% else %}pv-card{% endif %}"><div class="bp-table-wrap"><table class="bp-table">
+    <thead><tr><th>Number</th><th>Title</th><th>Date</th><th>Status</th><th class="num">Total</th><th class="num">Balance</th><th></th></tr></thead>
+    <tbody>
+    {% for i in invoices %}
+    <tr><td>{{ i.invoice_number }}</td><td>{{ i.title }}</td>
+      <td>{{ i.issue_date|date:"d M Y" }}{% if i.due_date %}<div class="bp-muted" style="font-size:.78rem">due {{ i.due_date|date:"d M Y" }}</div>{% endif %}</td>
+      <td><span class="bp-tag {{ i.state }}">{{ i.state_label }}</span></td>
+      <td class="num">{{ cur }} {{ i.total|sar }}</td><td class="num">{{ cur }} {{ i.balance|sar }}</td>
+      <td class="num" style="white-space:nowrap">
+        <a href="{% if staff %}{% url 'bizpartners:bill_pdf' project.pk i.pk %}{% else %}{% url 'bizpartners_portal:invoice_pdf' i.pk %}{% endif %}" target="_blank" title="Open PDF"><i class="far fa-file-pdf"></i></a>
+        {% if staff %}{% if i.is_open %}<a href="{% url 'bizpartners:item_create' project.pk 'payment' %}?invoice={{ i.pk }}" title="Record payment" style="margin-left:.5rem"><i class="fas fa-money-bill-transfer"></i></a>{% endif %}
+        <a href="{% url 'bizpartners:bill_edit' project.pk i.pk %}" title="Edit" style="margin-left:.5rem"><i class="fas fa-pen"></i></a>
+        {% if not i.sent_at %}<a href="{% url 'bizpartners:bill_delete' project.pk i.pk %}" title="Delete" style="margin-left:.5rem; color:var(--danger,#dc2626)"><i class="fas fa-trash"></i></a>{% endif %}{% endif %}
+      </td></tr>
+    {% endfor %}
+    </tbody></table></div></div>{% endif %}
+</div>
+
 <div class="bp-section" id="payments">
   <h2>Payments {% if staff %}<a class="btn btn-sm btn-outline-primary" href="{% url 'bizpartners:item_create' project.pk 'payment' %}"><i class="fas fa-plus"></i> Record payment</a>{% endif %}</h2>
   {% if not payments %}<div class="bp-empty {% if staff %}card{% else %}pv-card{% endif %}">No payments recorded yet.{% if not staff %} Each payment you make will show here with its receipt.{% endif %}</div>{% else %}

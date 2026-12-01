@@ -16,7 +16,7 @@ whom right now.
 """
 import os
 import uuid
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.contrib.auth.models import User
 from django.core.validators import MaxValueValidator, MinValueValidator
@@ -476,6 +476,113 @@ class ConvertedAmount(models.Model):
                     and self.paid_currency != self.project.currency)
 
 
+class JointInvoice(models.Model):
+    """Ralfiz's own invoice to the partner, without GST.
+
+    In the partner's currency and in its own PI series: it never touches the
+    INR invoice books (core.Invoice) or their GST / no-GST numbering. It asks
+    for money but does not change what is owed; money() still comes from the
+    deal and the payments. A payment can be linked to the invoice it settles.
+    """
+    PREFIX = 'PI-'
+    STATUS_CHOICES = [
+        ('draft', 'Draft (partner cannot see it)'),
+        ('sent', 'Sent to partner'),
+        ('cancelled', 'Cancelled'),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    project = models.ForeignKey(JointProject, on_delete=models.CASCADE, related_name='invoices')
+    invoice_number = models.CharField(max_length=30, unique=True, editable=False)
+    title = models.CharField(max_length=255)
+    issue_date = models.DateField(default=timezone.localdate)
+    due_date = models.DateField(null=True, blank=True, help_text='Leave blank for "on receipt".')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='sent')
+    discount = models.DecimalField(max_digits=14, decimal_places=2, default=ZERO,
+                                   validators=[MinValueValidator(ZERO)])
+    pay_details = models.TextField(
+        blank=True, verbose_name='How to pay',
+        help_text='Bank details printed on the invoice, e.g. account, IBAN, SWIFT. '
+                  'Blank prints the no-GST account from Settings.')
+    notes = models.TextField(blank=True, help_text='Printed on the invoice.')
+    sent_at = models.DateTimeField(null=True, blank=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-issue_date', '-created_at']
+
+    def __str__(self):
+        return self.invoice_number
+
+    @classmethod
+    def next_number(cls):
+        used = [int(n[len(cls.PREFIX):]) for n in cls.objects.values_list('invoice_number', flat=True)
+                if n[len(cls.PREFIX):].isdigit()]
+        return f'{cls.PREFIX}{max(used, default=0) + 1:04d}'
+
+    def save(self, *args, **kwargs):
+        if not self.invoice_number:
+            self.invoice_number = self.next_number()
+        if self.status == 'sent' and not self.sent_at:
+            self.sent_at = timezone.now()
+        super().save(*args, **kwargs)
+
+    @property
+    def subtotal(self):
+        return sum((i.amount for i in self.items.all()), ZERO)
+
+    @property
+    def total(self):
+        return self.subtotal - self.discount
+
+    @property
+    def paid(self):
+        return sum((p.amount for p in self.payments.all()), ZERO)
+
+    @property
+    def balance(self):
+        return ZERO if self.status == 'cancelled' else max(self.total - self.paid, ZERO)
+
+    @property
+    def is_open(self):
+        return self.status == 'sent' and self.balance > 0
+
+    @property
+    def state(self):
+        """draft / cancelled, else how far it is paid."""
+        if self.status != 'sent':
+            return self.status
+        if self.balance <= 0:
+            return 'paid'
+        if self.due_date and self.due_date < timezone.localdate():
+            return 'overdue'
+        return 'partial' if self.paid > 0 else 'sent'
+
+    @property
+    def state_label(self):
+        return {'draft': 'Draft', 'cancelled': 'Cancelled', 'paid': 'Paid', 'overdue': 'Overdue',
+                'partial': 'Part paid', 'sent': 'Unpaid'}[self.state]
+
+
+class JointInvoiceItem(models.Model):
+    invoice = models.ForeignKey(JointInvoice, on_delete=models.CASCADE, related_name='items')
+    description = models.CharField(max_length=255)
+    quantity = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('1'),
+                                   validators=[MinValueValidator(Decimal('0.01'))])
+    unit_price = models.DecimalField(max_digits=14, decimal_places=2, validators=[MinValueValidator(ZERO)])
+
+    class Meta:
+        ordering = ['id']
+
+    def __str__(self):
+        return self.description
+
+    @property
+    def amount(self):
+        return (self.quantity * self.unit_price).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+
+
 class JointPayment(ConvertedAmount):
     KIND_CHOICES = [
         ('client_to_ralfiz', 'Client paid Ralfiz'),
@@ -508,6 +615,8 @@ class JointPayment(ConvertedAmount):
     reference = models.CharField(max_length=120, blank=True, help_text='Transaction / cheque number')
     notes = models.CharField(max_length=255, blank=True)
     receipt = models.FileField(upload_to=_file_path, storage=_private_storage, max_length=300, blank=True)
+    invoice = models.ForeignKey(JointInvoice, on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name='payments', help_text='The invoice this pays, if any.')
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

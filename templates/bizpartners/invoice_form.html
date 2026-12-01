@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+{% load static sar %}
+{% block title %}Invoice - Business Partners{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/bizpartners.css' %}?v=10">{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div><h1 class="page-title">{% if invoice %}Edit invoice {{ invoice.invoice_number }}{% else %}New invoice{% endif %}</h1>
+    <p class="page-subtitle mb-0">{{ project.title }} · to {{ partner.display_name }} · {{ partner.currency }}, no GST</p></div>
+  <div class="page-actions"><a href="{{ back }}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left"></i> Back</a></div>
+</div>
+<form method="post">
+  {% csrf_token %}
+  {{ items.management_form }}
+  <div class="card mb-3"><div class="card-body">
+    <div style="display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; margin-bottom:.6rem"><strong style="margin-right:auto">Lines</strong>
+      {% for label, desc, amount in fills %}<button type="button" class="btn btn-sm btn-outline-secondary" data-fill="{{ desc }}" data-amount="{{ amount|floatformat:'2u' }}">+ {{ label }} {{ amount|sar }}</button>{% endfor %}
+      <button type="button" class="btn btn-sm btn-outline-primary" id="jiAdd"><i class="fas fa-plus"></i> Add line</button>
+    </div>
+    {% for e in items.non_form_errors %}<div class="alert alert-danger">{{ e }}</div>{% endfor %}
+    <div class="bp-table-wrap"><table class="bp-table">
+      <thead><tr><th style="min-width:220px">Description</th><th style="min-width:90px">Qty</th><th style="min-width:130px">Price ({{ partner.currency }})</th><th class="num">Amount</th><th></th></tr></thead>
+      <tbody id="jiRows">{% for f in items %}{% include 'bizpartners/_invoice_row.html' %}{% endfor %}</tbody>
+    </table></div>
+    <div style="text-align:right; font-weight:700; padding:.6rem .4rem 0">Total {{ partner.currency }} <span id="jiTotal" aria-live="polite"></span></div>
+  </div></div>
+  <template id="jiBlank">{% with f=items.empty_form %}{% include 'bizpartners/_invoice_row.html' %}{% endwith %}</template>
+
+  <div class="card"><div class="card-body"><div class="row">
+    {% for field in form %}
+    <div class="{% if field.field.widget.attrs.rows %}col-12{% else %}col-md-6{% endif %}" style="padding:.5rem">
+      <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>
+      {{ field }}
+      {% if field.help_text %}<small class="text-muted" style="display:block; margin-top:.2rem">{{ field.help_text }}</small>{% endif %}
+      {% for e in field.errors %}<div style="color:#dc3545; font-size:.82rem">{{ e }}</div>{% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+  <div style="padding:.5rem"><button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Save invoice</button></div>
+  </div></div>
+</form>
+{% endblock %}
+{% block extra_js %}
+<script>
+(function () {
+  var rows = document.getElementById('jiRows'), count = document.getElementById('id_items-TOTAL_FORMS'),
+      blank = document.getElementById('jiBlank').innerHTML, disc = document.getElementById('id_discount');
+  function get(tr, name) { return tr.querySelector('[name$="-' + name + '"]'); }
+  function money(n) { return n.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
+  function update() {
+    var total = 0;
+    rows.querySelectorAll('tr').forEach(function (tr) {
+      if (tr.hidden) return;
+      var a = Math.round((parseFloat(get(tr, 'quantity').value) || 0) * (parseFloat(get(tr, 'unit_price').value) || 0) * 100) / 100;
+      tr.querySelector('[data-amount-cell]').textContent = money(a);
+      total += a;
+    });
+    document.getElementById('jiTotal').textContent = money(total - (parseFloat(disc.value) || 0));
+  }
+  function add() {
+    rows.insertAdjacentHTML('beforeend', blank.replace(/__prefix__/g, count.value));
+    count.value = +count.value + 1;
+    return rows.lastElementChild;
+  }
+  document.getElementById('jiAdd').addEventListener('click', function () { get(add(), 'description').focus(); update(); });
+  document.querySelectorAll('[data-fill]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var empty = Array.prototype.find.call(rows.querySelectorAll('tr'), function (tr) {
+        return !tr.hidden && !get(tr, 'description').value && !get(tr, 'unit_price').value; });
+      var tr = empty || add();
+      get(tr, 'description').value = b.dataset.fill;
+      get(tr, 'unit_price').value = b.dataset.amount;
+      update();
+    });
+  });
+  rows.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-remove]');
+    if (!b) return;
+    var tr = b.closest('tr');
+    get(tr, 'DELETE').checked = true;
+    tr.hidden = true;
+    // A hidden required field would silently block the submit.
+    tr.querySelectorAll('[required]').forEach(function (i) { i.required = false; });
+    update();
+  });
+  document.addEventListener('input', update);
+  update();
+})();
+</script>
+{% endblock %}

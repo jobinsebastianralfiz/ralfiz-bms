@@ -1,0 +1,87 @@
+{% load money sar %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>{{ invoice.invoice_number }} - {{ company.company_name|default:"Ralfiz Technologies" }}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+{% include "pdf/_letterhead_style.html" %}
+    .status-badge.cancelled { background: #fee2e2; color: #dc2626; }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    {% include "pdf/_letterhead.html" with doc_title="INVOICE" doc_number=invoice.invoice_number %}
+
+    <div class="doc-row">
+      {% include "pdf/_billed_by.html" with label="Billed By" %}
+      <div class="doc-col wide">
+        <div class="label">Bill To</div>
+        <div class="party-name">{{ partner.display_name }}</div>
+        <div class="party-details">
+          {% if partner.company_name and partner.company_name != partner.name %}<div>{{ partner.name }}</div>{% endif %}
+          {% if partner.address %}<div>{{ partner.address|oneline }}</div>{% endif %}
+          {% if partner.city or partner.country %}<div>{{ partner.city }}{% if partner.city and partner.country %}, {% endif %}{{ partner.country }}</div>{% endif %}
+          {% if partner.email or partner.phone %}<div>{{ partner.email }}{% if partner.email and partner.phone %} &middot; {% endif %}{{ partner.phone }}</div>{% endif %}
+          {% if partner.tax_number %}<div>VAT / CR: {{ partner.tax_number }}</div>{% endif %}
+        </div>
+      </div>
+      <div class="meta">
+        <div class="meta-row"><span>Invoice No.</span><span>{{ invoice.invoice_number }}</span></div>
+        <div class="meta-row"><span>Issue Date</span><span>{{ invoice.issue_date|date:"d M Y" }}</span></div>
+        <div class="meta-row"><span>Due Date</span><span>{{ invoice.due_date|date:"d M Y"|default:"On receipt" }}</span></div>
+        <div class="meta-row"><span>Status</span><span><span class="status-badge {{ invoice.state }}">{{ invoice.state_label }}</span></span></div>
+      </div>
+    </div>
+
+    <div class="subject">
+      <div class="label">Project</div>
+      <div class="subject-title">{{ invoice.project.title }}</div>
+      {% if invoice.title != invoice.project.title %}<div class="subject-desc">{{ invoice.title }}</div>{% endif %}
+    </div>
+
+    <table class="items">
+      <thead><tr><th class="n">#</th><th>Description</th><th class="r">Qty</th><th class="r">Unit Price</th><th class="r">Amount ({{ cur }})</th></tr></thead>
+      <tbody>
+        {% for item in invoice.items.all %}
+        <tr><td class="n">{{ forloop.counter }}</td><td><div class="item-desc">{{ item.description }}</div></td>
+          <td class="r">{{ item.quantity|floatformat:"-2" }}</td><td class="r">{{ item.unit_price|sar }}</td><td class="r">{{ item.amount|sar }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="totals-wrap"><div class="totals">
+      {% if invoice.discount %}
+      <div class="t-row"><span>Subtotal</span><span>{{ cur }} {{ invoice.subtotal|sar }}</span></div>
+      <div class="t-row"><span>Discount</span><span>-{{ cur }} {{ invoice.discount|sar }}</span></div>
+      {% endif %}
+      <div class="t-row grand"><span>Total</span><span>{{ cur }} {{ invoice.total|sar }}</span></div>
+      {% if invoice.paid > 0 %}
+      <div class="t-row"><span>Amount Paid</span><span class="good">{{ cur }} {{ invoice.paid|sar }}</span></div>
+      {% if invoice.balance > 0 %}<div class="t-row"><span>Balance Due</span><span class="due">{{ cur }} {{ invoice.balance|sar }}</span></div>{% endif %}
+      {% endif %}
+    </div></div>
+
+    {% if invoice.pay_details %}
+    <div class="pay-box"><div><div class="label">How to Pay</div><div class="kv">{{ invoice.pay_details|linebreaksbr }}</div></div></div>
+    {% elif pay.account or pay.upi %}
+    <div class="pay-box">
+      {% if pay.account %}<div><div class="label">Bank Details</div><div class="kv">
+        {% if pay.holder %}<span>Account Name</span>{{ pay.holder }}<br>{% endif %}
+        {% if pay.bank %}<span>Bank</span>{{ pay.bank }}<br>{% endif %}
+        <span>Account No.</span>{{ pay.account }}<br>
+        {% if pay.ifsc %}<span>IFSC</span>{{ pay.ifsc }}<br>{% endif %}
+        {% if pay.branch %}<span>Branch</span>{{ pay.branch }}{% endif %}
+      </div></div>{% endif %}
+      {% if pay.upi %}<div><div class="label">UPI Payment</div><div class="upi">{{ pay.upi }}</div></div>{% endif %}
+    </div>
+    {% endif %}
+
+    {% if invoice.notes %}<div class="block"><div class="label">Notes</div><div class="block-body">{{ invoice.notes|linebreaksbr }}</div></div>{% endif %}
+
+    <div class="thanks">Thank you for your business!
+      <small>Questions about this invoice? Write to {{ company.email|default:"us" }}{% if company.phone %} or call {{ company.phone }}{% endif %}.</small>
+    </div>
+  </div>
+</body>
+</html>

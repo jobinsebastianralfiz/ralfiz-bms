@@ -73,6 +73,17 @@
       <p class="pp-cal-empty">Nothing here yet.</p>
       {% endfor %}
     </div>
+    {% if open_invoices %}
+    <h2 class="pp-h2" style="margin-top: 26px">Invoices to pay <a href="{% url 'bizpartners_portal:invoices' %}">All invoices</a></h2>
+    <div class="pp-dues">
+      {% for i in open_invoices|slice:":4" %}
+      <a class="pp-due {% if i.state == 'overdue' %}coral{% else %}teal{% endif %}" href="{% url 'bizpartners_portal:invoice_pdf' i.pk %}" target="_blank">
+        <span class="pp-due-body"><strong>{{ i.invoice_number }} · {{ cur }} {{ i.balance|sar }}</strong><span>{{ i.title }} · {% if i.due_date %}{% if i.state == 'overdue' %}overdue since{% else %}due{% endif %} {{ i.due_date|date:"j M Y" }}{% else %}due on receipt{% endif %}</span></span>
+        <i class="far fa-file-pdf" aria-hidden="true"></i>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
     {% if projects|length < 3 and recent_pays %}
     <h2 class="pp-h2" style="margin-top: 26px">Recent payments <a href="{% url 'bizpartners_portal:payments' %}">All payments</a></h2>
     <div class="pp-dues">
