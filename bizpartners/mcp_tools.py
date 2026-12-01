@@ -202,10 +202,10 @@ def _get_project(ctx, args):
         'paid_by': e.get_paid_by_display(), 'amount': _m(e.amount),
         **({'paid_as': f'{e.paid_currency} {_m(e.paid_amount)} at {e.exchange_rate}'} if e.is_converted else {}),
     } for e in project.expenses.order_by('-expense_date')]
-    if project.repo_url:
-        out['code_repository'] = project.repo_url
-    if project.live_url:
-        out['live_site'] = project.live_url
+    if project.code_repo_url:
+        out['code_repository'] = project.code_repo_url
+    if project.site_url:
+        out['live_site'] = project.site_url
     # Names only: passwords stay in the BMS (open staff_page to see them).
     out['logins_saved'] = [{'type': c.get_kind_display(), 'name': c.name, 'url': c.url,
                             'shared_with_partner': c.shared_with_partner} for c in project.credentials.all()]

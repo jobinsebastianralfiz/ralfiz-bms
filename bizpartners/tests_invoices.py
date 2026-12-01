@@ -100,3 +100,14 @@ class JointInvoiceTests(TestCase):
         # The staff pages stay closed to the partner.
         r = self.client.get(reverse('bizpartners:bill_create', args=[self.project.pk]))
         self.assertRedirects(r, reverse('bizpartners_portal:dashboard'))
+
+    def test_live_site_shows_on_dashboard_list_and_project(self):
+        pages = [('dashboard', []), ('projects', []), ('project', [self.project.pk])]
+        client = self.client_class()
+        client.force_login(self.user)
+        for name, args in pages:
+            self.assertNotContains(client.get(reverse(f'bizpartners_portal:{name}', args=args)), 'nous.example')
+        self.project.live_url = 'https://nous.example'
+        self.project.save()
+        for name, args in pages:
+            self.assertContains(client.get(reverse(f'bizpartners_portal:{name}', args=args)), 'href="https://nous.example"')

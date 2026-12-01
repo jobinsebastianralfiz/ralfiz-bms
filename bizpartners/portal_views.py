@@ -76,7 +76,7 @@ def portal_logout(request):
 
 
 def _projects(partner):
-    projects = list(partner.projects.prefetch_related('payments', 'expenses')
+    projects = list(partner.projects.select_related('linked_project').prefetch_related('payments', 'expenses')
                     .annotate(open_issues=Count('issues', filter=Q(issues__is_done=False))))
     for p in projects:
         p.m = p.money()
@@ -163,6 +163,7 @@ def dashboard(request):
         request, 'dashboard', t=t, today=today,
         first_name=partner.name.split()[0] if partner.name else partner.display_name,
         cards=cards, fillers=_filler_cards(t, upcoming, len(cards)),
+        live_sites=[p for p in live if p.site_url],
         projects=live, upcoming=upcoming, recent=recent,
         recent_pays=[{**e, 'date': d['date']} for d in recent for e in d['events']][:3],
         balance=-t['due_to_partner'],

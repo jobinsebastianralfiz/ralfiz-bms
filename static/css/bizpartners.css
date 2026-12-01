@@ -281,3 +281,7 @@ html:has(dialog.ji-modal[open]) { overflow: hidden; }
 .ji-empty { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: .9rem; }
 .ji-modal-body { align-content: start; }
 @media (max-width: 600px) { .ji-add-modal { width: 100vw; } }
+
+/* A project's live site, on lists and page headers */
+.bp-site { display: inline-flex; align-items: center; gap: .35rem; margin-top: .25rem; font-size: .8rem; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.bp-site:hover { text-decoration: underline; }

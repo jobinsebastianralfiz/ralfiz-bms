@@ -1,12 +1,13 @@
 {% extends 'base.html' %}
 {% load static %}
 {% block title %}{{ project.title }} - Business Partners{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/bizpartners.css' %}?v=10">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/bizpartners.css' %}?v=11">{% endblock %}
 {% block content %}
 <div class="page-header">
   <div>
     <h1 class="page-title">{{ project.title }} <span class="bp-tag {{ project.status }}" style="vertical-align:middle">{{ project.get_status_display }}</span></h1>
     <p class="page-subtitle mb-0">With <a href="{% url 'bizpartners:detail' partner.pk %}">{{ partner.display_name }}</a>{% if project.client_name %} · for {{ project.client_name }}{% endif %}{% if project.deadline %} · due {{ project.deadline|date:"d M Y" }}{% endif %}{% if project.linked_project %} · BMS project <a href="{% url 'project_detail' project.linked_project.pk %}">{{ project.linked_project.name }}</a>{% endif %}</p>
+    {% include 'bizpartners/_site_link.html' %}
   </div>
   <div class="page-actions">
     <a href="{% url 'bizpartners:project_edit' project.pk %}" class="btn btn-outline-secondary"><i class="fas fa-edit"></i> Edit</a>

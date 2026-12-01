@@ -1,0 +1,1 @@
+{% if project.site_url %}<div><a class="bp-site" href="{{ project.site_url }}" target="_blank" rel="noopener" title="Open the live site"><i class="fas fa-globe" aria-hidden="true"></i> {{ project.site_url|cut:"https://"|cut:"http://"|truncatechars:48 }}</a></div>{% endif %}

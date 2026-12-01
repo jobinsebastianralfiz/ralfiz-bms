@@ -57,6 +57,17 @@
   {% endfor %}
 </section>
 
+{% if live_sites %}
+<section style="margin-bottom: 26px">
+  <h2 class="pp-h2">Live sites</h2>
+  <div class="bp-links">
+    {% for p in live_sites %}
+    <a class="bp-link" href="{{ p.site_url }}" target="_blank" rel="noopener"><i class="fas fa-globe"></i><span><small>{{ p.title }}</small>{{ p.site_url|cut:"https://"|cut:"http://" }}</span><i class="fas fa-arrow-up-right-from-square bp-link-go"></i></a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
 <div class="pp-grid">
   <section>
     <h2 class="pp-h2">Payments due <a href="{% url 'bizpartners_portal:projects' %}">All projects</a></h2>
