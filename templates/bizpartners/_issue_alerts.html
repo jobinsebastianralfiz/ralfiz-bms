@@ -57,13 +57,13 @@ Browsers only play sound after the person has clicked or typed on the page once.
   function show(item) {
     var card = el('div', 'ji-alert'), top = el('div', 'ji-alert-top'), txt = el('div');
     top.appendChild(el('i', 'fas fa-bell'));
-    txt.appendChild(el('strong', '', item.partner + ' added ' + item.count + ' issue' + (item.count === 1 ? '' : 's')));
+    txt.appendChild(el('strong', '', item.kind === 'project' ? item.partner + ' asked for a new project' : item.partner + ' added ' + item.count + ' issue' + (item.count === 1 ? '' : 's')));
     txt.appendChild(el('div', 'ji-alert-sub', item.project));
     txt.appendChild(el('div', 'ji-alert-sub', '“' + item.title + '”' + (item.count > 1 ? ' and ' + (item.count - 1) + ' more' : '')));
     top.appendChild(txt);
     var x = el('button', 'ji-alert-x'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.innerHTML = '<i class="fas fa-times"></i>';
     top.appendChild(x); card.appendChild(top);
-    var acts = el('div', 'ji-alert-acts'), open = el('a', '', 'Open issue list'), mute = el('button', '', localStorage.getItem(MUTE) === '1' ? 'Sound on' : 'Mute sound');
+    var acts = el('div', 'ji-alert-acts'), open = el('a', '', item.kind === 'project' ? 'Open project' : 'Open issue list'), mute = el('button', '', localStorage.getItem(MUTE) === '1' ? 'Sound on' : 'Mute sound');
     open.href = item.url; mute.type = 'button';
     acts.appendChild(open); acts.appendChild(mute); card.appendChild(acts);
     x.onclick = function () { card.remove(); seen(); };
@@ -83,16 +83,16 @@ Browsers only play sound after the person has clicked or typed on the page once.
     if (!n) { if (b) b.remove(); bell.title = 'Notifications'; return; }
     if (!b) { b = el('span', 'badge'); bell.appendChild(b); }
     b.textContent = n > 99 ? '99+' : String(n);
-    bell.title = n + ' new partner issue' + (n === 1 ? '' : 's');
+    bell.title = n + ' new from partners';
   }
   function closePanel() { if (panel) { panel.remove(); panel = null; bell.setAttribute('aria-expanded', 'false'); } }
   function openPanel() {
     panel = el('div', 'ji-bell-panel');
-    panel.appendChild(el('h4', '', 'New issues from partners'));
-    if (!bellItems.length) panel.appendChild(el('div', 'ji-bell-empty', 'Nothing new. You will hear a chime when a partner adds issues.'));
+    panel.appendChild(el('h4', '', 'New from partners'));
+    if (!bellItems.length) panel.appendChild(el('div', 'ji-bell-empty', 'Nothing new. You will hear a chime when a partner adds issues or asks for a project.'));
     bellItems.forEach(function (i) {
       var a = el('a', 'ji-bell-row'); a.href = i.url;
-      a.appendChild(el('strong', '', i.partner + ': ' + i.count + ' new issue' + (i.count === 1 ? '' : 's')));
+      a.appendChild(el('strong', '', i.kind === 'project' ? i.partner + ': new project request' : i.partner + ': ' + i.count + ' new issue' + (i.count === 1 ? '' : 's')));
       a.appendChild(el('span', '', i.project));
       a.appendChild(el('span', '', '“' + i.title + '”'));
       panel.appendChild(a);

@@ -12,7 +12,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.cache import never_cache
 
-from .forms import JointUpdateForm
+from .forms import JointUpdateForm, ProjectRequestForm
 from .models import BusinessPartner, JointInvoice, JointIssue, JointPayment, JointProject, JointQuote, JointUpdate
 from .views import ITEMS, send_invoice_pdf, send_item_file
 
@@ -141,6 +141,15 @@ def _filler_cards(t, upcoming, used):
     return out
 
 
+def _first_name(partner):
+    """First word of the name, keeping a title: "Dr Jyothis", not just "Dr"."""
+    words = partner.name.split()
+    if not words:
+        return partner.display_name
+    titled = len(words) > 1 and words[0].rstrip('.').lower() in ('dr', 'mr', 'mrs', 'ms', 'prof', 'eng')
+    return ' '.join(words[:2] if titled else words[:1])
+
+
 @partner_required
 def dashboard(request):
     partner = request.partner
@@ -161,7 +170,7 @@ def dashboard(request):
     cards = live[:3]
     return render(request, 'bizpartners/portal/dashboard.html', _ctx(
         request, 'dashboard', t=t, today=today,
-        first_name=partner.name.split()[0] if partner.name else partner.display_name,
+        first_name=_first_name(partner),
         cards=cards, fillers=_filler_cards(t, upcoming, len(cards)),
         live_sites=[p for p in live if p.site_url],
         projects=live, upcoming=upcoming, recent=recent,
@@ -179,6 +188,25 @@ def projects(request):
         items = [p for p in items if p.status == status]
     return render(request, 'bizpartners/portal/projects.html', _ctx(
         request, 'projects', projects=items, status=status, statuses=JointProject.STATUS_CHOICES))
+
+
+@partner_required
+def project_request(request):
+    form = ProjectRequestForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        title = form.cleaned_data['title']
+        # A double click must not file the request twice.
+        recent = timezone.now() - timezone.timedelta(minutes=2)
+        project = request.partner.projects.filter(
+            requested_by_partner=True, title=title, created_at__gt=recent).first()
+        if project is None:
+            project = JointProject.objects.create(
+                partner=request.partner, title=title, client_name=form.cleaned_data['client_name'],
+                description=form.full_description(), status='lead', deal_type='fixed',
+                partner_share_percent=request.partner.default_partner_share, requested_by_partner=True)
+        messages.success(request, 'Request sent. The Ralfiz team will get back to you here.')
+        return redirect('bizpartners_portal:project', pk=project.pk)
+    return render(request, 'bizpartners/portal/project_request.html', _ctx(request, 'projects', form=form))
 
 
 @partner_required

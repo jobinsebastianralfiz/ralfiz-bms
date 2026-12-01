@@ -111,3 +111,26 @@ class JointInvoiceTests(TestCase):
         self.project.save()
         for name, args in pages:
             self.assertContains(client.get(reverse(f'bizpartners_portal:{name}', args=args)), 'href="https://nous.example"')
+
+    def test_partner_starts_a_new_project(self):
+        client = self.client_class()
+        client.force_login(self.user)
+        url = reverse('bizpartners_portal:project_request')
+        r = client.get(reverse('bizpartners_portal:dashboard'))
+        self.assertContains(r, f'href="{url}"')
+        self.assertNotContains(r, 'New%20project%20enquiry')
+        self.assertContains(client.post(url, {'title': 'x'}), 'This field is required')
+        before = self.partner.totals()
+        data = {'title': 'Clinic app', 'description': 'Bookings', 'budget': '5000', 'wanted_by': '2027-01-31',
+                'status': 'completed', 'contract_value': '1'}
+        for _ in range(2):  # a double click files it once
+            r = client.post(url, data)
+        p = JointProject.objects.get(title='Clinic app')
+        self.assertRedirects(r, reverse('bizpartners_portal:project', args=[p.pk]))
+        self.assertEqual((p.partner, p.status, p.contract_value), (self.partner, 'lead', 0))
+        self.assertEqual(p.description, 'Bookings\n\nBudget: 5000\nNeeded by: 31 Jan 2027')
+        self.assertEqual(self.partner.totals()['due_to_partner'], before['due_to_partner'])
+        q = '2020-01-01T00:00:00Z'
+        d = self.client.get(reverse('bizpartners:issue_alerts'), {'after': q, 'seen': q}).json()
+        self.assertEqual([i['title'] for i in d['items']], ['Clinic app'])
+        self.assertEqual(d['bell']['count'], 1)

@@ -10,6 +10,7 @@ urlpatterns = [
     path('logout/', v.portal_logout, name='logout'),
     path('', v.dashboard, name='dashboard'),
     path('projects/', v.projects, name='projects'),
+    path('projects/new/', v.project_request, name='project_request'),
     path('projects/<uuid:pk>/', v.project_detail, name='project'),
     path('projects/<uuid:pk>/issues/export/', iv.portal_issue_export, name='issue_export'),
     path('projects/<uuid:pk>/issues/read/', iv.portal_issue_draft, name='issue_draft'),

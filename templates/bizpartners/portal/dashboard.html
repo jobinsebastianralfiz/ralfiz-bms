@@ -10,7 +10,7 @@
   </div>
   <div class="pp-head-actions">
     <a class="pp-icon-btn" href="{% url 'bizpartners_portal:projects' %}" aria-label="All projects"><i class="fas fa-magnifying-glass"></i></a>
-    {% if company_email %}<a class="pp-dark-btn" href="mailto:{{ company_email }}?subject={{ 'New project enquiry'|urlencode }}"><i class="fas fa-plus"></i><span>Start a new project</span></a>{% endif %}
+    <a class="pp-dark-btn" href="{% url 'bizpartners_portal:project_request' %}"><i class="fas fa-plus"></i><span>Start a new project</span></a>
   </div>
 </header>
 
@@ -48,11 +48,11 @@
     <div class="pp-card-bar"><i style="width: 0%"></i></div>
   </a>
   {% else %}
-  {% if company_email %}<a class="pp-card new" href="mailto:{{ company_email }}?subject={{ 'New project enquiry'|urlencode }}">{% else %}<div class="pp-card new">{% endif %}
+  <a class="pp-card new" href="{% url 'bizpartners_portal:project_request' %}">
     <span class="pp-card-plus"><i class="fas fa-plus"></i></span>
     <strong>Start a new project</strong>
     <span>Tell us about the next one, and we'll plan it together.</span>
-  {% if company_email %}</a>{% else %}</div>{% endif %}
+  </a>
   {% endif %}
   {% endfor %}
 </section>

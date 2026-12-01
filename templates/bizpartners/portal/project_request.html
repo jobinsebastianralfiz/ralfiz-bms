@@ -1,0 +1,17 @@
+{% extends 'bizpartners/portal/base.html' %}
+{% block title %}Start a new project{% endblock %}
+{% block content %}
+<p style="margin:0 0 .5rem"><a href="{% url 'bizpartners_portal:projects' %}"><i class="fas fa-arrow-left"></i> All projects</a></p>
+<h1 style="font-size:1.35rem; margin:0 0 .3rem">Start a new project</h1>
+<p class="bp-muted" style="margin:0 0 1rem">Tell us what you have in mind. Nothing is charged until we agree on it together.</p>
+<section class="pv-card" style="padding:1.2rem; max-width:640px">
+  <form method="post" onsubmit="this.querySelector('[type=submit]').disabled = true">{% csrf_token %}
+    {% for field in form %}
+    <div style="margin-bottom:.9rem"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>{{ field }}
+      {% if field.help_text %}<small class="bp-muted" style="display:block; margin-top:.2rem">{{ field.help_text }}</small>{% endif %}
+      {% for e in field.errors %}<div style="color:var(--danger); font-size:.8rem">{{ e }}</div>{% endfor %}</div>
+    {% endfor %}
+    <button class="pv-btn" type="submit">Send request</button>
+  </form>
+</section>
+{% endblock %}

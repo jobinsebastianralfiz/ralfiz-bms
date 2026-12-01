@@ -190,6 +190,8 @@ class JointProject(models.Model):
     live_url = models.URLField(blank=True, verbose_name='Live site / app link', help_text='The partner sees it.')
     notes = models.TextField(blank=True, help_text='Shown to the partner.')
     internal_notes = models.TextField(blank=True, help_text='Internal. The partner never sees this.')
+    requested_by_partner = models.BooleanField(default=False, editable=False,
+                                               help_text='The partner asked for it from their portal.')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

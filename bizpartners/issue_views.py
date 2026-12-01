@@ -529,9 +529,17 @@ def _partner_issue_groups(since, until, limit=5):
     return items, total
 
 
+def _project_requests(since, until):
+    """Projects partners asked for from their portal, newest first."""
+    qs = (JointProject.objects.filter(requested_by_partner=True, created_at__gt=since, created_at__lte=until)
+          .select_related('partner').order_by('-created_at')[:20])
+    return [{'kind': 'project', 'partner': p.partner.display_name, 'project': p.client_name or 'New project request',
+             'title': p.title, 'count': 1, 'url': reverse('bizpartners:project', args=[p.pk])} for p in qs]
+
+
 @login_required
 def issue_alerts(request):
-    """Partner-added issues for staff pages (_issue_alerts.html).
+    """New projects partners asked for, and partner-added issues for staff pages (_issue_alerts.html).
 
     `after`: the browser's last check; new ones chime. `seen`: when the bell list was last
     opened; everything since is the bell count. Without a value the browser starts from now,
@@ -541,9 +549,13 @@ def issue_alerts(request):
     out = {'now': now.isoformat(), 'items': [], 'bell': {'count': 0, 'items': []}}
     after = parse_datetime(request.GET.get('after') or '')
     if after:
-        out['items'], _ = _partner_issue_groups(max(after, now - timezone.timedelta(days=1)), now)
+        since = max(after, now - timezone.timedelta(days=1))
+        issues, _ = _partner_issue_groups(since, now)
+        out['items'] = _project_requests(since, now) + issues
     seen = parse_datetime(request.GET.get('seen') or '')
     if seen:
-        items, total = _partner_issue_groups(max(seen, now - timezone.timedelta(days=60)), now, limit=8)
-        out['bell'] = {'count': total, 'items': items}
+        since = max(seen, now - timezone.timedelta(days=60))
+        items, total = _partner_issue_groups(since, now, limit=8)
+        requests = _project_requests(since, now)
+        out['bell'] = {'count': total + len(requests), 'items': (requests + items)[:8]}
     return JsonResponse(out)

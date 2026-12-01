@@ -71,6 +71,28 @@ class JointProjectForm(_Styled):
         self.fields['linked_project'].required = False
 
 
+class ProjectRequestForm(forms.Form):
+    """The partner's "Start a new project": becomes a Lead, so nothing is owed until staff confirm it."""
+    title = forms.CharField(max_length=255, label='Project name')
+    client_name = forms.CharField(max_length=255, required=False, label='Who is it for?',
+                                  help_text='Your client, or leave blank if it is for you.')
+    description = forms.CharField(max_length=5000, label='What do you need?',
+                                  widget=forms.Textarea(attrs={'rows': 6}))
+    budget = forms.CharField(max_length=80, required=False, label='Budget (optional)')
+    wanted_by = forms.DateField(required=False, label='Needed by (optional)', widget=DATE)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs['class'] = 'form-control'
+
+    def full_description(self):
+        d = self.cleaned_data
+        extra = [d['budget'] and f"Budget: {d['budget']}",
+                 d['wanted_by'] and f"Needed by: {d['wanted_by']:%d %b %Y}"]
+        return '\n'.join([d['description'], *[('\n' if n == 0 else '') + x for n, x in enumerate(filter(None, extra))]])
+
+
 class JointCredentialForm(_Styled):
     class Meta:
         model = JointCredential
