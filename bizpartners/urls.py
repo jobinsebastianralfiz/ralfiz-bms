@@ -20,6 +20,9 @@ urlpatterns = [
     # Issue list. Before the <str:kind> routes, so "issues" is never read as a kind.
     path('projects/<uuid:pk>/issues/export/', iv.issue_export, name='issue_export'),
     path('projects/<uuid:pk>/issues/export.md', iv.issue_export_md, name='issue_export_md'),
+    path('projects/<uuid:pk>/issues/pictures.zip', iv.issue_pictures, name='issue_pictures'),
+    path('projects/<uuid:pk>/issues/<uuid:issue_id>/pictures.zip', iv.issue_pictures, name='issue_pictures_one'),
+    path('projects/<uuid:pk>/issues/pictures/<uuid:image_id>/download/', iv.picture_download, name='issue_picture_download'),
     path('projects/<uuid:pk>/issues/add/', iv.issue_save, name='issue_add'),
     path('projects/<uuid:pk>/issues/read/', iv.issue_draft, name='issue_draft'),
     path('projects/<uuid:pk>/issues/add-many/', iv.issue_add_many, name='issue_add_many'),

@@ -337,6 +337,40 @@ class ProgressAndPictureTests(Base):
         self.project.refresh_from_db()
         return self.project.progress
 
+    def test_picture_downloads(self):
+        import zipfile
+        from .models import JointIssueImage
+        logos = self.issue('Logos for the website')
+        other = self.issue('Hero image')
+        ims = [JointIssueImage.objects.create(issue=logos, image=self.pic(f'l{n}.png')) for n in range(2)]
+        JointIssueImage.objects.create(issue=other, image=self.pic())
+        mine = JointIssueImage.objects.create(
+            issue=self.issue('Secret pic', project=self.theirs), image=self.pic())
+
+        self.client.force_login(self.staff)
+        page = self.client.get(reverse('bizpartners:project', args=[self.project.pk]))
+        self.assertContains(page, 'Download all 2 pictures')
+        self.assertContains(page, 'Pictures (3)')
+        r = self.client.get(reverse('bizpartners:issue_picture_download', args=[self.project.pk, ims[1].pk]))
+        self.assertEqual(r.status_code, 200)
+        self.assertIn('attachment', r['Content-Disposition'])
+        self.assertIn('001_Logos_for_the_website_2.png', r['Content-Disposition'])
+        r = self.client.get(reverse('bizpartners:issue_pictures_one', args=[self.project.pk, logos.pk]))
+        names = zipfile.ZipFile(BytesIO(r.content)).namelist()
+        self.assertEqual(names, ['001_Logos_for_the_website_1.png', '001_Logos_for_the_website_2.png'])
+        r = self.client.get(reverse('bizpartners:issue_pictures', args=[self.project.pk]))
+        self.assertEqual(len(zipfile.ZipFile(BytesIO(r.content)).namelist()), 3)
+
+        self.client.force_login(self.user)  # the partner
+        r = self.client.get(reverse('bizpartners_portal:issue_pictures', args=[self.project.pk]))
+        self.assertEqual(len(zipfile.ZipFile(BytesIO(r.content)).namelist()), 3)
+        self.assertEqual(self.client.get(reverse('bizpartners_portal:issue_picture_download',
+                                                 args=[self.project.pk, mine.pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse('bizpartners_portal:issue_pictures',
+                                                 args=[self.theirs.pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse('bizpartners_portal:issue_picture_download',
+                                                 args=[self.project.pk, ims[0].pk])).status_code, 200)
+
     def test_progress_follows_done_share(self):
         self.project.progress = 0
         self.project.save()

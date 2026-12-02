@@ -3,13 +3,14 @@ Ralfiz staff run it at /business-partners/projects/<id>/. Laid out like the
 Excel tracker, Done / Not Done only. The partner adds issues; only staff
 change status, edit or delete."""
 import logging
+import os
 from io import BytesIO
 
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import F, Q
-from django.http import HttpResponse, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -82,6 +83,7 @@ def issue_context(project, GET):
         'issue_filters': filters, 'issue_filtered': any(filters.values()),
         'issue_preview': PREVIEW_ROWS, 'issue_export_qs': GET.urlencode(),
         'source_choices': JointIssue.SOURCE_CHOICES,
+        'issue_picture_count': JointIssueImage.objects.filter(issue__project=project).count(),
     }
 
 
@@ -211,6 +213,49 @@ def export_md(request, project, issues):
     resp['Content-Disposition'] = (f'attachment; filename="{_file_slug(project)}_issues_'
                                    f'{timezone.localdate():%Y%m%d}.md"')
     return resp
+
+
+def _picture_name(im, n):
+    """#12_Logos_for_the_website_2.png: sorts by issue, says what it is."""
+    words = ''.join(ch if ch.isalnum() else '_' for ch in im.issue.title)
+    words = '_'.join(w for w in words.split('_') if w)[:40] or 'picture'
+    ext = os.path.splitext(im.image.name)[1].lower() or '.png'
+    return f'{im.issue.number:03d}_{words}_{n}{ext}'
+
+
+def pictures_zip(project, images, name):
+    """The pictures as one .zip download. Files missing from storage are skipped."""
+    import zipfile
+    out = BytesIO()
+    counts = {}
+    with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as zf:
+        for im in images:
+            counts[im.issue_id] = counts.get(im.issue_id, 0) + 1
+            try:
+                with im.image.open('rb') as f:
+                    zf.writestr(_picture_name(im, counts[im.issue_id]), f.read())
+            except (FileNotFoundError, OSError):
+                logger.warning('Issue picture %s is missing from storage', im.pk)
+    resp = HttpResponse(out.getvalue(), content_type='application/zip')
+    resp['Content-Disposition'] = f'attachment; filename="{_file_slug(project)}_{name}.zip"'
+    return resp
+
+
+def _project_pictures(project, issue_id=None):
+    qs = JointIssueImage.objects.filter(issue__project=project).select_related('issue')
+    if issue_id:
+        qs = qs.filter(issue_id=issue_id)
+    return qs.order_by('issue__number', 'created_at')
+
+
+def picture_file(project, image_id):
+    im = get_object_or_404(JointIssueImage.objects.select_related('issue'), pk=image_id, issue__project=project)
+    n = list(im.issue.images.values_list('pk', flat=True)).index(im.pk) + 1
+    try:
+        f = im.image.open('rb')
+    except (FileNotFoundError, OSError):
+        raise Http404('That picture is missing.')
+    return FileResponse(f, as_attachment=True, filename=_picture_name(im, n))
 
 
 def export_xlsx(project, issues):
@@ -395,6 +440,20 @@ def portal_issue_export_md(request, pk):
 
 
 @partner_required
+def portal_issue_pictures(request, pk, issue_id=None):
+    project = _partner_project(request, pk)
+    if issue_id:
+        get_object_or_404(JointIssue, pk=issue_id, project=project)
+    return pictures_zip(project, _project_pictures(project, issue_id),
+                        'issue_pictures' if not issue_id else 'pictures')
+
+
+@partner_required
+def portal_picture_download(request, pk, image_id):
+    return picture_file(_partner_project(request, pk), image_id)
+
+
+@partner_required
 @require_POST
 def portal_issue_draft(request, pk):
     project = _partner_project(request, pk)
@@ -459,6 +518,20 @@ def issue_export(request, pk):
 def issue_export_md(request, pk):
     project = get_object_or_404(JointProject, pk=pk)
     return export_md(request, project, _filtered(project, request.GET))
+
+
+@login_required
+def issue_pictures(request, pk, issue_id=None):
+    project = get_object_or_404(JointProject, pk=pk)
+    if issue_id:
+        get_object_or_404(JointIssue, pk=issue_id, project=project)
+    return pictures_zip(project, _project_pictures(project, issue_id),
+                        'issue_pictures' if not issue_id else 'pictures')
+
+
+@login_required
+def picture_download(request, pk, image_id):
+    return picture_file(get_object_or_404(JointProject, pk=pk), image_id)
 
 
 @login_required
