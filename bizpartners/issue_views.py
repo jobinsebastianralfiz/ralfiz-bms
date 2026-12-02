@@ -140,6 +140,79 @@ def _safe_next(request, default):
     return nxt if nxt.startswith('/') and not nxt.startswith('//') else default
 
 
+def _md_cell(text):
+    """One Markdown line: no line breaks, no stray table pipes."""
+    return ' '.join(str(text or '').split()).replace('|', '\\|')
+
+
+def _md_block(label, text):
+    """A labelled sub-bullet that keeps the text's own line breaks."""
+    rows = [' '.join(r.split()) for r in str(text).splitlines() if r.strip()]
+    return [f'  - **{label}:** {rows[0]}'] + [f'    {r}' for r in rows[1:]]
+
+
+def issues_markdown(project, issues, image_url=None):
+    """The issue list as Markdown, grouped by page, numbers in order (1, 2, 3).
+    image_url(path) turns a picture's URL into an absolute one; without it pictures are left out."""
+    issues = sorted(issues, key=lambda i: i.number)
+    s = _summary(project)
+    lines = [f'# {_md_cell(project.title)} - Issue list', '']
+    meta = [f'**Partner:** {_md_cell(project.partner.display_name)}']
+    if project.client_name:
+        meta.append(f'**Client:** {_md_cell(project.client_name)}')
+    meta.append(f'**Exported:** {timezone.localdate():%d %b %Y}')
+    lines += [' · '.join(meta), '',
+              f'**{s["total"]} issues:** {s["done"]} Done, {s["open"]} Not Done', '']
+    if len(issues) != s['total']:
+        lines += [f'_This file holds {len(issues)} of them (filtered)._', '']
+    if s['pages']:
+        lines += ['| Page | Done | Not Done | Total |', '|---|---:|---:|---:|']
+        lines += [f'| {_md_cell(r["page"])} | {r["done"]} | {r["open"]} | {r["total"]} |' for r in s['pages']]
+        lines.append('')
+    groups, order = {}, []
+    for i in issues:
+        name = i.page or 'General'
+        if name not in groups:
+            groups[name] = []
+            order.append(name)
+        groups[name].append(i)
+    for name in order:
+        rows = groups[name]
+        lines += [f'## {_md_cell(name)} ({sum(1 for i in rows if not i.is_done)} not done of {len(rows)})', '']
+        for i in rows:
+            head = f'- [{"x" if i.is_done else " "}] **#{i.number}**'
+            if i.section:
+                head += f' _{_md_cell(i.section)}_ –'
+            lines.append(f'{head} {_md_cell(i.title)}')
+            if i.action.strip():
+                lines += _md_block('Action', i.action)
+            if i.notes.strip():
+                lines += _md_block('Notes', i.notes)
+            when = f'added {timezone.localtime(i.created_at):%d %b %Y}'
+            if i.is_done and i.done_at:
+                when += f', done {timezone.localtime(i.done_at):%d %b %Y}'
+            lines.append(f'  - {i.get_source_display()} · {i.status_label} · {when}')
+            if image_url:
+                for n, im in enumerate(i.images.all(), start=1):
+                    lines.append(f'  - ![Picture {n} for #{i.number}]({image_url(im.image.url)})')
+        lines.append('')
+    if not issues:
+        lines += ['_No issues._', '']
+    return '\n'.join(lines)
+
+
+def _file_slug(project):
+    return ''.join(ch if ch.isalnum() else '_' for ch in project.title).strip('_')[:50] or 'project'
+
+
+def export_md(request, project, issues):
+    text = issues_markdown(project, issues, request.build_absolute_uri)
+    resp = HttpResponse(text, content_type='text/markdown; charset=utf-8')
+    resp['Content-Disposition'] = (f'attachment; filename="{_file_slug(project)}_issues_'
+                                   f'{timezone.localdate():%Y%m%d}.md"')
+    return resp
+
+
 def export_xlsx(project, issues):
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
@@ -316,6 +389,12 @@ def portal_issue_export(request, pk):
 
 
 @partner_required
+def portal_issue_export_md(request, pk):
+    project = _partner_project(request, pk)
+    return export_md(request, project, _filtered(project, request.GET))
+
+
+@partner_required
 @require_POST
 def portal_issue_draft(request, pk):
     project = _partner_project(request, pk)
@@ -374,6 +453,12 @@ def _source(value, default='client'):
 def issue_export(request, pk):
     project = get_object_or_404(JointProject, pk=pk)
     return export_xlsx(project, _filtered(project, request.GET))
+
+
+@login_required
+def issue_export_md(request, pk):
+    project = get_object_or_404(JointProject, pk=pk)
+    return export_md(request, project, _filtered(project, request.GET))
 
 
 @login_required

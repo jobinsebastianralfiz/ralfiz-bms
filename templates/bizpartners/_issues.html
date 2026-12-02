@@ -6,6 +6,7 @@ issues, issue_summary, issue_pages, issue_filters, issue_filtered, issue_preview
   <h2>Issue list
     <span class="ji-head-actions">
       <a class="{% if staff %}btn btn-sm btn-outline-secondary{% else %}pv-btn ji-btn-ghost{% endif %}" href="{% if staff %}{% url 'bizpartners:issue_export' project.pk %}{% else %}{% url 'bizpartners_portal:issue_export' project.pk %}{% endif %}{% if issue_export_qs %}?{{ issue_export_qs }}{% endif %}"><i class="fas fa-file-excel"></i> Download Excel</a>
+      <a class="{% if staff %}btn btn-sm btn-outline-secondary{% else %}pv-btn ji-btn-ghost{% endif %}" href="{% if staff %}{% url 'bizpartners:issue_export_md' project.pk %}{% else %}{% url 'bizpartners_portal:issue_export_md' project.pk %}{% endif %}{% if issue_export_qs %}?{{ issue_export_qs }}{% endif %}" title="All issues as a Markdown (.md) file"><i class="fas fa-file-lines"></i> Download .md</a>
       <button type="button" class="{% if staff %}btn btn-sm btn-primary{% else %}pv-btn{% endif %}" data-ji-open aria-haspopup="dialog" aria-controls="jiAdd"><i class="fas fa-plus"></i> Add issues</button>
     </span>
   </h2>

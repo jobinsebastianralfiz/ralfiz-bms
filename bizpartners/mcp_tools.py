@@ -18,13 +18,14 @@ from django.utils import timezone
 from connector.dispatch import ToolError
 from connector.tools import LIMIT, Tool, register, s_bool, s_date, s_int, s_num, s_str, s_uuid, to_decimal
 
-from .models import CURRENCY_CHOICES, BusinessPartner, JointExpense, JointPayment, JointProject
+from .models import CURRENCY_CHOICES, BusinessPartner, JointExpense, JointIssue, JointPayment, JointProject
 
 CURRENCIES = [c for c, _ in CURRENCY_CHOICES]
 KINDS = [k for k, _ in JointPayment.KIND_CHOICES]
 PURPOSES = [k for k, _ in JointPayment.PURPOSE_CHOICES]
 METHODS = [k for k, _ in JointPayment.METHOD_CHOICES]
 STATUSES = [k for k, _ in JointProject.STATUS_CHOICES]
+ISSUE_SOURCES = [k for k, _ in JointIssue.SOURCE_CHOICES]
 CENT = Decimal('0.01')
 
 
@@ -212,6 +213,10 @@ def _get_project(ctx, args):
     out['quotes'] = [{'number': q.quote_number, 'title': q.title, 'amount': _m(q.amount),
                       'status': q.get_status_display(), 'date': q.quote_date.isoformat()}
                      for q in project.quotes.order_by('-quote_date')]
+    issues = list(project.issues.values_list('is_done', flat=True))
+    if issues:
+        out['issues'] = {'total': len(issues), 'done': sum(issues), 'not_done': len(issues) - sum(issues),
+                         'see': 'list_joint_issues for the issue list itself'}
     if project.notes:
         out['notes_shown_to_partner'] = project.notes
     if project.internal_notes:
@@ -223,7 +228,8 @@ register(Tool(
     'get_joint_project', 'Joint project details',
     'One joint project with a business partner: the deal (fixed amount for Ralfiz, or profit split), '
     'what is charged and due so far (agreed amount, AMC and server charges), every payment (with the '
-    'original INR amount and rate when converted), expenses, quotes and the balance.',
+    'original INR amount and rate when converted), expenses, quotes, the balance, and how many '
+    'issues on its issue list are Done / Not Done (list_joint_issues has the issues).',
     _get_project,
     {'project_id': s_uuid('joint project')},
     required=('project_id',),
@@ -364,4 +370,164 @@ register(Tool(
         'note_to_partner': s_str('Replaces the note shown to the partner on this project.'),
     },
     required=('project_id',), write=True,
+))
+
+
+# ---------------------------------------------------------------- issue list
+
+def _issue_out(ctx, i):
+    out = {'id': str(i.id), 'number': i.number, 'page': i.page or 'General', 'section': i.section,
+           'issue': i.title, 'action_required': i.action, 'source': i.source, 'status': i.status_label,
+           'added': timezone.localtime(i.created_at).date().isoformat()}
+    if i.notes:
+        out['notes'] = i.notes
+    if i.done_at:
+        out['done_on'] = timezone.localtime(i.done_at).date().isoformat()
+    pictures = [ctx.request.build_absolute_uri(im.image.url) for im in i.images.all()]
+    if pictures:
+        out['pictures'] = pictures
+    return out
+
+
+def _find_issue(args):
+    qs = JointIssue.objects.select_related('project__partner').prefetch_related('images')
+    if args.get('issue_id'):
+        issue = qs.filter(pk=args['issue_id']).first()
+    elif args.get('project_id') and args.get('number'):
+        issue = qs.filter(project_id=args['project_id'], number=args['number']).first()
+    else:
+        raise ToolError('Give issue_id, or project_id with the issue number (#12 is number 12).')
+    if issue is None:
+        raise ToolError('No such issue. Use list_joint_issues to see the numbers.')
+    return issue
+
+
+def _list_issues(ctx, args):
+    from .issue_views import _filtered, _summary, issues_markdown
+    project = _project(args['project_id'])
+    get = {'status': args.get('status', ''), 'page': args.get('page', ''), 'q': args.get('query', '')}
+    qs = _filtered(project, get).order_by('number')
+    total = qs.count()
+    s = _summary(project)
+    out = {'project': {'id': str(project.id), 'title': project.title, 'partner': project.partner.display_name},
+           'summary': {'total': s['total'], 'done': s['done'], 'not_done': s['open'],
+                       'by_page': [{'page': r['page'], 'done': r['done'], 'not_done': r['open']}
+                                   for r in s['pages']]},
+           'matching': total,
+           'staff_page': _staff_url(ctx, 'bizpartners:project', project.pk) + '#issues'}
+    if args.get('as_markdown'):
+        out['markdown'] = issues_markdown(project, list(qs), ctx.request.build_absolute_uri)
+        return out
+    limit = args.get('limit', 200)
+    out['issues'] = [_issue_out(ctx, i) for i in qs[:limit]]
+    if total > limit:
+        out['note'] = f'Showing {limit} of {total}. Raise limit, or filter by status, page or query.'
+    return out
+
+
+register(Tool(
+    'list_joint_issues', 'Joint project issue list',
+    'The issue list of a joint project (client and partner feedback the partner follows, like the '
+    'Excel tracker): every issue with its #number, page, section, action required, source, Done / '
+    'Not Done, notes and picture links, plus Done / Not Done counts per page. Filter by status '
+    '(open = Not Done), page or a word. as_markdown returns the whole list as one Markdown document '
+    '(the same as the Download .md button) instead of the issues array.',
+    _list_issues,
+    {
+        'project_id': s_uuid('joint project'),
+        'status': s_str('open (Not Done) or done. Default: both.', enum=['open', 'done']),
+        'page': s_str('Only issues on this page, e.g. "Home". "General" means issues with no page.'),
+        'query': s_str('Only issues whose text contains this.'),
+        'as_markdown': s_bool('Return the list as one Markdown document.'),
+        'limit': s_int('Maximum issues to return (default 200).', 1, 1000),
+    },
+    required=('project_id',),
+))
+
+
+ISSUE_ITEM = {
+    'type': 'object', 'additionalProperties': False, 'required': ['issue'],
+    'properties': {
+        'issue': s_str('What is wrong or wanted (short).'),
+        'action_required': s_str('What to do about it.'),
+        'page': s_str('Page of the site or app, e.g. "Home". Empty = General.'),
+        'section': s_str('Part of the page, e.g. "Footer".'),
+        'notes': s_str('Decision or note. The partner sees it.'),
+        'source': s_str('Where it came from (default client).', enum=ISSUE_SOURCES),
+        'done': s_bool('Add it already marked Done.'),
+    },
+}
+
+
+def _add_issues(ctx, args):
+    project = _project(args['project_id'])
+    items = [{'title': it.get('issue'), 'action': it.get('action_required'), 'page': it.get('page'),
+              'section': it.get('section'), 'notes': it.get('notes'), 'source': it.get('source'),
+              'is_done': it.get('done')} for it in args['issues']]
+    created = JointIssue.add_many(project, items, user=ctx.user)
+    if not created:
+        raise ToolError('Nothing added: every issue needs its `issue` text.')
+    project.refresh_from_db()
+    return {'added': [{'number': i.number, 'issue': i.title, 'status': i.status_label} for i in created],
+            'project_progress_percent': project.progress,
+            'staff_page': _staff_url(ctx, 'bizpartners:project', project.pk) + '#issues'}
+
+
+register(Tool(
+    'add_joint_issues', 'Add joint project issues',
+    'Add one or more issues to a joint project\'s issue list. They get the next #numbers. The '
+    'partner sees them in their portal, and the project\'s % done follows the share of issues Done. '
+    'Read the issues back and get a yes first.',
+    _add_issues,
+    {'project_id': s_uuid('joint project'),
+     'issues': {'type': 'array', 'items': ISSUE_ITEM, 'minItems': 1, 'maxItems': 200,
+                'description': 'The issues to add, in order.'}},
+    required=('project_id', 'issues'), write=True,
+))
+
+
+def _update_issue(ctx, args):
+    issue = _find_issue(args)
+    changed = []
+    for arg, attr, cap in (('issue', 'title', 500), ('action_required', 'action', None), ('page', 'page', 80),
+                           ('section', 'section', 120), ('notes', 'notes', None)):
+        if arg in args and args[arg] is not None:
+            value = args[arg].strip()
+            if arg == 'issue' and not value:
+                raise ToolError('The issue text cannot be empty.')
+            setattr(issue, attr, value[:cap] if cap else value)
+            changed.append(arg)
+    if args.get('source'):
+        issue.source = args['source']
+        changed.append('source')
+    if args.get('done') is not None:
+        issue.set_done(args['done'], ctx.user)
+        changed.append('status')
+    if not changed:
+        raise ToolError('Nothing to change: give done, notes, issue, action_required, page, section or source.')
+    issue.save()
+    pct = JointIssue.sync_progress(issue.project)
+    return {'updated': changed, 'issue': _issue_out(ctx, issue), 'project_progress_percent': pct,
+            'staff_page': _staff_url(ctx, 'bizpartners:project', issue.project_id) + '#issues'}
+
+
+register(Tool(
+    'update_joint_issue', 'Update joint project issue',
+    'Mark one issue on a joint project\'s issue list Done or Not Done, or change its text, action, '
+    'page, section, source or notes (notes replace the old ones). Find it by issue_id, or by '
+    'project_id and its #number. The partner sees the change. Issues cannot be deleted from here.',
+    _update_issue,
+    {
+        'issue_id': s_uuid('issue'),
+        'project_id': s_uuid('joint project (with number)'),
+        'number': s_int('The issue\'s #number on that project.', 1),
+        'done': s_bool('true = Done, false = Not Done.'),
+        'notes': s_str('Decision or note shown to the partner. Replaces the old note.'),
+        'issue': s_str('New issue text.'),
+        'action_required': s_str('New action required.'),
+        'page': s_str('New page.'),
+        'section': s_str('New section.'),
+        'source': s_str('New source.', enum=ISSUE_SOURCES),
+    },
+    write=True,
 ))

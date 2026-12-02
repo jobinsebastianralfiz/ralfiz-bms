@@ -218,6 +218,28 @@ class PortalTests(Base):
         self.assertEqual(len(rows), 2)
         self.assertEqual(rows[1][6], 'Not Done')
 
+    def test_markdown_export(self):
+        self.open.action, self.open.notes = 'Fix "bio" | spelling', 'Line one\nLine two'
+        self.open.save()
+        r = self.client.get(reverse('bizpartners_portal:issue_export_md', args=[self.project.pk]))
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r['Content-Type'].startswith('text/markdown'))
+        self.assertIn('_issues_', r['Content-Disposition'])
+        self.assertIn('.md"', r['Content-Disposition'])
+        text = r.content.decode()
+        self.assertIn('# jyothisgeorge.com - Issue list', text)
+        self.assertIn('**2 issues:** 1 Done, 1 Not Done', text)
+        self.assertIn('- [x] **#1** Banner is blurry', text)
+        self.assertIn('- [ ] **#2** Typo in bio', text)
+        self.assertIn('  - **Notes:** Line one\n    Line two', text)
+        self.assertIn('| Home | 1 | 0 | 1 |', text)
+        open_only = self.client.get(reverse('bizpartners_portal:issue_export_md', args=[self.project.pk])
+                                    + '?status=open').content.decode()
+        self.assertNotIn('Banner is blurry', open_only)
+        self.assertIn('filtered', open_only)
+        self.assertEqual(self.client.get(reverse('bizpartners_portal:issue_export_md',
+                                                 args=[self.theirs.pk])).status_code, 404)
+
     def test_open_issue_count_on_project_list(self):
         r = self.client.get(reverse('bizpartners_portal:projects'))
         self.assertContains(r, '1 open issue')
@@ -241,6 +263,13 @@ class StaffTests(Base):
         self.assertEqual(r.content, b'Done')
         self.a.refresh_from_db()
         self.assertEqual(self.a.done_by, self.staff)
+
+    def test_markdown_download_button_and_view(self):
+        self.assertContains(self.client.get(self.url),
+                            reverse('bizpartners:issue_export_md', args=[self.project.pk]))
+        r = self.client.get(reverse('bizpartners:issue_export_md', args=[self.project.pk]))
+        self.assertEqual(r.status_code, 200)
+        self.assertIn('**#1** A one', r.content.decode())
 
     def test_bulk_done_posts_one_update(self):
         self.client.post(reverse('bizpartners:issue_bulk', args=[self.project.pk]),

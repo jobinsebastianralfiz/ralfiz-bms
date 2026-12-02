@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from django.test import TestCase
 
-from bizpartners.models import BusinessPartner, JointExpense, JointPayment, JointProject
+from bizpartners.models import BusinessPartner, JointExpense, JointIssue, JointPayment, JointProject
 
 from .test_connector import MCPClientMixin, make_employee, make_token
 
@@ -26,7 +26,8 @@ class BizPartnerToolTests(MCPClientMixin, TestCase):
     def test_tools_are_listed(self):
         names = {t['name'] for t in self.rpc('tools/list', token=self.token.token).json()['result']['tools']}
         for name in ('list_business_partners', 'get_business_partner', 'get_joint_project',
-                     'record_joint_payment', 'add_joint_expense', 'update_joint_project'):
+                     'record_joint_payment', 'add_joint_expense', 'update_joint_project',
+                     'list_joint_issues', 'add_joint_issues', 'update_joint_issue'):
             self.assertIn(name, names)
 
     def test_search_finds_partner_and_project(self):
@@ -86,3 +87,51 @@ class BizPartnerToolTests(MCPClientMixin, TestCase):
         self.assertEqual(JointPayment.objects.count(), 0)
         self.assertFalse(self.call('get_joint_project', {'project_id': str(self.fixed.id)},
                                    token=read_only.token)[0])
+
+
+class JointIssueToolTests(MCPClientMixin, TestCase):
+    def setUp(self):
+        self.owner = make_employee('owner', 'owner')
+        self.token = make_token(self.owner)
+        partner = BusinessPartner.objects.create(name='Dr George')
+        self.project = JointProject.objects.create(partner=partner, title='jyothisgeorge.com',
+                                                   contract_value=Decimal('1000'))
+        JointIssue.add_many(self.project, [
+            {'title': 'Banner is blurry', 'page': 'Home', 'is_done': True},
+            {'title': 'Typo in bio', 'page': 'About', 'action': 'Fix spelling'}])
+
+    def test_list_filters_and_counts(self):
+        out = self.ok('list_joint_issues', {'project_id': str(self.project.id)})
+        self.assertEqual(out['summary'], {'total': 2, 'done': 1, 'not_done': 1, 'by_page': [
+            {'page': 'Home', 'done': 1, 'not_done': 0}, {'page': 'About', 'done': 0, 'not_done': 1}]})
+        self.assertEqual([i['number'] for i in out['issues']], [1, 2])
+        self.assertEqual(out['issues'][1]['action_required'], 'Fix spelling')
+        out = self.ok('list_joint_issues', {'project_id': str(self.project.id), 'status': 'open'})
+        self.assertEqual([i['issue'] for i in out['issues']], ['Typo in bio'])
+        detail = self.ok('get_joint_project', {'project_id': str(self.project.id)})
+        self.assertEqual(detail['issues']['not_done'], 1)
+
+    def test_list_as_markdown(self):
+        out = self.ok('list_joint_issues', {'project_id': str(self.project.id), 'as_markdown': True})
+        self.assertNotIn('issues', out)
+        self.assertIn('- [ ] **#2** Typo in bio', out['markdown'])
+
+    def test_add_and_mark_done_by_number(self):
+        out = self.ok('add_joint_issues', {'project_id': str(self.project.id), 'issues': [
+            {'issue': 'Footer phone wrong', 'page': 'Home', 'source': 'ralfiz'}]})
+        self.assertEqual(out['added'][0]['number'], 3)
+        new = JointIssue.objects.get(number=3)
+        self.assertEqual(new.created_by, self.owner)
+        out = self.ok('update_joint_issue', {'project_id': str(self.project.id), 'number': 2,
+                                             'done': True, 'notes': 'Fixed on staging'})
+        self.assertEqual(out['issue']['status'], 'Done')
+        issue = JointIssue.objects.get(number=2)
+        self.assertTrue(issue.is_done)
+        self.assertEqual(issue.done_by, self.owner)
+        self.assertEqual(issue.notes, 'Fixed on staging')
+        self.assertEqual(out['project_progress_percent'], 67)
+
+    def test_update_needs_a_target(self):
+        is_error, message = self.call('update_joint_issue', {'done': True})
+        self.assertTrue(is_error)
+        self.assertIn('issue_id', message)
