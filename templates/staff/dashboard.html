@@ -8,6 +8,7 @@
   <div>
     <h1>{{ greeting|default:'Hello' }}, {{ first_name }}</h1>
     <p>Today is {{ today|date:"l, j F Y" }}</p>
+    {% if my_agreement %}<p class="sd-agreed"><i class="fas fa-file-signature"></i> Agreed: <b>{{ my_agreement.money_label_for_person }}</b>{% if my_agreement.status != 'accepted' %} · not signed yet{% endif %}</p>{% endif %}
   </div>
   <div class="sd-head-actions">
     <a class="sd-icon-btn" href="{% url 'staff:search' %}" aria-label="Search"><i class="fas fa-magnifying-glass"></i></a>
@@ -17,6 +18,16 @@
   </div>
 </header>
 
+{% for m in hr_messages %}
+<section class="sd-msg" aria-label="Message from Ralfiz">
+  <span class="sd-msg-ico"><i class="fas fa-comment-dots"></i></span>
+  <div class="sd-msg-body">
+    <div class="sd-msg-head"><strong>Message from Ralfiz</strong><span>{{ m.created_at|date:"j M, g:i a" }}{% if m.data.sent_by %} · {{ m.data.sent_by }}{% endif %}</span></div>
+    <p>{{ m.body|linebreaksbr }}</p>
+  </div>
+  <form method="post" action="{% url 'staff:message_seen' m.pk %}">{% csrf_token %}<button type="submit" class="sd-msg-ok"><i class="fas fa-check"></i> Got it</button></form>
+</section>
+{% endfor %}
 <section class="sd-cards" aria-label="Today">
   <a class="sd-card plum" href="{% url 'staff:attendance' %}">
     <div class="sd-card-top"><span class="sd-card-ico"><i class="fas fa-fingerprint"></i></span>

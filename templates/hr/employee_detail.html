@@ -240,6 +240,53 @@
 
     {% include 'hr/partials/agreement_card.html' with person=employee %}
 
+    <!-- Message -->
+    <div class="card mb-4" id="message">
+      <div class="card-header">
+        <h3 class="card-title"><i class="fas fa-comment-dots me-2 text-primary"></i> Send a message</h3>
+      </div>
+      <div class="card-body">
+        <form method="post" action="{% url 'emp_employee_message' employee.pk %}" data-emp-message>
+          {% csrf_token %}
+          <textarea name="body" class="form-control form-control-sm mb-2" rows="4" maxlength="2000" required
+                    placeholder="Write to {{ employee.user.first_name|default:employee.full_name }}..." aria-label="Message"></textarea>
+          <p class="text-sm text-muted mb-2">It shows on their staff dashboard until they tap Got it.</p>
+          <div class="d-flex gap-2 flex-wrap">
+            {% if employee.whatsapp_number %}
+            <button type="submit" class="btn btn-sm btn-success" data-wa="https://wa.me/{{ employee.whatsapp_number }}"><i class="fab fa-whatsapp"></i> Send + WhatsApp</button>
+            {% endif %}
+            <button type="submit" class="btn btn-sm {% if employee.whatsapp_number %}btn-ghost{% else %}btn-primary{% endif %}"><i class="fas fa-paper-plane"></i> Dashboard only</button>
+          </div>
+          {% if not employee.whatsapp_number %}<p class="text-sm text-muted mt-2 mb-0">Add a phone number to send it on WhatsApp too.</p>{% endif %}
+        </form>
+        {% with sent=hr_messages %}{% if sent %}
+        <div class="mt-3">
+          <div class="text-sm text-muted mb-1">Sent earlier</div>
+          {% for m in sent %}
+          <div class="text-sm" style="padding: .5rem 0; border-top: 1px solid var(--border-color, #e5e7eb);">
+            <div style="white-space: pre-line;">{{ m.body|truncatechars:240 }}</div>
+            <div class="text-muted">{{ m.created_at|date:"d M Y, g:i a" }}{% if m.data.sent_by %} · {{ m.data.sent_by }}{% endif %} · {% if m.is_read %}<span style="color: var(--success, #16a34a);">Seen</span>{% else %}Not seen yet{% endif %}</div>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}{% endwith %}
+      </div>
+    </div>
+    <script>
+    (function () {
+      var form = document.querySelector('[data-emp-message]');
+      if (!form) return;
+      form.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-wa]');
+        if (!btn) return;
+        var text = form.querySelector('textarea[name=body]').value.trim();
+        if (!text) return;  // the browser's required check stops the submit
+        // Opened in the click itself so the popup blocker lets it through.
+        window.open(btn.getAttribute('data-wa') + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
+      });
+    })();
+    </script>
+
     <!-- Login -->
     <div class="card mb-4">
       <div class="card-header">

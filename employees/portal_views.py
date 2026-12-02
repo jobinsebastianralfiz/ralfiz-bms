@@ -36,7 +36,7 @@ from .models import (
 # changes. Whitenoise serves these unhashed, and the service worker is
 # cache-first for static assets, so an unversioned URL is served from the old
 # cache forever -- which is exactly how the app icon got stuck.
-ASSET_V = '26'
+ASSET_V = '27'
 
 MONTHS = [
     '', 'January', 'February', 'March', 'April', 'May', 'June',
@@ -292,6 +292,9 @@ def dashboard(request):
         'todays_report': DailyReport.objects.filter(employee=employee, date=today).first(),
         'recent_notifications': Notification.objects.filter(
             Q(employee=employee) | Q(employee__isnull=True))[:5],
+        'hr_messages': list(Notification.objects.filter(
+            employee=employee, is_read=False, data__kind='hr_message').order_by('-created_at')[:3]),
+        'my_agreement': employee.agreed_agreement,
     })
     ctx.update(_board_dashboard(employee, today, record, [], list(open_work),
                                 ctx['upcoming_leave'], upcoming_classes, ctx['recent_notifications']))
@@ -1469,6 +1472,14 @@ def resignation(request):
 
 
 # --- Notifications ---------------------------------------------------------
+
+@staff_required
+@require_POST
+def message_seen(request, pk):
+    """Got it on a message from HR: marks it read so it leaves the dashboard."""
+    Notification.objects.filter(pk=pk, employee=request.employee).update(is_read=True)
+    return redirect('staff:dashboard')
+
 
 @staff_required
 def notification_list(request):

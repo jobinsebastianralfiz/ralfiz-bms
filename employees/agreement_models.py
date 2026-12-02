@@ -506,6 +506,37 @@ class AgreementRequest(models.Model):
         }.get(self.status, muted)
 
     @property
+    def money_mode(self):
+        """fee, stipend or none. Agreements sent before the mode existed only had a fee."""
+        if self.snapshot_fee is None or self.snapshot_fee <= 0:
+            return MONEY_NONE
+        return self.snapshot_money_mode if self.snapshot_money_mode in (MONEY_FEE, MONEY_STIPEND) else MONEY_FEE
+
+    @property
+    def money_label(self):
+        """The agreed monthly payment in one line, e.g. '₹750 / month fee, paid by the intern'."""
+        mode = self.money_mode
+        if mode == MONEY_NONE:
+            return 'Free internship: no fee, no stipend'
+        from .offer_models import _rupees
+        amount = _rupees(self.snapshot_fee)
+        if mode == MONEY_STIPEND:
+            return f'{amount} / month stipend, paid by Ralfiz'
+        return f'{amount} / month fee, paid by the intern'
+
+    @property
+    def money_label_for_person(self):
+        """The same, worded for the intern reading it on their own dashboard."""
+        mode = self.money_mode
+        if mode == MONEY_NONE:
+            return 'Free internship: no fee, no stipend'
+        from .offer_models import _rupees
+        amount = _rupees(self.snapshot_fee)
+        if mode == MONEY_STIPEND:
+            return f'{amount} / month stipend, paid to you'
+        return f'{amount} / month internship fee'
+
+    @property
     def asks_college_fields(self):
         """Interns get College / Course / Domain; staff don't."""
         if not self.snapshot_json.get('require_college_fields', True):

@@ -8479,7 +8479,38 @@ def emp_employee_detail(request, pk):
         'attendance_statuses': Attendance.STATUS_CHOICES,
         'today': timezone.localdate(),
     }
+    context['hr_messages'] = list(employee.notifications.filter(data__kind='hr_message')[:5])
     return render(request, 'hr/employee_detail.html', context)
+
+
+@login_required
+def emp_employee_message(request, pk):
+    """A message from HR to one person: kept on their staff dashboard until they tap
+    Got it, pushed to the app, and (from the page) also opened in WhatsApp."""
+    from employees.models import Employee, Notification
+    from employees.utils import send_push_notification
+    import logging
+    employee = get_object_or_404(Employee, pk=pk)
+    if request.method != 'POST':
+        return redirect('emp_employee_detail', pk=employee.pk)
+    body = (request.POST.get('body') or '').strip()
+    back = reverse('emp_employee_detail', args=[employee.pk]) + '#message'
+    if not body:
+        messages.error(request, 'Write the message first.')
+        return redirect(back)
+    body = body[:2000]
+    sender = request.user.get_full_name() or request.user.username
+    note = Notification.objects.create(
+        employee=employee, title='Message from Ralfiz', body=body, notification_type='announcement',
+        data={'kind': 'hr_message', 'sent_by': sender})
+    try:
+        if send_push_notification(employee, note.title, body[:180], {'kind': 'hr_message'}):
+            note.is_sent, note.sent_at = True, timezone.now()
+            note.save(update_fields=['is_sent', 'sent_at'])
+    except Exception:  # a push failure must never lose the message
+        logging.getLogger(__name__).exception('Push for HR message %s failed', note.pk)
+    messages.success(request, f'Message sent to {employee.full_name}. It shows on their dashboard.')
+    return redirect(back)
 
 
 @login_required

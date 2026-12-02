@@ -344,6 +344,7 @@ urlpatterns = [
     path('hr/employees/import/', views.emp_employee_import, name='emp_employee_import'),
     path('hr/employees/<uuid:pk>/', views.emp_employee_detail, name='emp_employee_detail'),
     path('hr/employees/<uuid:pk>/delete/', views.emp_employee_delete, name='emp_employee_delete'),
+    path('hr/employees/<uuid:pk>/message/', views.emp_employee_message, name='emp_employee_message'),
     path('hr/attendance/', views.emp_attendance_list, name='emp_attendance_list'),
     path('hr/attendance/report/', views.emp_attendance_report, name='emp_attendance_report'),
     path('hr/attendance/late-grant/', views.emp_late_checkin_grant, name='emp_late_checkin_grant'),

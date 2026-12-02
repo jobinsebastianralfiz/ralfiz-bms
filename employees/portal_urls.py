@@ -76,6 +76,7 @@ urlpatterns = [
 
     # Notifications
     path('notifications/', v.notification_list, name='notification_list'),
+    path('messages/<uuid:pk>/seen/', v.message_seen, name='message_seen'),
 
     # Profile
     path('profile/', v.profile, name='profile'),

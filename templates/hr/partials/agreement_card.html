@@ -17,6 +17,13 @@
       <span class="text-muted">Not opened yet</span>
       {% endif %}
     </p>
+    {% with paid=person.agreed_agreement %}{% if paid %}
+    <div class="mb-3 p-2" style="background: var(--info-bg, #eff6ff); border-radius: 8px;">
+      <div class="text-sm text-muted">Agreed monthly payment</div>
+      <div class="fw-semibold">{{ paid.money_label }}</div>
+      {% if paid.status != 'accepted' %}<div class="text-sm text-muted">From {{ paid.reference }}, not signed yet</div>{% elif paid.pk != ag.pk %}<div class="text-sm text-muted">As signed in {{ paid.reference }}</div>{% endif %}
+    </div>
+    {% endif %}{% endwith %}
     <div class="d-flex gap-2 flex-wrap">
       <a href="{% url 'agreement_detail' ag.pk %}" class="btn btn-sm btn-ghost"><i class="fas fa-eye"></i> View agreement</a>
       {% if ag.has_responded %}

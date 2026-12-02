@@ -153,6 +153,13 @@ class Employee(models.Model):
         return '91' + digits if len(digits) == 10 else digits
 
     @property
+    def agreed_agreement(self):
+        """The agreement that sets this person's monthly payment: the latest one they
+        accepted, otherwise the latest one still waiting to be signed. None if neither."""
+        live = [a for a in self.agreement_requests.all() if a.status not in ('cancelled', 'superseded', 'declined')]
+        return next((a for a in live if a.status == 'accepted'), None) or (live[0] if live else None)
+
+    @property
     def has_custom_timing(self):
         return bool(self.custom_check_in_deadline or self.custom_checkout_time_floor
                     or self.custom_required_hours is not None)
