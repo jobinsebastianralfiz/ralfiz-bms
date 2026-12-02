@@ -240,6 +240,76 @@
 
     {% include 'hr/partials/agreement_card.html' with person=employee %}
 
+    {% if fee %}
+    <div class="card mb-4" id="fees">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title"><i class="fas fa-indian-rupee-sign me-2 text-primary"></i> Internship fee</h3>
+        {% if fee.fee %}<span class="text-sm fw-semibold">&#8377;{{ fee.fee|floatformat:"-2" }} / month</span>{% endif %}
+      </div>
+      <div class="card-body">
+        {% if fee_new %}
+        <div class="mb-3 p-2" style="background: var(--success-bg, #f0fdf4); border-radius: 8px;">
+          <div class="text-sm fw-semibold">Receipt {{ fee_new.receipt_number }} is ready</div>
+          <div class="d-flex gap-2 flex-wrap mt-2">
+            <a href="{{ fee_new_whatsapp }}" target="_blank" rel="noopener" class="btn btn-sm btn-success"><i class="fab fa-whatsapp"></i> Send receipt</a>
+            <a href="{% url 'fee_receipt_pdf' fee_new.token %}" target="_blank" rel="noopener" class="btn btn-sm btn-ghost"><i class="fas fa-file-pdf"></i> PDF</a>
+          </div>
+        </div>
+        {% endif %}
+        <div class="d-flex gap-3 flex-wrap text-sm mb-3">
+          <div><div class="text-muted">Paid so far</div><div class="fw-semibold">&#8377;{{ fee.paid_total|floatformat:"-2" }}</div></div>
+          <div><div class="text-muted">Outstanding</div><div class="fw-semibold" {% if fee.outstanding %}style="color: #dc2626;"{% endif %}>&#8377;{{ fee.outstanding|floatformat:"-2" }}</div></div>
+          {% if fee.overdue_months %}<div><div class="text-muted">Overdue</div><div class="fw-semibold" style="color: #dc2626;">{{ fee.overdue_months }} month{{ fee.overdue_months|pluralize }}</div></div>{% endif %}
+        </div>
+
+        <details class="mb-3" {% if fee.overdue_months or fee.current.status == 'due' %}open{% endif %}>
+          <summary class="text-sm fw-semibold" style="cursor: pointer;">Record a payment</summary>
+          <form method="post" action="{% url 'fee_record' employee.pk %}" class="mt-2">
+            {% csrf_token %}
+            <div class="row">
+              <div class="col-6 mb-2"><label class="form-label text-sm text-muted">For month</label>
+                <input type="month" name="month" class="form-control form-control-sm" required
+                       value="{% if fee_default %}{{ fee_default.month|date:'Y-m' }}{% else %}{% now 'Y-m' %}{% endif %}"></div>
+              <div class="col-6 mb-2"><label class="form-label text-sm text-muted">Amount (&#8377;)</label>
+                <input type="number" name="amount" class="form-control form-control-sm" step="0.01" min="0"
+                       value="{% if fee_default and fee_default.balance %}{{ fee_default.balance|floatformat:'-2' }}{% elif fee.fee %}{{ fee.fee|floatformat:'-2' }}{% endif %}"></div>
+              <div class="col-6 mb-2"><label class="form-label text-sm text-muted">Paid on</label>
+                <input type="date" name="paid_on" class="form-control form-control-sm" value="{% now 'Y-m-d' %}"></div>
+              <div class="col-6 mb-2"><label class="form-label text-sm text-muted">Method</label>
+                <select name="method" class="form-control form-control-sm" style="width: 100%;">{% for v, l in fee_methods %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+              <div class="col-12 mb-2"><input type="text" name="reference" class="form-control form-control-sm" maxlength="100" placeholder="UPI / transaction reference (optional)"></div>
+            </div>
+            <button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-receipt"></i> Save + make receipt</button>
+          </form>
+        </details>
+
+        <div class="table-responsive">
+        <table class="table" style="font-size: .85rem; margin: 0;">
+          <thead><tr><th>Month</th><th>Status</th><th class="text-end">Paid</th><th>Receipts</th></tr></thead>
+          <tbody>
+          {% for r in fee.rows %}
+          <tr>
+            <td style="white-space: nowrap;">{{ r.month|date:"M Y" }}</td>
+            <td><span class="badge" style="background: {{ r.colour }}1a; color: {{ r.colour }};">{{ r.label }}</span>{% if r.balance and r.status == 'part' %}<div class="text-muted" style="font-size: .75rem;">&#8377;{{ r.balance|floatformat:"-2" }} left</div>{% endif %}</td>
+            <td class="text-end">{% if r.paid %}&#8377;{{ r.paid|floatformat:"-2" }}{% else %}-{% endif %}</td>
+            <td>
+              {% for p in r.payments %}
+              <div class="d-flex gap-2 align-items-center flex-wrap" style="font-size: .78rem;">
+                <a href="{% url 'fee_receipt_pdf' p.token %}" target="_blank" rel="noopener" title="Receipt PDF">{{ p.receipt_number }}</a>
+                <a href="{{ p.wa }}" target="_blank" rel="noopener" title="Send on WhatsApp" style="color: #16a34a;"><i class="fab fa-whatsapp"></i></a>
+                <form method="post" action="{% url 'fee_delete' p.pk %}" onsubmit="return confirm('Delete receipt {{ p.receipt_number }}? Only do this if it was recorded by mistake.');" style="display: inline;">{% csrf_token %}<button type="submit" title="Delete" style="border: 0; background: none; color: #94a3b8; padding: 0;"><i class="fas fa-trash-can"></i></button></form>
+              </div>
+              {% empty %}<span class="text-muted">-</span>{% endfor %}
+            </td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
     <!-- Message -->
     <div class="card mb-4" id="message">
       <div class="card-header">

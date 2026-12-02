@@ -66,6 +66,7 @@
     <a href="{% url 'staff:notification_list' %}" class="{% if active_nav == 'notifications' %}active{% endif %}"><i class="fas fa-bell"></i> Notifications{% if unread_count %}<span class="sv-count">{{ unread_count }}</span>{% endif %}</a>
     <hr>
     <a href="{% url 'staff:payslip_list' %}" class="{% if active_nav == 'payslips' %}active{% endif %}"><i class="fas fa-receipt"></i> Payslips</a>
+    {% if is_intern %}<a href="{% url 'staff:fee_list' %}" class="{% if active_nav == 'fees' %}active{% endif %}"><i class="fas fa-indian-rupee-sign"></i> My fees</a>{% endif %}
     <a href="{% url 'staff:attendance_history' %}" class="{% if active_nav == 'attendance_history' %}active{% endif %}"><i class="fas fa-calendar-days"></i> Attendance history</a>
     <a href="{% url 'staff:resignation' %}" class="{% if active_nav == 'resignation' %}active{% endif %}"><i class="fas fa-door-open"></i> Resignation</a>
     <a href="{% url 'staff:profile' %}" class="{% if active_nav == 'profile' %}active{% endif %}"><i class="fas fa-user-gear"></i> Profile &amp; face</a>
@@ -176,6 +177,7 @@
     <a href="{% url 'notes_home' %}"><i class="fas fa-book-open"></i> Notes</a>
     {% if has_wallet %}<a href="{% url 'staff:wallet' %}"><i class="fas fa-wallet"></i> XP Wallet</a>{% endif %}
     <a href="{% url 'staff:payslip_list' %}"><i class="fas fa-receipt"></i> Payslips</a>
+    {% if is_intern %}<a href="{% url 'staff:fee_list' %}"><i class="fas fa-indian-rupee-sign"></i> My fees</a>{% endif %}
     <a href="{% url 'staff:attendance_history' %}"><i class="fas fa-calendar-days"></i> Attendance history</a>
     <a href="{% url 'staff:notification_list' %}"><i class="fas fa-bell"></i> Notifications</a>
     <a href="{% url 'staff:resignation' %}"><i class="fas fa-door-open"></i> Resignation</a>

@@ -1,5 +1,6 @@
 from django.urls import path
 from pulse import views as pulse_views
+from employees import fee_views
 from . import views
 from website import views as website_views
 from gympro_licensing import web_views as gympro_web_views
@@ -345,6 +346,9 @@ urlpatterns = [
     path('hr/employees/<uuid:pk>/', views.emp_employee_detail, name='emp_employee_detail'),
     path('hr/employees/<uuid:pk>/delete/', views.emp_employee_delete, name='emp_employee_delete'),
     path('hr/employees/<uuid:pk>/message/', views.emp_employee_message, name='emp_employee_message'),
+    path('hr/employees/<uuid:pk>/fees/record/', fee_views.fee_record, name='fee_record'),
+    path('hr/intern-fees/', fee_views.fee_overview, name='fee_overview'),
+    path('hr/intern-fees/<uuid:payment_id>/delete/', fee_views.fee_delete, name='fee_delete'),
     path('hr/attendance/', views.emp_attendance_list, name='emp_attendance_list'),
     path('hr/attendance/report/', views.emp_attendance_report, name='emp_attendance_report'),
     path('hr/attendance/late-grant/', views.emp_late_checkin_grant, name='emp_late_checkin_grant'),

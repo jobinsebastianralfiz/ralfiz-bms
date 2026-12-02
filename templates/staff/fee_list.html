@@ -1,0 +1,49 @@
+{% extends 'staff/base.html' %}
+
+{% block title %}My fees{% endblock %}
+{% block heading %}My fees{% endblock %}
+
+{% block page_hero %}
+{% include 'staff/_hero.html' with title='My fees' subtitle='Your monthly internship fee and receipts.' tagline='All in one place' art='check' %}
+{% endblock %}
+
+{% block content %}
+{% if fee %}
+  <div class="sf-list" style="margin-bottom: 14px;">
+    <div class="sf-item">
+      <div class="sf-item-head">
+        <span class="sf-item-title">{% if fee.fee %}₹{{ fee.fee|floatformat:"-2" }} / month{% else %}Internship fee{% endif %}</span>
+        {% if fee.overdue_months %}<span class="sf-badge sf-badge-danger">{{ fee.overdue_months }} overdue</span>{% elif fee.outstanding %}<span class="sf-badge sf-badge-info">Due</span>{% else %}<span class="sf-badge sf-badge-ok">All paid</span>{% endif %}
+      </div>
+      <div class="sf-item-meta">
+        <span>Paid so far <b>₹{{ fee.paid_total|floatformat:"-2" }}</b></span>
+        {% if fee.outstanding %}<span>To pay <b style="color: var(--sf-danger, #dc2626);">₹{{ fee.outstanding|floatformat:"-2" }}</b></span>{% endif %}
+      </div>
+      {% if pay_url and fee.outstanding %}<a href="{{ pay_url }}" class="sf-btn sf-btn-sm" style="margin-top: 10px; display: inline-flex; gap: 6px; align-items: center;"><i class="fas fa-qrcode"></i> Pay with UPI</a>{% endif %}
+    </div>
+  </div>
+
+  <div class="sf-list">
+    {% for r in fee.rows %}
+      <div class="sf-item">
+        <div class="sf-item-head">
+          <span class="sf-item-title">{{ r.month|date:"F Y" }}</span>
+          <span class="sf-badge sf-badge-{% for k, v in badge.items %}{% if k == r.status %}{{ v }}{% endif %}{% endfor %}">{{ r.label }}</span>
+        </div>
+        <div class="sf-item-meta">
+          {% if r.paid %}<span>Paid ₹{{ r.paid|floatformat:"-2" }}</span>{% endif %}
+          {% if r.balance %}<span>₹{{ r.balance|floatformat:"-2" }} to pay</span>{% endif %}
+        </div>
+        {% for p in r.payments %}
+        <a href="{% url 'fee_receipt_pdf' p.token %}" target="_blank" rel="noopener" style="display: inline-flex; gap: 6px; align-items: center; margin-top: 8px; font-size: 13px; font-weight: 600;"><i class="fas fa-file-invoice"></i> Receipt {{ p.receipt_number }}</a>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="sf-empty">
+    <i class="fas fa-indian-rupee-sign"></i>
+    Your internship has no monthly fee.
+  </div>
+{% endif %}
+{% endblock %}

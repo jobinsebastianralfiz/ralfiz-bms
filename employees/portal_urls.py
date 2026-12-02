@@ -69,6 +69,7 @@ urlpatterns = [
 
     # Payslips
     path('payslips/', v.payslip_list, name='payslip_list'),
+    path('fees/', v.fee_list, name='fee_list'),
     path('payslips/<uuid:pk>/', v.payslip_detail, name='payslip_detail'),
 
     # Resignation

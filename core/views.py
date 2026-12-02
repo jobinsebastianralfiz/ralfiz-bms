@@ -8480,6 +8480,23 @@ def emp_employee_detail(request, pk):
         'today': timezone.localdate(),
     }
     context['hr_messages'] = list(employee.notifications.filter(data__kind='hr_message')[:5])
+    from employees.fee_models import InternFeePayment, fee_schedule
+    context['fee'] = fee_schedule(employee)
+    if context['fee']:
+        months = [r['month'] for r in context['fee']['rows']]
+        open_months = [r for r in context['fee']['rows'] if r['status'] in ('overdue', 'part', 'due')]
+        context['fee_default'] = open_months[-1] if open_months else None  # oldest unpaid month first
+        context['fee_month_choices'] = sorted(set(months), reverse=True)
+        new_id = request.GET.get('receipt')
+        if new_id:
+            context['fee_new'] = InternFeePayment.objects.filter(pk=new_id, employee=employee).first() \
+                if len(new_id) == 36 else None
+            if context['fee_new']:
+                context['fee_new_whatsapp'] = context['fee_new'].whatsapp_url(request)
+        context['fee_methods'] = InternFeePayment.METHOD_CHOICES
+        for r in context['fee']['rows']:
+            for p in r['payments']:
+                p.wa = p.whatsapp_url(request)
     return render(request, 'hr/employee_detail.html', context)
 
 

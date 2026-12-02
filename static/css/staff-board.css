@@ -353,3 +353,4 @@
 .sd-head p.sd-agreed { margin-top: 6px; }
 .sd-head p.sd-agreed i { margin-right: 4px; }
 .sd-head p.sd-agreed b { font-weight: 700; }
+.sd-head p.sd-agreed a.sd-fee-link { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }

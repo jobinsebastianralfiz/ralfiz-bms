@@ -1,0 +1,112 @@
+{% load money %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Receipt {{ p.receipt_number }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+{% include "pdf/_letterhead_style.html" %}
+
+    .rc-title { margin-bottom: 6mm; }
+    .rc-title .eyebrow { font-size: 7.5pt; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #3a82e4; }
+    .rc-title h1 { font-size: 16pt; font-weight: 800; color: #111827; margin-top: .8mm; }
+    .rc-title .rule { width: 16mm; height: .9mm; background: #3a82e4; margin-top: 2.5mm; }
+
+    .rc-amount { display: flex; justify-content: space-between; align-items: center; gap: 6mm; padding: 5mm 6mm; margin-bottom: 6mm;
+      background: #eef4fd; border-left: 1.2mm solid #004aad; page-break-inside: avoid; }
+    .rc-amount.waived { background: #f1f5f9; border-left-color: #64748b; }
+    .rc-amount .big { font-size: 22pt; font-weight: 800; color: #004aad; line-height: 1.1; }
+    .rc-amount.waived .big { color: #334155; font-size: 16pt; }
+    .rc-amount .words { font-size: 8.5pt; color: #475569; margin-top: 1mm; }
+    .rc-paid { font-size: 9pt; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #15803d;
+      border: .5mm solid #15803d; padding: 1.5mm 3.5mm; transform: rotate(-4deg); white-space: nowrap; }
+    .rc-amount.waived .rc-paid { color: #475569; border-color: #475569; }
+
+    .rc-grid { display: flex; flex-wrap: wrap; gap: 2mm; margin-bottom: 6mm; }
+    .rc-grid > div { width: calc(50% - 1mm); background: #f3f7fd; border-left: 1mm solid #3a82e4; padding: 2mm 3mm; }
+    .rc-grid .v { font-size: 9.5pt; font-weight: 700; color: #111827; margin-top: .5mm; word-break: break-word; }
+    .rc-text { font-size: 9pt; line-height: 1.6; color: #1f2937; margin-bottom: 6mm; }
+
+    .rc-sign { display: flex; justify-content: flex-end; margin-top: 8mm; page-break-inside: avoid; }
+    .rc-sign-cell { width: 70mm; font-size: 8.5pt; color: #4b5563; }
+    .rc-sign-area { height: 18mm; display: flex; align-items: flex-end; gap: 3mm; }
+    .rc-sign-area img.sig { max-height: 16mm; max-width: 45mm; }
+    .rc-sign-area img.seal { max-height: 19mm; max-width: 22mm; opacity: .9; }
+    .rc-sign-line { border-top: .3mm solid #9ca3af; margin: 1mm 0 1.5mm; }
+    .rc-sign-cell strong { display: block; color: #111827; font-size: 9pt; }
+    .rc-foot { margin-top: 8mm; font-size: 7.5pt; color: #64748b; }
+  </style>
+</head>
+<body>
+  {% if not for_pdf %}
+  <div class="download-bar no-print">
+    <div class="download-bar-title">Receipt {{ p.receipt_number }}</div>
+    <div class="download-bar-actions">
+      <button type="button" class="download-btn secondary" onclick="window.print()">Print</button>
+      <a href="{{ pdf_url }}" class="download-btn">Download PDF</a>
+    </div>
+  </div>
+  {% endif %}
+  <div class="sheet">
+    {% include "pdf/_letterhead.html" with company=letterhead doc_title="RECEIPT" doc_number=p.receipt_number %}
+
+    <div class="rc-title">
+      <div class="eyebrow">Payment receipt</div>
+      <h1>Internship fee &middot; {{ p.month|date:"F Y" }}</h1>
+      <div class="rule"></div>
+    </div>
+
+    <div class="rc-amount{% if p.is_waived %} waived{% endif %}">
+      <div>
+        {% if p.is_waived %}
+        <div class="big">Fee waived</div>
+        <div class="words">No payment is due for {{ p.month|date:"F Y" }}.</div>
+        {% else %}
+        <div class="big">{{ amount }}</div>
+        <div class="words">{{ amount_words }}</div>
+        {% endif %}
+      </div>
+      <div class="rc-paid">{% if p.is_waived %}Waived{% else %}Received{% endif %}</div>
+    </div>
+
+    <p class="rc-text">
+      {% if p.is_waived %}
+      The internship fee of <strong>{{ employee.full_name }}</strong> for {{ p.month|date:"F Y" }} has been waived by {{ letterhead.company_name }}.
+      {% else %}
+      Received with thanks from <strong>{{ employee.full_name }}</strong> the sum of <strong>{{ amount }}</strong>
+      towards the monthly internship fee for <strong>{{ p.month|date:"F Y" }}</strong>.
+      {% endif %}
+    </p>
+
+    <div class="rc-grid">
+      <div><div class="label">Received from</div><div class="v">{{ employee.full_name }}</div></div>
+      <div><div class="label">Employee ID</div><div class="v">{{ employee.employee_id|default:"-" }}</div></div>
+      <div><div class="label">Fee month</div><div class="v">{{ p.month|date:"F Y" }}</div></div>
+      <div><div class="label">{% if p.is_waived %}Waived on{% else %}Paid on{% endif %}</div><div class="v">{{ p.paid_on|date:"d M Y" }}</div></div>
+      {% if not p.is_waived %}<div><div class="label">Payment method</div><div class="v">{{ p.get_method_display }}</div></div>{% endif %}
+      {% if p.reference %}<div><div class="label">Transaction reference</div><div class="v">{{ p.reference }}</div></div>{% endif %}
+      {% if p.agreement %}<div><div class="label">Agreement</div><div class="v">{{ p.agreement.reference }}</div></div>{% endif %}
+      {% if p.notes %}<div><div class="label">Note</div><div class="v">{{ p.notes }}</div></div>{% endif %}
+    </div>
+
+    <div class="rc-sign">
+      <div class="rc-sign-cell">
+        <div class="label">For {{ letterhead.company_name }}</div>
+        <div class="rc-sign-area">
+          {% if company.signature_src %}<img class="sig" src="{{ company.signature_src }}" alt="Authorized signature">{% endif %}
+          {% if company.seal_src %}<img class="seal" src="{{ company.seal_src }}" alt="Company seal">{% endif %}
+        </div>
+        <div class="rc-sign-line"></div>
+        <strong>{{ company.signatory_name|default:company.signatory_designation }}</strong>
+        {% if company.signatory_name %}<span>{{ company.signatory_designation }}</span>{% endif %}
+      </div>
+    </div>
+
+    <p class="rc-foot">This is a receipt for an internship fee, not a tax invoice. Receipt {{ p.receipt_number }}, issued {{ p.created_at|date:"d M Y" }}.</p>
+  </div>
+</body>
+</html>

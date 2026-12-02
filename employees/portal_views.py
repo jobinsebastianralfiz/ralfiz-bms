@@ -36,7 +36,7 @@ from .models import (
 # changes. Whitenoise serves these unhashed, and the service worker is
 # cache-first for static assets, so an unversioned URL is served from the old
 # cache forever -- which is exactly how the app icon got stuck.
-ASSET_V = '27'
+ASSET_V = '28'
 
 MONTHS = [
     '', 'January', 'February', 'March', 'April', 'May', 'June',
@@ -295,10 +295,19 @@ def dashboard(request):
         'hr_messages': list(Notification.objects.filter(
             employee=employee, is_read=False, data__kind='hr_message').order_by('-created_at')[:3]),
         'my_agreement': employee.agreed_agreement,
+        'my_fee_month': _fee_this_month(employee),
     })
     ctx.update(_board_dashboard(employee, today, record, [], list(open_work),
                                 ctx['upcoming_leave'], upcoming_classes, ctx['recent_notifications']))
     return render(request, 'staff/dashboard.html', ctx)
+
+
+def _fee_this_month(employee):
+    from .fee_models import fee_schedule
+    schedule = fee_schedule(employee)
+    if not schedule or schedule['fee'] is None:
+        return None
+    return {'current': schedule['current'], 'overdue': schedule['overdue_months']}
 
 
 TONES = ('plum', 'teal', 'coral')
@@ -1426,6 +1435,19 @@ def payslip_list(request):
         'payslips': [(p, MONTHS[p.month]) for p in payslips],
     })
     return render(request, 'staff/payslip_list.html', ctx)
+
+
+@staff_required
+def fee_list(request):
+    """The intern's own fee months and receipts."""
+    from .fee_models import fee_schedule
+    ctx = _base_context(request, 'fees')
+    ctx.update({'fee': fee_schedule(request.employee),
+                'badge': {'paid': 'ok', 'waived': 'muted', 'part': 'warn', 'due': 'info', 'overdue': 'danger'}})
+    agreement = request.employee.agreed_agreement
+    if agreement and agreement.needs_payment:
+        ctx['pay_url'] = agreement.payment_path()
+    return render(request, 'staff/fee_list.html', ctx)
 
 
 @staff_required

@@ -8,7 +8,7 @@
   <div>
     <h1>{{ greeting|default:'Hello' }}, {{ first_name }}</h1>
     <p>Today is {{ today|date:"l, j F Y" }}</p>
-    {% if my_agreement %}<p class="sd-agreed"><i class="fas fa-file-signature"></i> Agreed: <b>{{ my_agreement.money_label_for_person }}</b>{% if my_agreement.status != 'accepted' %} · not signed yet{% endif %}</p>{% endif %}
+    {% if my_agreement %}<p class="sd-agreed"><i class="fas fa-file-signature"></i> Agreed: <b>{{ my_agreement.money_label_for_person }}</b>{% if my_agreement.status != 'accepted' %} · not signed yet{% endif %}{% if my_fee_month %} · <a href="{% url 'staff:fee_list' %}" class="sd-fee-link">{% if my_fee_month.overdue %}{{ my_fee_month.overdue }} month{{ my_fee_month.overdue|pluralize }} overdue{% elif my_fee_month.current %}{{ my_fee_month.current.month|date:"F" }}: {{ my_fee_month.current.label }}{% else %}Fees & receipts{% endif %}</a>{% endif %}</p>{% endif %}
   </div>
   <div class="sd-head-actions">
     <a class="sd-icon-btn" href="{% url 'staff:search' %}" aria-label="Search"><i class="fas fa-magnifying-glass"></i></a>

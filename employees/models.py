@@ -1211,3 +1211,4 @@ class DailyReportComment(models.Model):
 from .offer_models import InternOffer, OfferSettings  # noqa: E402,F401
 from .resignation_models import ResignationRequest  # noqa: E402,F401
 from .rejoin import EmploymentPeriod  # noqa: E402,F401
+from .fee_models import InternFeePayment  # noqa: E402,F401
