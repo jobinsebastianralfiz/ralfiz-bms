@@ -32,3 +32,16 @@
 @media (max-width: 640px) { .sg { align-items: flex-start; padding: 16px 48px 16px 16px; } .sg-ico { width: 44px; height: 44px; font-size: 19px; } .sg h2 { font-size: 1.1rem; } }
 .sg .sg-body p, .sg .sg-body h2, .sg .sg-from { color: #fff; }
 .sg .sg-body .sg-hi { color: rgba(255, 255, 255, .85); }
+
+/* Own picture (transparent PNG/WebP): sits on the right and pops a little above the banner */
+.sg.has-img { overflow: visible; margin-top: 34px; padding-right: 230px; min-height: 120px; }
+.sg.has-img .sg-ico { display: none; }
+.sg.has-img .sg-deco { overflow: hidden; border-radius: inherit; }
+.sg-img { position: absolute; right: 54px; bottom: 0; height: calc(100% + 34px); max-height: 210px; max-width: 200px;
+  object-fit: contain; object-position: bottom; filter: drop-shadow(0 10px 18px rgba(0,0,0,.28)); pointer-events: none; }
+.sg-img[hidden] { display: none; }
+.sg.has-img .sg-x { z-index: 2; }
+@media (max-width: 640px) {
+  .sg.has-img { padding-right: 112px; margin-top: 24px; }
+  .sg-img { right: 8px; max-width: 104px; max-height: 140px; height: calc(100% + 24px); }
+}

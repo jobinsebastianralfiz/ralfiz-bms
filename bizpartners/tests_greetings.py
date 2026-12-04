@@ -79,3 +79,61 @@ class Greetings(TestCase):
         self.client.post(reverse('bizpartners:greeting_delete', args=[g.pk]))
         self.assertFalse(SeasonGreeting.objects.exists())
         self.assertEqual(self.client.get(reverse('bizpartners:greeting_create')).status_code, 200)
+
+
+import io
+import os
+import tempfile
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
+from PIL import Image
+
+
+def _png(name='santa.png', size=(200, 260)):
+    buf = io.BytesIO()
+    Image.new('RGBA', size, (0, 0, 0, 0)).save(buf, 'PNG')
+    return SimpleUploadedFile(name, buf.getvalue(), content_type='image/png')
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+class GreetingPictures(TestCase):
+    def setUp(self):
+        self.staff = User.objects.create_user('boss', password='x', is_staff=True, is_superuser=True)
+        self.user = User.objects.create_user('ahmed', 'a@x.sa', 'pass12345')
+        BusinessPartner.objects.create(name='Ahmed Ali', country='Saudi Arabia', user=self.user)
+        self.today = timezone.localdate().isoformat()
+
+    def post(self, url, **extra):
+        data = {'title': 'Merry Christmas', 'message': 'Hi.', 'style': 'christmas', 'countries': '',
+                'starts_on': self.today, 'ends_on': self.today, 'is_active': 'on'}
+        data.update(extra)
+        return self.client.post(url, data)
+
+    def test_upload_shows_on_dashboard_and_replacing_or_deleting_removes_the_file(self):
+        self.client.force_login(self.staff)
+        self.post(reverse('bizpartners:greeting_create'), image=_png())
+        g = SeasonGreeting.objects.get()
+        first = g.image.path
+        self.assertTrue(os.path.exists(first))
+        self.client.force_login(self.user)
+        r = self.client.get(reverse('bizpartners_portal:dashboard'))
+        self.assertContains(r, 'has-img')
+        self.assertContains(r, g.image.url)
+        self.client.force_login(self.staff)
+        self.post(reverse('bizpartners:greeting_edit', args=[g.pk]), image=_png('lantern.png'))
+        g.refresh_from_db()
+        self.assertFalse(os.path.exists(first))
+        second = g.image.path
+        self.client.post(reverse('bizpartners:greeting_delete', args=[g.pk]))
+        self.assertFalse(os.path.exists(second))
+
+    def test_big_or_wrong_files_refused(self):
+        self.client.force_login(self.staff)
+        big = SimpleUploadedFile('big.png', b'x' * (4 * 1024 * 1024 + 1), content_type='image/png')
+        r = self.post(reverse('bizpartners:greeting_create'), image=big)
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(SeasonGreeting.objects.exists())
+        r = self.post(reverse('bizpartners:greeting_create'), image=SimpleUploadedFile('x.txt', b'hello', content_type='text/plain'))
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(SeasonGreeting.objects.exists())

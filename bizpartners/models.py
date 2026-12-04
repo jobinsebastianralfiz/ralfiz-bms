@@ -1066,6 +1066,9 @@ class SeasonGreeting(models.Model):
                                  help_text='Countries that see it, separated by commas (e.g. Saudi Arabia, UAE). Leave blank for every partner.')
     starts_on = models.DateField('Show from')
     ends_on = models.DateField('Show until', help_text='Last day it shows.')
+    image = models.ImageField('Picture', upload_to='greetings/', blank=True,
+                              help_text='Optional: Santa, a lantern, fireworks... A PNG or WebP with a transparent '
+                                        'background looks best. It sits on the right of the banner. Up to 4 MB.')
     is_active = models.BooleanField('On', default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -1116,3 +1119,9 @@ class SeasonGreeting(models.Model):
                 if g.matches(partner.country)]
         live.sort(key=lambda g: (g.for_everyone, -g.starts_on.toordinal()))
         return live[0] if live else None
+
+
+@receiver(post_delete, sender=SeasonGreeting)
+def _drop_greeting_image(sender, instance, **kwargs):
+    if instance.image.name:
+        instance.image.storage.delete(instance.image.name)

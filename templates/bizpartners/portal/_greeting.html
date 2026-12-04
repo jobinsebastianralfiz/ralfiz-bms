@@ -1,8 +1,8 @@
 {% comment %}Season greeting on the partner dashboard (bizpartners.SeasonGreeting, set by staff). Closing it hides that one greeting on this browser.{% endcomment %}
 {% if greeting %}
-<section class="sg {{ greeting.style }}" id="ppGreet" data-key="{{ greeting.pk }}" aria-label="{{ greeting.title }}">
+<section class="sg {{ greeting.style }}{% if greeting.image %} has-img{% endif %}" id="ppGreet" data-key="{{ greeting.pk }}" aria-label="{{ greeting.title }}">
   <span class="sg-deco" aria-hidden="true"><i class="fas {{ greeting.icon }}"></i><i class="fas {{ greeting.icon }}"></i><i class="fas fa-star"></i><i class="fas fa-star"></i></span>
-  <span class="sg-ico" aria-hidden="true"><i class="fas {{ greeting.icon }}"></i></span>
+  {% if greeting.image %}<img class="sg-img" src="{{ greeting.image.url }}" alt="" loading="lazy">{% else %}<span class="sg-ico" aria-hidden="true"><i class="fas {{ greeting.icon }}"></i></span>{% endif %}
   <div class="sg-body">
     {% if first_name %}<p class="sg-hi">Dear {{ first_name }},</p>{% endif %}
     <h2>{{ greeting.title }}</h2>
