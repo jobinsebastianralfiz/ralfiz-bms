@@ -74,7 +74,7 @@
 {% comment %}Below the cards: three columns on a wide screen (to do, coming up, money), then the refer and review cards side by side.{% endcomment %}
 <div class="pp-dash3{% if not can_money %} two{% endif %}">
   {% if can_money %}
-  <section>
+  <section class="pp-panel">
     <h2 class="pp-h2">Payments due <a href="{% url 'bizpartners_portal:projects' %}">All projects</a></h2>
     <div class="pp-dues">
       {% for p in projects|slice:":4" %}
@@ -102,7 +102,7 @@
     {% endif %}
   </section>
   {% else %}
-  <section>
+  <section class="pp-panel">
     <h2 class="pp-h2">Your projects <a href="{% url 'bizpartners_portal:projects' %}">All projects</a></h2>
     <div class="pp-dues">
       {% for p in projects|slice:":6" %}
@@ -119,7 +119,7 @@
   {% endif %}
 
   {% comment %}What used to be the calendar column: next deadlines and charges, then the last payments.{% endcomment %}
-  <section class="pp-soon" aria-label="Coming up">
+  <section class="pp-panel pp-soon" aria-label="Coming up">
     <h2 class="pp-h2">Coming up{% if can_money %} <a href="{% url 'bizpartners_portal:payments' %}">All payments</a>{% endif %}</h2>
     {% for day in upcoming|slice:":4" %}
     <div class="pp-cal-day">
@@ -149,7 +149,7 @@
   </section>
 
   {% if can_money %}
-  <section>
+  <section class="pp-panel">
     <h2 class="pp-h2">Statistics</h2>
     <div class="pp-stats">
       {% if t.fixed_projects %}

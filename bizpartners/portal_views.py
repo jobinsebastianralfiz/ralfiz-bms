@@ -169,11 +169,11 @@ def _filler_cards(t, upcoming, used):
     free slots show money at a glance: what has been paid, then the next charge
     (or an invitation to start a project)."""
     out = []
-    if t['fixed_projects']:
+    if t['fixed_projects'] and (t['fixed_due'] or t['fixed_paid']):  # "0 of 0" says nothing
         due, paid = t['fixed_due'], t['fixed_paid']
         out.append({'kind': 'paid', 'amount': paid, 'of': due, 'label': 'Paid to Ralfiz',
                     'pct': min(100, round(paid * 100 / due)) if due else 0})
-    elif t['split_projects']:
+    elif t['split_projects'] and (t['split_contract_value'] or t['received']):
         cv, rec = t['split_contract_value'], t['received']
         out.append({'kind': 'paid', 'amount': rec, 'of': cv, 'label': 'Received from clients',
                     'pct': min(100, round(rec * 100 / cv)) if cv else 0})
