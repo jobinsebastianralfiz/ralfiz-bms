@@ -71,8 +71,30 @@
 </section>
 {% endif %}
 
-{% comment %}Below the cards: three columns on a wide screen (to do, coming up, money), then the refer and review cards side by side.{% endcomment %}
-<div class="pp-dash3{% if not can_money %} two{% endif %}">
+{% comment %}Below the cards: a slim row of money tiles, then two short lists (to do, coming up), then refer + review.{% endcomment %}
+{% if can_money %}
+<section class="pp-kpis" aria-label="Money at a glance">
+  {% if t.fixed_projects %}
+  <a class="pp-kpi" href="{% url 'bizpartners_portal:payments' %}"><span>Due to Ralfiz so far</span><strong><small>{{ cur }}</small> {{ t.fixed_due|sar:0 }}</strong></a>
+  <a class="pp-kpi" href="{% url 'bizpartners_portal:payments' %}"><span>Paid</span><strong><small>{{ cur }}</small> {{ t.fixed_paid|sar:0 }}</strong></a>
+  {% else %}
+  <a class="pp-kpi" href="{% url 'bizpartners_portal:payments' %}"><span>Received from clients</span><strong><small>{{ cur }}</small> {{ t.received|sar:0 }}</strong></a>
+  <a class="pp-kpi" href="{% url 'bizpartners_portal:payments' %}"><span>Your profit share</span><strong><small>{{ cur }}</small> {{ t.partner_share|sar:0 }}</strong></a>
+  {% endif %}
+  {% if balance > 0 %}
+  <a class="pp-kpi due" href="{% url 'bizpartners_portal:payments' %}"><span>Balance to Ralfiz</span><strong><small>{{ cur }}</small> {{ balance|sar:0 }}</strong></a>
+  {% elif balance < 0 %}
+  <a class="pp-kpi ok" href="{% url 'bizpartners_portal:payments' %}"><span>{% if t.only_fixed %}Paid in advance{% else %}Ralfiz owes you{% endif %}</span><strong><small>{{ cur }}</small> {{ balance|absval|sar:0 }}</strong></a>
+  {% else %}
+  <a class="pp-kpi ok" href="{% url 'bizpartners_portal:payments' %}"><span>Balance</span><strong><i class="fas fa-circle-check"></i> All settled</strong></a>
+  {% endif %}
+  {% with nxt=upcoming.0 %}
+  <a class="pp-kpi" href="{% url 'bizpartners_portal:projects' %}"><span>Next date</span><strong>{% if nxt %}{{ nxt.date|date:"j M" }} <small>· {{ nxt.events.0.title|truncatechars:22 }}</small>{% else %}<small class="none">Nothing coming up</small>{% endif %}</strong></a>
+  {% endwith %}
+</section>
+{% endif %}
+
+<div class="pp-two">
   {% if can_money %}
   <section class="pp-panel">
     <h2 class="pp-h2">Payments due <a href="{% url 'bizpartners_portal:projects' %}">All projects</a></h2>
@@ -88,18 +110,13 @@
       {% empty %}
       <p class="pp-cal-empty">Nothing here yet.</p>
       {% endfor %}
-    </div>
-    {% if open_invoices %}
-    <h2 class="pp-h2" style="margin-top: 26px">Invoices to pay <a href="{% url 'bizpartners_portal:invoices' %}">All invoices</a></h2>
-    <div class="pp-dues">
       {% for i in open_invoices|slice:":3" %}
       <a class="pp-due {% if i.state == 'overdue' %}coral{% else %}teal{% endif %}" href="{% url 'bizpartners_portal:invoice_pdf' i.pk %}" target="_blank">
-        <span class="pp-due-body"><strong>{{ i.invoice_number }} · {{ cur }} {{ i.balance|sar }}</strong><span>{{ i.title }} · {% if i.due_date %}{% if i.state == 'overdue' %}overdue since{% else %}due{% endif %} {{ i.due_date|date:"j M Y" }}{% else %}due on receipt{% endif %}</span></span>
+        <span class="pp-due-body"><strong>Invoice {{ i.invoice_number }} · {{ cur }} {{ i.balance|sar }}</strong><span>{{ i.title }} · {% if i.due_date %}{% if i.state == 'overdue' %}overdue since{% else %}due{% endif %} {{ i.due_date|date:"j M Y" }}{% else %}due on receipt{% endif %}</span></span>
         <i class="far fa-file-pdf" aria-hidden="true"></i>
       </a>
       {% endfor %}
     </div>
-    {% endif %}
   </section>
   {% else %}
   <section class="pp-panel">
@@ -118,75 +135,30 @@
   </section>
   {% endif %}
 
-  {% comment %}What used to be the calendar column: next deadlines and charges, then the last payments.{% endcomment %}
   <section class="pp-panel pp-soon" aria-label="Coming up">
     <h2 class="pp-h2">Coming up{% if can_money %} <a href="{% url 'bizpartners_portal:payments' %}">All payments</a>{% endif %}</h2>
     {% for day in upcoming|slice:":4" %}
-    <div class="pp-cal-day">
-      <div class="pp-cal-date"><span>{{ day.date|date:"D, j M Y" }}</span><span>in {{ day.date|timeuntil }}</span></div>
-      {% for e in day.events %}
-      <div class="pp-ev">
-        <span class="pp-ev-when">{% if e.amount %}{{ e.amount|sar:0 }}{% else %}<i class="far fa-flag"></i>{% endif %}</span>
-        <span class="pp-ev-bar {{ e.tone }}"></span>
-        <span class="pp-ev-body"><span>{{ e.what }}</span><strong>{{ e.title }}</strong></span>
-      </div>
-      {% endfor %}
+    {% for e in day.events %}
+    <div class="pp-ev">
+      <span class="pp-ev-when">{{ day.date|date:"j M" }}</span>
+      <span class="pp-ev-bar {{ e.tone }}"></span>
+      <span class="pp-ev-body"><span>{{ e.what }}{% if e.amount %} · {{ cur }} {{ e.amount|sar:0 }}{% endif %}</span><strong>{{ e.title }}</strong></span>
     </div>
+    {% endfor %}
     {% empty %}
     <p class="pp-cal-empty">No deadlines{% if can_money %} or charges{% endif %} coming up.</p>
     {% endfor %}
     {% if can_money and recent_pays %}
     <div class="pp-cal-group">Recent payments</div>
     {% for e in recent_pays %}
-    <div class="pp-ev pp-ev-paid">
-      <span class="pp-ev-when">{{ e.amount|sar:0 }}</span>
+    <div class="pp-ev">
+      <span class="pp-ev-when">{{ e.date|date:"j M" }}</span>
       <span class="pp-ev-bar {{ e.tone }}"></span>
-      <span class="pp-ev-body"><span>{{ e.what }} · {{ e.date|date:"j M" }}</span><strong>{{ e.title }}</strong></span>
+      <span class="pp-ev-body"><span>{{ e.what }} · {{ cur }} {{ e.amount|sar:0 }}</span><strong>{{ e.title }}</strong></span>
     </div>
     {% endfor %}
     {% endif %}
-    {% if can_money %}<p class="pp-cal-empty" style="font-size:11px;padding-bottom:0">Amounts in {{ cur }}.</p>{% endif %}
   </section>
-
-  {% if can_money %}
-  <section class="pp-panel">
-    <h2 class="pp-h2">Statistics</h2>
-    <div class="pp-stats">
-      {% if t.fixed_projects %}
-      <div class="pp-stat"><strong><small>{{ cur }}</small>{{ t.fixed_due|sar:0 }}</strong><span>Due to Ralfiz so far</span></div>
-      <div class="pp-stat"><strong><small>{{ cur }}</small>{{ t.fixed_paid|sar:0 }}</strong><span>Paid</span></div>
-      {% else %}
-      <div class="pp-stat"><strong><small>{{ cur }}</small>{{ t.received|sar:0 }}</strong><span>Received from clients</span></div>
-      <div class="pp-stat"><strong><small>{{ cur }}</small>{{ t.partner_share|sar:0 }}</strong><span>Your profit share</span></div>
-      {% endif %}
-    </div>
-    <div class="pp-promo {% if balance <= 0 %}settled{% endif %}">
-      {% if balance > 0 %}
-      <div class="big">{{ cur }} {{ balance|sar:0 }} <small>to pay</small></div>
-      <div class="label">Balance to Ralfiz</div>
-      <p>{% if t.mixed %}Fixed amounts and profit shares due so far, minus payments.{% else %}Agreed amounts{% if t.amc_due or t.server_due %}, AMC and server charges{% endif %} due so far, minus payments.{% endif %}</p>
-      {% elif balance < 0 %}
-      <div class="big">{{ cur }} {{ balance|absval|sar:0 }}</div>
-      <div class="label">{% if t.only_fixed %}Paid in advance{% else %}Ralfiz owes you{% endif %}</div>
-      <p>{% if t.only_fixed %}You have paid more than is due so far.{% else %}Your share of the profit on money received.{% endif %}</p>
-      {% else %}
-      <div class="big">All settled</div>
-      <div class="label">Nothing to pay right now</div>
-      <p>Thank you. Everything due so far has been paid.</p>
-      {% endif %}
-      <svg viewBox="0 0 170 120" aria-hidden="true">
-        <circle cx="120" cy="56" r="44" fill="#FBE6D8"/>
-        <path d="M58 120l40-62 22 30 14-18 30 50z" fill="#F6844F"/>
-        <path d="M98 58l22 30-14 32H58z" fill="#6B3A8C" opacity=".9"/>
-        <rect x="112" y="16" width="34" height="24" rx="4" fill="#fff" stroke="#1E1B2E" stroke-width="2"/>
-        <path d="M118 34l7-7 5 4 9-9" fill="none" stroke="#F6844F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-        <circle cx="88" cy="38" r="9" fill="#1E1B2E"/>
-        <path d="M80 50h16l4 30H76z" fill="#8FCFD1"/>
-        <path d="M96 56l16-14" stroke="#1E1B2E" stroke-width="3" stroke-linecap="round"/>
-      </svg>
-    </div>
-  </section>
-  {% endif %}
 </div>
 
 <div class="pp-duo{% if not ref_card %} one{% endif %}">
