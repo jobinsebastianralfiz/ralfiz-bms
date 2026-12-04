@@ -415,3 +415,8 @@
 @media (prefers-reduced-motion: reduce) {
   .vc * { animation: none !important; transition: none !important; }
 }
+
+/* Directions button (Google Maps) */
+.sc-actions { grid-template-columns: repeat(auto-fit, minmax(58px, 1fr)); }
+.sc-actions .dir i { background: #E8743B; }
+@media (min-width: 900px) { .sc-actions .dir { background: #E8743B; box-shadow: none; } }

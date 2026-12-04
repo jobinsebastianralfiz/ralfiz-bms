@@ -43,6 +43,25 @@ class PublicCardTests(TestCase):
         self.card.refresh_from_db()
         self.assertEqual(self.card.views, 1)
 
+    def test_directions_shown_with_a_website_too(self):
+        r = self.client.get('/card/jobin/')
+        self.assertNotContains(r, 'Directions')  # no address and no Maps link yet
+        self.card.address = 'Ralfiz Technologies,\nKottayam, Kerala'
+        self.card.save()
+        url = 'https://www.google.com/maps/dir/?api=1&amp;destination=Ralfiz+Technologies%2C+Kottayam%2C+Kerala'
+        for theme in ('daylight', 'showcase', 'editorial'):
+            self.card.theme = theme
+            self.card.save()
+            r = self.client.get('/card/jobin/')
+            self.assertContains(r, url, msg_prefix=theme)
+        self.card.map_url = 'https://maps.app.goo.gl/abc'
+        self.card.theme = 'daylight'
+        self.card.save()
+        r = self.client.get('/card/jobin/')
+        self.assertContains(r, 'https://maps.app.goo.gl/abc')
+        self.assertContains(r, '<span>Directions</span>', html=False)
+        self.assertContains(r, '<span>Website</span>', html=False)
+
     def test_executive_theme_shows_business_card_header(self):
         self.card.theme = 'executive'
         self.card.save()

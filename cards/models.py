@@ -123,6 +123,16 @@ class DigitalCard(models.Model):
         return ''.join(c for c in (self.whatsapp or self.phone) if c.isdigit())
 
     @property
+    def directions_url(self):
+        """Google Maps directions to the office: the pasted Maps link, else built from the address."""
+        from urllib.parse import quote_plus
+        if self.map_url:
+            return self.map_url
+        if self.address.strip():
+            return 'https://www.google.com/maps/dir/?api=1&destination=' + quote_plus(self.address_line)
+        return ''
+
+    @property
     def phone_link(self):
         return ''.join(c for c in self.phone if c.isdigit() or c == '+')
 
