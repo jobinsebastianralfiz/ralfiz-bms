@@ -14,6 +14,7 @@ urlpatterns = [
     path('', v.dashboard, name='dashboard'),
     path('projects/', v.projects, name='projects'),
     path('projects/new/', v.project_request, name='project_request'),
+    path('projects/new/ai/', v.project_request_ai, name='project_request_ai'),
     path('projects/<uuid:pk>/', v.project_detail, name='project'),
     path('projects/<uuid:pk>/issues/export/', iv.portal_issue_export, name='issue_export'),
     path('projects/<uuid:pk>/issues/export.md', iv.portal_issue_export_md, name='issue_export_md'),

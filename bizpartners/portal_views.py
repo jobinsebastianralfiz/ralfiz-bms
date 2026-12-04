@@ -11,6 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_POST
 
 from .forms import JointUpdateForm, ProjectRequestForm
 from .models import BusinessPartner, PartnerTeamMember, JointInvoice, JointIssue, JointPayment, JointProject, JointQuote, JointUpdate
@@ -290,6 +291,31 @@ def project_request(request):
         messages.success(request, 'Request sent. The Ralfiz team will get back to you here.')
         return redirect('bizpartners_portal:project', pk=project.pk)
     return render(request, 'bizpartners/portal/project_request.html', _ctx(request, 'projects', form=form))
+
+
+AI_PER_HOUR = 20
+
+
+@partner_required
+@owner_only
+@require_POST
+def project_request_ai(request):
+    """'Write it with AI': rough notes in, a clear brief out (JSON). Saves nothing."""
+    from django.core.cache import cache
+    from .request_ai import RequestAIError, write_brief
+    key = f'pp-request-ai:{request.user.pk}'
+    used = cache.get(key, 0)
+    if used >= AI_PER_HOUR:
+        return JsonResponse({'detail': 'You have used the AI helper a lot this hour. Try again later, or send your own words.'}, status=429)
+    cache.set(key, used + 1, 3600)
+    p = request.POST
+    try:
+        out = write_brief(p.get('description', ''), title=p.get('title', '').strip()[:255],
+                          client_name=p.get('client_name', '').strip()[:255],
+                          budget=p.get('budget', '').strip()[:80], wanted_by=p.get('wanted_by', '').strip()[:20])
+    except RequestAIError as exc:
+        return JsonResponse({'detail': str(exc)}, status=400)
+    return JsonResponse(out)
 
 
 @partner_required

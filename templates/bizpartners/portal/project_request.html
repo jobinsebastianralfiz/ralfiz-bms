@@ -4,14 +4,73 @@
 <p style="margin:0 0 .5rem"><a href="{% url 'bizpartners_portal:projects' %}"><i class="fas fa-arrow-left"></i> All projects</a></p>
 <h1 style="font-size:1.35rem; margin:0 0 .3rem">Start a new project</h1>
 <p class="bp-muted" style="margin:0 0 1rem">Tell us what you have in mind. Nothing is charged until we agree on it together.</p>
-<section class="pv-card" style="padding:1.2rem; max-width:640px">
-  <form method="post" onsubmit="this.querySelector('[type=submit]').disabled = true">{% csrf_token %}
+<div class="pp-req">
+<section class="pv-card pp-req-form">
+  <form method="post" id="reqForm" onsubmit="this.querySelector('[type=submit]').disabled = true">{% csrf_token %}
     {% for field in form %}
-    <div style="margin-bottom:.9rem"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>{{ field }}
+    <div style="margin-bottom:.9rem">
+      <div class="pp-req-label">
+        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>
+        {% if field.name == 'description' %}<button type="button" class="pp-ai-btn" id="aiBtn" data-url="{% url 'bizpartners_portal:project_request_ai' %}"><i class="fas fa-wand-magic-sparkles"></i> <span>Write it with AI</span></button>{% endif %}
+      </div>
+      {% if field.name == 'description' %}<small class="bp-muted" style="display:block; margin:-.1rem 0 .35rem">A few rough lines are enough. Press <strong>Write it with AI</strong> and Claude turns them into a clear brief you can edit.</small>{% endif %}
+      {{ field }}
+      {% if field.name == 'description' %}
+      <div class="pp-ai-note" id="aiNote" hidden></div>
+      <div class="pp-ai-qs" id="aiQs" hidden><strong><i class="far fa-lightbulb"></i> Worth adding, if you know</strong><ul></ul><small>Add the answers to the brief above, or leave them for our call.</small></div>
+      {% endif %}
       {% if field.help_text %}<small class="bp-muted" style="display:block; margin-top:.2rem">{{ field.help_text }}</small>{% endif %}
       {% for e in field.errors %}<div style="color:var(--danger); font-size:.8rem">{{ e }}</div>{% endfor %}</div>
     {% endfor %}
     <button class="pv-btn" type="submit">Send request</button>
   </form>
 </section>
+<aside class="pp-req-tips">
+  <h2><i class="far fa-lightbulb"></i> What helps us quote</h2>
+  <ul>
+    <li><strong>The goal.</strong> What should the website, app or software do for the business?</li>
+    <li><strong>Who uses it.</strong> Customers, staff, admins, and roughly how many.</li>
+    <li><strong>Main features.</strong> Bookings, payments, logins, reports, a shop...</li>
+    <li><strong>Platforms.</strong> Website, Android, iPhone, or all of them.</li>
+    <li><strong>Connections.</strong> Payment gateway, WhatsApp, an ERP or system they already use.</li>
+    <li><strong>Examples.</strong> Links to apps or sites they like.</li>
+  </ul>
+  <p>Not sure yet? Send what you have. We'll call to fill in the rest, and nothing is charged until you agree to a quote.</p>
+</aside>
+</div>
+<script>
+(function () {
+  var btn = document.getElementById('aiBtn'), form = document.getElementById('reqForm');
+  if (!btn) return;
+  var desc = form.querySelector('[name=description]'), title = form.querySelector('[name=title]');
+  var note = document.getElementById('aiNote'), qs = document.getElementById('aiQs'), label = btn.querySelector('span');
+  var before = null;
+  function say(html, bad) { note.hidden = false; note.className = 'pp-ai-note' + (bad ? ' bad' : ''); note.innerHTML = html; }
+  btn.addEventListener('click', function () {
+    if (desc.value.trim().length < 10) { say('Write a line or two about the idea first.', true); desc.focus(); return; }
+    btn.disabled = true; label.textContent = 'Writing…'; desc.classList.add('pp-ai-busy');
+    var body = new FormData(form);
+    fetch(btn.dataset.url, { method: 'POST', body: body, credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (res) {
+        if (!res.ok) { say(res.d.detail || 'The AI could not help this time.', true); return; }
+        before = { desc: desc.value, title: title.value };
+        desc.value = res.d.brief;
+        desc.style.height = 'auto'; desc.style.height = Math.min(desc.scrollHeight + 4, 560) + 'px';
+        if (!title.value.trim() && res.d.title) title.value = res.d.title;
+        say('<i class="fas fa-wand-magic-sparkles"></i> Claude wrote this from your notes. Check it and change anything. <button type="button" id="aiUndo">Undo</button>');
+        document.getElementById('aiUndo').addEventListener('click', function () {
+          if (!before) return;
+          desc.value = before.desc; title.value = before.title; before = null;
+          note.hidden = true; qs.hidden = true; desc.style.height = '';
+        });
+        var ul = qs.querySelector('ul'); ul.innerHTML = '';
+        (res.d.questions || []).forEach(function (q) { var li = document.createElement('li'); li.textContent = q; ul.appendChild(li); });
+        qs.hidden = !(res.d.questions || []).length;
+      })
+      .catch(function () { say('Could not reach the server. Check your connection and try again.', true); })
+      .then(function () { btn.disabled = false; label.textContent = 'Write it again'; desc.classList.remove('pp-ai-busy'); });
+  });
+})();
+</script>
 {% endblock %}
