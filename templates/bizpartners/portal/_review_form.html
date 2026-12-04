@@ -1,0 +1,17 @@
+{% comment %}The review form (stars, words, share consent). Used on the dashboard card and on /partner/review/.
+Needs `form` (ReviewForm), `rating_choices`, and `editing` when changing a saved review, and posts to bizpartners_portal:review.{% endcomment %}
+<form method="post" action="{% url 'bizpartners_portal:review' %}" class="pp-rv-form">
+  {% csrf_token %}
+  <fieldset class="pp-stars" aria-label="Your rating">
+    {% for v, label in rating_choices %}
+    <input type="radio" name="rating" value="{{ v }}" id="rv{{ uid }}{{ v }}" {% if form.rating.value|stringformat:"s" == v|stringformat:"s" %}checked{% endif %} required>
+    <label for="rv{{ uid }}{{ v }}" title="{{ label }}"><i class="fas fa-star"></i><span class="sr-only">{{ v }} star{{ v|pluralize }}, {{ label }}</span></label>
+    {% endfor %}
+  </fieldset>
+  {% if form.rating.errors %}<div class="pp-rv-err">{{ form.rating.errors.0 }}</div>{% endif %}
+  <textarea name="body" rows="{{ rows|default:4 }}" maxlength="2000" required class="form-control"
+            placeholder="How has it been working with Ralfiz? What went well, and what could we do better?">{{ form.body.value|default:'' }}</textarea>
+  {% if form.body.errors %}<div class="pp-rv-err">{{ form.body.errors.0 }}</div>{% endif %}
+  <label class="pp-rv-ok"><input type="checkbox" name="can_publish" {% if form.can_publish.value %}checked{% endif %}> Ralfiz may share this review on its website and social media</label>
+  <button type="submit" class="pp-dark-btn"><i class="far fa-paper-plane"></i><span>{% if editing %}Update my review{% else %}Send my review{% endif %}</span></button>
+</form>

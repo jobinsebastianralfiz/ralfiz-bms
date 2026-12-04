@@ -221,6 +221,10 @@
         <span>Partner Chat</span>
         <span class="nav-badge" id="pcStaffCount" hidden></span>
       </a>
+      <a href="{% url 'bizpartners:reviews' %}" class="nav-item {% if request.resolver_match.app_name == 'bizpartners' and 'review' in n %}active{% endif %}">
+        <i class="fas fa-star"></i>
+        <span>Partner Reviews</span>
+      </a>
       <a href="{% url 'asset_list' %}" class="nav-item {% if 'asset' in n %}active{% endif %}">
         <i class="fas fa-coins"></i>
         <span>Assets &amp; Deposits</span>

@@ -1,0 +1,36 @@
+{% extends 'bizpartners/portal/base.html' %}
+{% block title %}Write a review{% endblock %}
+{% block content %}
+<header class="pp-head">
+  <div>
+    <h1>{% if mine %}Your review{% else %}Write a review{% endif %}</h1>
+    <p>Tell us how it has been working with Ralfiz. Only your name and company show with it.</p>
+  </div>
+</header>
+<div class="pp-rv-page">
+  <section class="pp-rv">
+    {% include 'bizpartners/portal/_review_form.html' with uid='p' rows=6 editing=mine %}
+    {% if mine %}<p class="pp-rv-note">Sent {{ mine.created_at|date:"j M Y" }}{% if mine.updated_at|date:"U" != mine.created_at|date:"U" %}, last changed {{ mine.updated_at|date:"j M Y" }}{% endif %}. Change it any time.</p>{% endif %}
+  </section>
+  {% if google_url %}
+  <aside class="pp-rv-google">
+    <i class="fab fa-google"></i>
+    <h2>Share it on Google</h2>
+    <p>Reviews on Google help other businesses find us. {% if mine %}Copy your words and paste them there.{% else %}Once you have written yours here, you can post the same words there.{% endif %}</p>
+    {% if mine %}<button type="button" class="pp-refer-btn" id="rvCopy" data-text="{{ mine.body }}"><i class="far fa-copy"></i> <span>Copy my review</span></button>{% endif %}
+    <a class="pp-refer-btn wa" href="{{ google_url }}" target="_blank" rel="noopener"><i class="fab fa-google"></i> Review us on Google</a>
+  </aside>
+  {% endif %}
+</div>
+<script>
+(function () {
+  var b = document.getElementById('rvCopy');
+  if (!b) return;
+  b.addEventListener('click', function () {
+    navigator.clipboard && navigator.clipboard.writeText(b.dataset.text).then(function () {
+      b.querySelector('span').textContent = 'Copied'; setTimeout(function () { b.querySelector('span').textContent = 'Copy my review'; }, 2000);
+    });
+  });
+})();
+</script>
+{% endblock %}

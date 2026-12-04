@@ -299,3 +299,64 @@ body { color: var(--pp-ink); font-family: 'Inter', system-ui, sans-serif; }
 .pp-checks input, .pp-tick input { margin-top: 3px; accent-color: var(--pp-plum); }
 .pp-tick small { display: block; color: var(--pp-muted); font-weight: 400; }
 @media (max-width: 700px) { .pp-form-grid { grid-template-columns: 1fr; } }
+
+/* Dashboard layout without the calendar column: four cards, then three columns, then refer + review */
+.pp-cards.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.pp-dash3 { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 26px; margin-bottom: 30px; align-items: start; }
+.pp-dash3.two { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+.pp-soon { background: var(--pp-cal); border-radius: 18px; padding: 18px 18px 10px; }
+.pp-soon .pp-h2 { margin-bottom: 4px; }
+.pp-soon .pp-cal-group { margin-top: 14px; }
+.pp-soon .pp-ev-paid { padding-top: 10px; margin-bottom: 0; }
+.pp-head-actions { align-items: center; }
+.pp-duo { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 22px; align-items: stretch; margin-bottom: 26px; }
+.pp-duo.one { grid-template-columns: minmax(0, 1fr); }
+.pp-duo .pp-refer { margin: 0; }
+
+/* Write a review */
+.pp-rv { padding: 22px; border-radius: 22px; background: #F4EEF8; border: 1px solid #E8DDF1; display: flex; flex-direction: column; gap: 4px; }
+.pp-rv-tag { font-size: 12px; font-weight: 700; color: var(--pp-plum); text-transform: uppercase; letter-spacing: .04em; display: inline-flex; gap: 7px; align-items: center; }
+.pp-rv-tag i { color: #F5A623; }
+.pp-rv h2 { margin: 6px 0 4px; font-size: 1.25rem; color: var(--pp-ink); }
+.pp-rv > p { margin: 0 0 10px; color: #5D5A6B; font-size: 13.5px; line-height: 1.5; }
+.pp-rv-form { display: flex; flex-direction: column; gap: 10px; }
+.pp-rv-form textarea { border-radius: 12px; border: 1px solid #E2D7EC; background: #fff; font-size: 13.5px; resize: vertical; }
+.pp-rv-form .pp-dark-btn { align-self: flex-start; border: 0; cursor: pointer; }
+.pp-rv-ok { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; color: #5D5A6B; cursor: pointer; }
+.pp-rv-ok input { margin-top: 2px; accent-color: var(--pp-plum); }
+.pp-rv-err { color: #B42318; font-size: 12.5px; }
+.pp-rv-note { margin: 12px 0 0; font-size: 12px; color: var(--pp-muted); }
+/* Stars: inputs run 5..1 and the row is reversed, so "checked ~ label" fills the stars to its left. */
+.pp-stars { display: inline-flex; flex-direction: row-reverse; justify-content: flex-end; gap: 4px; border: 0; padding: 0; margin: 0; }
+.pp-stars input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.pp-stars label { font-size: 26px; color: #D9CFE4; cursor: pointer; line-height: 1; transition: transform .12s, color .12s; }
+.pp-stars label:hover, .pp-stars label:hover ~ label, .pp-stars input:checked ~ label { color: #F5A623; }
+.pp-stars label:hover { transform: scale(1.12); }
+.pp-stars input:focus-visible + label { outline: 2px solid var(--pp-ink); outline-offset: 3px; border-radius: 6px; }
+.pp-rv-mine { background: #fff; border-radius: 14px; padding: 12px 14px; margin: 4px 0 12px; }
+.pp-rv-mine p { margin: 6px 0 0; font-size: 13.5px; color: #3E3B4D; font-style: italic; }
+.pp-rv-stars { color: #F5A623; font-size: 15px; display: flex; gap: 3px; }
+.pp-rv-page { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 22px; align-items: start; max-width: 1000px; }
+.pp-rv-google { padding: 22px; border-radius: 22px; background: #FBF3EC; border: 1px solid #F3E4D6; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.pp-rv-google > i { font-size: 22px; color: #4285F4; }
+.pp-rv-google h2 { margin: 0; font-size: 1.1rem; }
+.pp-rv-google p { margin: 0; font-size: 13px; color: #5D5A6B; line-height: 1.5; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (max-width: 1180px) {
+  .pp-cards.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pp-dash3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .pp-dash3 > section:last-child:nth-child(3) { grid-column: 1 / -1; }
+  .pp-duo { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 900px) {
+  .pp-cards.four { grid-template-columns: 1fr; }
+  .pp-dash3, .pp-dash3.two, .pp-rv-page { grid-template-columns: 1fr; }
+}
+.pp-rv-form textarea { font-family: inherit; padding: 10px 12px; }
+.pp-head .pp-bell { background: #F3F0F5; width: 40px; height: 40px; }
+.pp-head .pp-bell:hover { background: #ECE6F1; }
+.pp-duo { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+.pp-duo .pp-refer { grid-template-columns: minmax(0, 1fr) 270px; }
+@media (max-width: 1180px) { .pp-duo { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { .pp-duo .pp-refer { grid-template-columns: 1fr; } }

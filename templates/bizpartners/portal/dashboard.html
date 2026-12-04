@@ -9,6 +9,7 @@
     <p>Today is {{ today|date:"l, j F Y" }}</p>
   </div>
   <div class="pp-head-actions">
+    <button type="button" class="pp-bell" id="ppBell" aria-haspopup="true" aria-expanded="false" title="Updates from Ralfiz"><i class="far fa-bell"></i></button>
     <a class="pp-icon-btn" href="{% url 'bizpartners_portal:projects' %}" aria-label="All projects"><i class="fas fa-magnifying-glass"></i></a>
     {% if is_owner %}<a class="pp-dark-btn" href="{% url 'bizpartners_portal:project_request' %}"><i class="fas fa-plus"></i><span>Start a new project</span></a>{% endif %}
   </div>
@@ -16,7 +17,7 @@
 
 {% include 'bizpartners/portal/_whats_new.html' %}
 
-<section class="pp-cards" aria-label="Projects">
+<section class="pp-cards four" aria-label="Projects">
   {% for p in cards %}
   <a class="pp-card {{ p.tone }}" href="{% url 'bizpartners_portal:project' p.pk %}">
     <div class="pp-card-top">
@@ -70,12 +71,13 @@
 </section>
 {% endif %}
 
-{% if can_money %}
-<div class="pp-grid">
+{% comment %}Below the cards: three columns on a wide screen (to do, coming up, money), then the refer and review cards side by side.{% endcomment %}
+<div class="pp-dash3{% if not can_money %} two{% endif %}">
+  {% if can_money %}
   <section>
     <h2 class="pp-h2">Payments due <a href="{% url 'bizpartners_portal:projects' %}">All projects</a></h2>
     <div class="pp-dues">
-      {% for p in projects|slice:":5" %}
+      {% for p in projects|slice:":4" %}
       <a class="pp-due {{ p.tone }}" href="{% url 'bizpartners_portal:project' p.pk %}#payments">
         <span class="pp-due-body">
           <strong>{{ p.title }}</strong>
@@ -90,7 +92,7 @@
     {% if open_invoices %}
     <h2 class="pp-h2" style="margin-top: 26px">Invoices to pay <a href="{% url 'bizpartners_portal:invoices' %}">All invoices</a></h2>
     <div class="pp-dues">
-      {% for i in open_invoices|slice:":4" %}
+      {% for i in open_invoices|slice:":3" %}
       <a class="pp-due {% if i.state == 'overdue' %}coral{% else %}teal{% endif %}" href="{% url 'bizpartners_portal:invoice_pdf' i.pk %}" target="_blank">
         <span class="pp-due-body"><strong>{{ i.invoice_number }} · {{ cur }} {{ i.balance|sar }}</strong><span>{{ i.title }} · {% if i.due_date %}{% if i.state == 'overdue' %}overdue since{% else %}due{% endif %} {{ i.due_date|date:"j M Y" }}{% else %}due on receipt{% endif %}</span></span>
         <i class="far fa-file-pdf" aria-hidden="true"></i>
@@ -98,19 +100,55 @@
       {% endfor %}
     </div>
     {% endif %}
-    {% if projects|length < 3 and recent_pays %}
-    <h2 class="pp-h2" style="margin-top: 26px">Recent payments <a href="{% url 'bizpartners_portal:payments' %}">All payments</a></h2>
+  </section>
+  {% else %}
+  <section>
+    <h2 class="pp-h2">Your projects <a href="{% url 'bizpartners_portal:projects' %}">All projects</a></h2>
     <div class="pp-dues">
-      {% for e in recent_pays %}
-      <a class="pp-due {{ e.tone }}" href="{% url 'bizpartners_portal:payments' %}">
-        <span class="pp-due-body"><strong>{{ cur }} {{ e.amount|sar }}</strong><span>{{ e.what }} · {{ e.title }} · {{ e.date|date:"j M Y" }}</span></span>
-        <span class="pp-check on" aria-hidden="true"><i class="fas fa-check"></i></span>
+      {% for p in projects|slice:":6" %}
+      <a class="pp-due {{ p.tone }}" href="{% url 'bizpartners_portal:project' p.pk %}#issues">
+        <span class="pp-due-body"><strong>{{ p.title }}</strong>
+          <span>{{ p.get_status_display }} · {{ p.progress }}% done{% if p.open_issues %} · {{ p.open_issues }} open issue{{ p.open_issues|pluralize }}{% endif %}{% if p.deadline %} · due {{ p.deadline|date:"j M Y" }}{% endif %}</span></span>
+        <span class="pp-check {% if not p.open_issues %}on{% endif %}" aria-hidden="true">{% if not p.open_issues %}<i class="fas fa-check"></i>{% endif %}</span>
       </a>
+      {% empty %}
+      <p class="pp-cal-empty">No projects yet. {{ partner.name }} chooses which projects you can open.</p>
       {% endfor %}
     </div>
+  </section>
+  {% endif %}
+
+  {% comment %}What used to be the calendar column: next deadlines and charges, then the last payments.{% endcomment %}
+  <section class="pp-soon" aria-label="Coming up">
+    <h2 class="pp-h2">Coming up{% if can_money %} <a href="{% url 'bizpartners_portal:payments' %}">All payments</a>{% endif %}</h2>
+    {% for day in upcoming|slice:":4" %}
+    <div class="pp-cal-day">
+      <div class="pp-cal-date"><span>{{ day.date|date:"D, j M Y" }}</span><span>in {{ day.date|timeuntil }}</span></div>
+      {% for e in day.events %}
+      <div class="pp-ev">
+        <span class="pp-ev-when">{% if e.amount %}{{ e.amount|sar:0 }}{% else %}<i class="far fa-flag"></i>{% endif %}</span>
+        <span class="pp-ev-bar {{ e.tone }}"></span>
+        <span class="pp-ev-body"><span>{{ e.what }}</span><strong>{{ e.title }}</strong></span>
+      </div>
+      {% endfor %}
+    </div>
+    {% empty %}
+    <p class="pp-cal-empty">No deadlines{% if can_money %} or charges{% endif %} coming up.</p>
+    {% endfor %}
+    {% if can_money and recent_pays %}
+    <div class="pp-cal-group">Recent payments</div>
+    {% for e in recent_pays %}
+    <div class="pp-ev pp-ev-paid">
+      <span class="pp-ev-when">{{ e.amount|sar:0 }}</span>
+      <span class="pp-ev-bar {{ e.tone }}"></span>
+      <span class="pp-ev-body"><span>{{ e.what }} · {{ e.date|date:"j M" }}</span><strong>{{ e.title }}</strong></span>
+    </div>
+    {% endfor %}
     {% endif %}
+    {% if can_money %}<p class="pp-cal-empty" style="font-size:11px;padding-bottom:0">Amounts in {{ cur }}.</p>{% endif %}
   </section>
 
+  {% if can_money %}
   <section>
     <h2 class="pp-h2">Statistics</h2>
     <div class="pp-stats">
@@ -121,9 +159,7 @@
       <div class="pp-stat"><strong><small>{{ cur }}</small>{{ t.received|sar:0 }}</strong><span>Received from clients</span></div>
       <div class="pp-stat"><strong><small>{{ cur }}</small>{{ t.partner_share|sar:0 }}</strong><span>Your profit share</span></div>
       {% endif %}
-      <a class="pp-stat link" href="{% url 'bizpartners_portal:payments' %}"><i class="fas fa-plus"></i><span>All payments</span></a>
     </div>
-
     <div class="pp-promo {% if balance <= 0 %}settled{% endif %}">
       {% if balance > 0 %}
       <div class="big">{{ cur }} {{ balance|sar:0 }} <small>to pay</small></div>
@@ -150,70 +186,14 @@
       </svg>
     </div>
   </section>
-</div>
-{% else %}
-<section style="margin-bottom: 26px">
-  <h2 class="pp-h2">Your projects <a href="{% url 'bizpartners_portal:projects' %}">All projects</a></h2>
-  <div class="pp-dues">
-    {% for p in projects|slice:":6" %}
-    <a class="pp-due {{ p.tone }}" href="{% url 'bizpartners_portal:project' p.pk %}#issues">
-      <span class="pp-due-body"><strong>{{ p.title }}</strong>
-        <span>{{ p.get_status_display }} · {{ p.progress }}% done{% if p.open_issues %} · {{ p.open_issues }} open issue{{ p.open_issues|pluralize }}{% endif %}{% if p.deadline %} · due {{ p.deadline|date:"j M Y" }}{% endif %}</span></span>
-      <span class="pp-check {% if not p.open_issues %}on{% endif %}" aria-hidden="true">{% if not p.open_issues %}<i class="fas fa-check"></i>{% endif %}</span>
-    </a>
-    {% empty %}
-    <p class="pp-cal-empty">No projects yet. {{ partner.name }} chooses which projects you can open.</p>
-    {% endfor %}
-  </div>
-</section>
-{% endif %}
-
-{% include 'bizpartners/portal/_refer.html' %}
-{% endwith %}
-{% endblock %}
-
-{% block aside %}
-{% with cur=partner.currency %}
-<aside class="pp-cal" aria-label="Calendar">
-  <div class="pp-cal-head"><h2>Calendar</h2>
-    <button type="button" class="pp-bell" id="ppBell" aria-haspopup="true" aria-expanded="false" title="Updates from Ralfiz"><i class="far fa-bell"></i></button>
-  </div>
-
-  <div class="pp-cal-group">Coming up</div>
-  {% for day in upcoming %}
-  <div class="pp-cal-day">
-    <div class="pp-cal-date"><span>{{ day.date|date:"M j, Y" }}</span><span>{{ day.date|timeuntil }}</span></div>
-    {% for e in day.events %}
-    <div class="pp-ev">
-      <span class="pp-ev-when">{% if e.amount %}{{ e.amount|sar:0 }}{% else %}<i class="far fa-flag"></i>{% endif %}</span>
-      <span class="pp-ev-bar {{ e.tone }}"></span>
-      <span class="pp-ev-body"><span>{{ e.what }}</span><strong>{{ e.title }}</strong></span>
-    </div>
-    {% endfor %}
-  </div>
-  {% empty %}
-  <p class="pp-cal-empty">No deadlines{% if can_money %} or charges{% endif %} coming up.</p>
-  {% endfor %}
-
-  {% if can_money %}
-  <div class="pp-cal-group">Recent payments</div>
-  {% for day in recent %}
-  <div class="pp-cal-day">
-    <div class="pp-cal-date"><span>{{ day.date|date:"M j, Y" }}</span></div>
-    {% for e in day.events %}
-    <div class="pp-ev">
-      <span class="pp-ev-when">{{ e.amount|sar:0 }}</span>
-      <span class="pp-ev-bar {{ e.tone }}"></span>
-      <span class="pp-ev-body"><span>{{ e.what }}</span><strong>{{ e.title }}</strong></span>
-    </div>
-    {% endfor %}
-  </div>
-  {% empty %}
-  <p class="pp-cal-empty">No payments yet.</p>
-  {% endfor %}
-  <p class="pp-cal-empty" style="font-size:11px">Amounts in {{ cur }}.</p>
   {% endif %}
-</aside>
+</div>
+
+<div class="pp-duo{% if not ref_card %} one{% endif %}">
+  {% include 'bizpartners/portal/_refer.html' %}
+  {% include 'bizpartners/portal/_review.html' %}
+</div>
 {% endwith %}
-{% include 'bizpartners/portal/_bell.html' %}
 {% endblock %}
+
+{% block extra_js %}{% include 'bizpartners/portal/_bell.html' %}{% endblock %}

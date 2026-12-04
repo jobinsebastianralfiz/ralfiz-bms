@@ -2,6 +2,7 @@ from django.urls import path
 
 from . import chat_views as cv
 from . import issue_views as iv
+from . import review_views as rv
 from . import views
 
 app_name = 'bizpartners'
@@ -9,6 +10,7 @@ app_name = 'bizpartners'
 urlpatterns = [
     path('', views.partner_list, name='list'),
     path('new/', views.partner_form, name='create'),
+    path('reviews/', rv.staff_reviews, name='reviews'),
     path('chat/', cv.inbox, name='chat'),
     path('chat/logs/', cv.logs, name='chat_logs'),
     path('chat/logs/<uuid:pk>/', cv.log_detail, name='chat_log'),

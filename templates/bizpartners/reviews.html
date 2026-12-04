@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+
+{% block title %}Partner Reviews{% endblock %}
+
+{% block content %}
+<div class="page-header" style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:1rem;">
+  <div>
+    <h1 class="page-title" style="margin:0;">Partner Reviews</h1>
+    <p class="text-muted" style="margin:.2rem 0 0;">What business partners and their teams say about working with us. Partners write them from their dashboard.</p>
+  </div>
+  {% if summary.n %}
+  <div style="margin-left:auto;text-align:right">
+    <div style="font-size:1.6rem;font-weight:800;line-height:1">{{ summary.avg|floatformat:1 }} <span style="color:#F5A623">★</span></div>
+    <small class="text-muted">from {{ summary.n }} review{{ summary.n|pluralize }}</small>
+  </div>
+  {% endif %}
+</div>
+
+{% for r in reviews %}
+<div class="card mb-3"><div class="card-body">
+  <div style="display:flex;gap:1rem;align-items:flex-start;flex-wrap:wrap">
+    <div>
+      <div style="color:#F5A623;font-size:1.05rem;letter-spacing:2px" aria-label="{{ r.rating }} out of 5">{% for _ in r.stars %}★{% endfor %}<span style="color:#D7DCE3">{% for _ in r.empty_stars %}★{% endfor %}</span></div>
+      <strong>{{ r.author_name }}</strong> · <a href="{% url 'bizpartners:detail' r.partner.pk %}">{{ r.partner.display_name }}</a>
+    </div>
+    <div style="margin-left:auto;text-align:right">
+      {% if r.can_publish %}<span class="badge badge-success">OK to share publicly</span>{% else %}<span class="badge badge-secondary">Internal only</span>{% endif %}
+      <div><small class="text-muted">{{ r.updated_at|date:"d M Y" }}{% if r.updated_at|date:"U" != r.created_at|date:"U" %} (edited){% endif %}</small></div>
+    </div>
+  </div>
+  <p style="margin:.6rem 0 0;white-space:pre-line">{{ r.body }}</p>
+</div></div>
+{% empty %}
+<div class="card"><div class="card-body text-muted">No reviews yet. Partners see a "Write a review" card on their dashboard.</div></div>
+{% endfor %}
+{% endblock %}

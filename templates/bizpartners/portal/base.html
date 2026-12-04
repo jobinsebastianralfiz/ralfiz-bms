@@ -51,6 +51,7 @@
           <a href="{% url 'bizpartners_portal:quotes' %}" class="{% if active_nav == 'quotes' %}active{% endif %}"><i class="far fa-file-lines"></i> Quotes</a>
           {% endif %}
           <a href="{% url 'bizpartners_portal:chat' %}" class="{% if active_nav == 'chat' %}active{% endif %}"><i class="far fa-comments"></i> Chat with us<span class="pp-count" id="pcNavCount" hidden></span></a>
+          <a href="{% url 'bizpartners_portal:review' %}" class="{% if active_nav == 'review' %}active{% endif %}"><i class="far fa-star"></i> Write a review</a>
           {% if is_owner %}<a href="{% url 'bizpartners_portal:team' %}" class="{% if active_nav == 'team' %}active{% endif %}"><i class="fas fa-user-group"></i> My team</a>{% endif %}
           <hr>
           <a href="{% url 'bizpartners_portal:password' %}" class="{% if active_nav == 'password' %}active{% endif %}"><i class="fas fa-gear"></i> Password</a>

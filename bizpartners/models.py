@@ -982,3 +982,40 @@ class PartnerChatMessage(models.Model):
         # from_client: the shared chat script (support-chat.js) reads this for "the outside side".
         return {'id': str(self.id), 'from_client': self.from_partner, 'body': self.body,
                 'sender': self.sender_name, 'at': self.created_at.isoformat(), 'read': self.read_at is not None}
+
+
+# ─── Reviews partners write about working with Ralfiz ──────────────────────
+
+class PartnerReview(models.Model):
+    """A star rating and a few words from a partner (or one of their team) about working with us.
+
+    One review per login: writing again edits it. `can_publish` is their consent for us to
+    quote it on our website and social media; without it the review stays internal.
+    """
+    RATING_CHOICES = [(5, 'Excellent'), (4, 'Good'), (3, 'Okay'), (2, 'Poor'), (1, 'Very poor')]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    partner = models.ForeignKey(BusinessPartner, on_delete=models.CASCADE, related_name='reviews')
+    author = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='partner_reviews')
+    author_name = models.CharField(max_length=120)
+    rating = models.PositiveSmallIntegerField(choices=RATING_CHOICES,
+                                              validators=[MinValueValidator(1), MaxValueValidator(5)])
+    body = models.TextField('Your review', max_length=2000)
+    can_publish = models.BooleanField('Ralfiz may share this review on its website and social media', default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at']
+        constraints = [models.UniqueConstraint(fields=['partner', 'author'], name='one_review_per_partner_login')]
+
+    def __str__(self):
+        return f'{self.rating}★ from {self.author_name} ({self.partner})'
+
+    @property
+    def stars(self):
+        return range(self.rating)
+
+    @property
+    def empty_stars(self):
+        return range(5 - self.rating)

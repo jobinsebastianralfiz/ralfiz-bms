@@ -32,6 +32,12 @@ slide per new feature). Shown until closed; bump data-key when there is somethin
       <a class="pp-new-btn" href="#ppRefer">Share our card <i class="fas fa-arrow-right"></i></a>
     </div>
     {% endif %}
+    <div class="pp-new-slide" data-art="review" role="group" aria-roledescription="slide" aria-label="Write a review" hidden>
+      <span class="pp-new-tag"><i class="fas fa-star"></i> Write a review</span>
+      <h2>How are we doing?</h2>
+      <p>Rate working with Ralfiz and tell us in a few words. It helps us improve, and helps other businesses find us.</p>
+      <a class="pp-new-btn" href="{% if my_review %}{% url 'bizpartners_portal:review' %}{% else %}#ppReview{% endif %}">{% if my_review %}See my review{% else %}Write a review{% endif %} <i class="fas fa-arrow-right"></i></a>
+    </div>
   </div>
 
   <div class="pp-new-art" aria-hidden="true">

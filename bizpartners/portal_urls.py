@@ -3,6 +3,7 @@ from django.urls import path
 from . import chat_views as cv
 from . import issue_views as iv
 from . import portal_views as v
+from . import review_views as rv
 from . import team_views as tv
 
 app_name = 'bizpartners_portal'
@@ -33,6 +34,7 @@ urlpatterns = [
     path('quotes/', v.quotes, name='quotes'),
     path('invoices/', v.invoices, name='invoices'),
     path('invoices/<uuid:pk>/pdf/', v.invoice_pdf, name='invoice_pdf'),
+    path('review/', rv.review, name='review'),
     path('password/', v.change_password, name='password'),
     path('team/', tv.team, name='team'),
     path('team/new/', tv.team_form, name='team_create'),

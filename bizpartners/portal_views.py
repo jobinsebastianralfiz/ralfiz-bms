@@ -165,7 +165,7 @@ def _calendar(projects, payments, today):
 
 
 def _filler_cards(t, upcoming, used):
-    """With fewer than three projects the card row would be mostly empty, so the
+    """With fewer than four projects the card row would be mostly empty, so the
     free slots show money at a glance: what has been paid, then the next charge
     (or an invitation to start a project)."""
     out = []
@@ -184,7 +184,7 @@ def _filler_cards(t, upcoming, used):
                     'date': nxt_date})
     out.append({'kind': 'new'})
     tones = CARD_TONES[used:] + CARD_TONES
-    out = out[:max(0, 3 - used)]
+    out = out[:max(0, 4 - used)]
     for i, c in enumerate(out):
         c['tone'] = tones[i]
     return out
@@ -231,7 +231,7 @@ def dashboard(request):
     if not money:  # deadlines only, no charges
         upcoming = [d for d in ({'date': d['date'], 'events': [e for e in d['events'] if not e.get('amount')]}
                                 for d in upcoming) if d['events']]
-    cards = live[:3]
+    cards = live[:4]
     fillers = _filler_cards(t, upcoming, len(cards))
     if not money:
         fillers = [c for c in fillers if c['kind'] == 'new']
@@ -245,12 +245,21 @@ def dashboard(request):
         cards=cards, fillers=fillers, ref_card=card,
         ref_card_url=request.build_absolute_uri(card.get_absolute_url()) if card else '',
         ref_logo=_card_logo(card),
+        **_review_ctx(request),
         live_sites=[p for p in live if p.site_url],
         projects=live, upcoming=upcoming, recent=recent,
         recent_pays=[{**e, 'date': d['date']} for d in recent for e in d['events']][:3],
         balance=-t['due_to_partner'],
         open_invoices=[i for i in _invoices(partner).filter(project__in=[p.pk for p in live]) if i.is_open] if money else [],
     ))
+
+
+def _review_ctx(request):
+    from .models import PartnerReview
+    from .review_views import ReviewForm, google_review_url, my_review
+    mine = my_review(request)
+    return {'my_review': mine, 'google_url': google_review_url() if mine else '',
+            'form': ReviewForm(), 'rating_choices': PartnerReview.RATING_CHOICES}
 
 
 @partner_required

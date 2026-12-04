@@ -1,0 +1,19 @@
+{% comment %}Dashboard card: write a review, or see the one you wrote (bizpartners.review_views).{% endcomment %}
+<section class="pp-rv" id="ppReview" aria-label="Write a review">
+  <span class="pp-rv-tag"><i class="fas fa-star"></i> Your review</span>
+  {% if my_review %}
+  <h2>Thank you for your review</h2>
+  <div class="pp-rv-mine">
+    <div class="pp-rv-stars" aria-label="{{ my_review.rating }} out of 5">{% for _ in my_review.stars %}<i class="fas fa-star"></i>{% endfor %}{% for _ in my_review.empty_stars %}<i class="far fa-star"></i>{% endfor %}</div>
+    <p>“{{ my_review.body|truncatechars:220 }}”</p>
+  </div>
+  <div class="pp-refer-actions">
+    {% if google_url %}<a class="pp-refer-btn wa" href="{{ google_url }}" target="_blank" rel="noopener"><i class="fab fa-google"></i> Post it on Google too</a>{% endif %}
+    <a class="pp-refer-btn" href="{% url 'bizpartners_portal:review' %}"><i class="far fa-pen-to-square"></i> Edit my review</a>
+  </div>
+  {% else %}
+  <h2>How are we doing?</h2>
+  <p>A few words about working with Ralfiz help us improve, and help other businesses find us.</p>
+  {% include 'bizpartners/portal/_review_form.html' with uid='d' rows=3 %}
+  {% endif %}
+</section>
