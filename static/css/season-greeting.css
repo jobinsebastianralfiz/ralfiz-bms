@@ -45,3 +45,25 @@
   .sg.has-img { padding-right: 112px; margin-top: 24px; }
   .sg-img { right: 8px; max-width: 104px; max-height: 140px; height: calc(100% + 24px); }
 }
+
+/* Effects canvas + Lottie + picture motion */
+.sg-deco { overflow: hidden; border-radius: inherit; }
+.sg-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.sg-fx-page { position: fixed; inset: 0; z-index: 60; }
+.sg-lottie { position: absolute; pointer-events: none; }
+.sg-lottie.side { right: 54px; bottom: 0; width: 200px; height: calc(100% + 34px); max-height: 210px; }
+.sg.has-two .sg-lottie.side { right: 250px; width: 160px; }
+.sg.has-two { padding-right: 420px; }
+.sg-lottie.banner { inset: 0; z-index: -1; border-radius: inherit; overflow: hidden; opacity: .9; }
+.sg-lottie svg { display: block; }
+.sg-img.m-float { animation: sgFloat 4.5s ease-in-out infinite; }
+.sg-img.m-sway { animation: sgSway 3.2s ease-in-out infinite; transform-origin: 50% 100%; }
+.sg-img.m-bounce { animation: sgBounce 2.2s cubic-bezier(.3, 0, .3, 1) infinite; transform-origin: 50% 100%; }
+@keyframes sgFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes sgSway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes sgBounce { 0%, 100% { transform: translateY(0) scaleY(1); } 40% { transform: translateY(-14px) scaleY(1.02); } 55% { transform: translateY(0) scaleY(.97); } 65% { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .sg-img { animation: none !important; } }
+@media (max-width: 900px) { .sg.has-two { padding-right: 230px; } .sg.has-two .sg-lottie.side { display: none; } }
+@media (max-width: 640px) { .sg-lottie.side { right: 8px; width: 104px; max-height: 140px; height: calc(100% + 24px); } .sg.has-two { padding-right: 112px; } }
+.sg.has-two { padding-right: 350px; }
+.sg.has-two .sg-lottie.side { right: 215px; width: 130px; }

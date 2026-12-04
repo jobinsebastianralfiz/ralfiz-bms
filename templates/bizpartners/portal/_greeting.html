@@ -1,8 +1,12 @@
-{% comment %}Season greeting on the partner dashboard (bizpartners.SeasonGreeting, set by staff). Closing it hides that one greeting on this browser.{% endcomment %}
+{% comment %}Season greeting on the partner dashboard (bizpartners.SeasonGreeting, set by staff). Closing it hides that one greeting
+on this browser. Effects and Lottie run from static/js/season-effects.js.{% endcomment %}
+{% load static %}
 {% if greeting %}
-<section class="sg {{ greeting.style }}{% if greeting.image %} has-img{% endif %}" id="ppGreet" data-key="{{ greeting.pk }}" aria-label="{{ greeting.title }}">
+<section class="sg {{ greeting.style }}{% if greeting.image or greeting.animation and greeting.animation_place == 'side' %} has-img{% endif %}{% if greeting.image and greeting.animation and greeting.animation_place == 'side' %} has-two{% endif %}"
+         {% if not preview %}id="ppGreet"{% endif %} data-key="{{ greeting.pk }}" data-effect="{{ greeting.effect }}" aria-label="{{ greeting.title }}">
   <span class="sg-deco" aria-hidden="true"><i class="fas {{ greeting.icon }}"></i><i class="fas {{ greeting.icon }}"></i><i class="fas fa-star"></i><i class="fas fa-star"></i></span>
-  {% if greeting.image %}<img class="sg-img" src="{{ greeting.image.url }}" alt="" loading="lazy">{% else %}<span class="sg-ico" aria-hidden="true"><i class="fas {{ greeting.icon }}"></i></span>{% endif %}
+  {% if greeting.animation %}<div class="sg-lottie {{ greeting.animation_place }}" data-src="{{ greeting.animation.url }}" aria-hidden="true"></div>{% endif %}
+  {% if greeting.image %}<img class="sg-img m-{{ greeting.motion }}" src="{{ greeting.image.url }}" alt="" loading="lazy">{% elif not greeting.animation or greeting.animation_place != 'side' %}<span class="sg-ico" aria-hidden="true"><i class="fas {{ greeting.icon }}"></i></span>{% endif %}
   <div class="sg-body">
     {% if first_name %}<p class="sg-hi">Dear {{ first_name }},</p>{% endif %}
     <h2>{{ greeting.title }}</h2>
@@ -12,11 +16,18 @@
   {% if not preview %}<button type="button" class="sg-x" aria-label="Close this greeting" title="Close"><i class="fas fa-times"></i></button>{% endif %}
 </section>
 {% if not preview %}
+<script src="{% static 'js/season-effects.js' %}?v=3"></script>
 <script>
 (function () {
   var g = document.getElementById('ppGreet'), k = 'ppGreetClosed:' + g.dataset.key;
   try { if (localStorage.getItem(k)) { g.hidden = true; return; } } catch (e) {}
-  g.querySelector('.sg-x').addEventListener('click', function () { g.hidden = true; try { localStorage.setItem(k, '1'); } catch (e) {} });
+  var stops = [SeasonFx.start(g.querySelector('.sg-deco'), g.dataset.effect)];
+  var la = g.querySelector('.sg-lottie');
+  if (la) stops.push(SeasonFx.lottie(la, la.dataset.src));
+  g.querySelector('.sg-x').addEventListener('click', function () {
+    g.hidden = true; stops.forEach(function (s) { s(); });
+    try { localStorage.setItem(k, '1'); } catch (e) {}
+  });
 })();
 </script>
 {% endif %}

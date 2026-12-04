@@ -137,3 +137,39 @@ class GreetingPictures(TestCase):
         r = self.post(reverse('bizpartners:greeting_create'), image=SimpleUploadedFile('x.txt', b'hello', content_type='text/plain'))
         self.assertEqual(r.status_code, 200)
         self.assertFalse(SeasonGreeting.objects.exists())
+
+
+LOTTIE = b'{"v":"5.7.4","fr":30,"ip":0,"op":60,"w":200,"h":200,"layers":[]}'
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+class GreetingEffects(GreetingPictures):
+    def test_effect_motion_and_lottie_reach_the_dashboard(self):
+        self.client.force_login(self.staff)
+        self.post(reverse('bizpartners:greeting_create'), effect='snow', motion='sway', image=_png(),
+                  animation=SimpleUploadedFile('star.json', LOTTIE, content_type='application/json'), animation_place='side')
+        g = SeasonGreeting.objects.get()
+        self.assertEqual((g.effect, g.motion, g.animation_place), ('snow', 'sway', 'side'))
+        self.client.force_login(self.user)
+        r = self.client.get(reverse('bizpartners_portal:dashboard'))
+        self.assertContains(r, 'data-effect="snow"')
+        self.assertContains(r, 'sg-img m-sway')
+        self.assertContains(r, 'class="sg-lottie side" data-src="%s"' % g.animation.url)
+        self.assertContains(r, 'has-two')
+        self.assertContains(r, 'season-effects.js')
+        anim = g.animation.path
+        self.client.force_login(self.staff)
+        self.client.post(reverse('bizpartners:greeting_delete', args=[g.pk]))
+        self.assertFalse(os.path.exists(anim))
+
+    def test_bad_lottie_files_refused(self):
+        self.client.force_login(self.staff)
+        bad = [SimpleUploadedFile('x.json', b'not json', content_type='application/json'),
+               SimpleUploadedFile('x.json', b'{"hello": 1}', content_type='application/json'),
+               SimpleUploadedFile('x.gif', LOTTIE, content_type='application/json'),
+               SimpleUploadedFile('x.json', b'{"v":"5","w":1,"h":1,"layers":[],"assets":[{"p":"https://evil.example/a.png"}]}',
+                                  content_type='application/json')]
+        for f in bad:
+            r = self.post(reverse('bizpartners:greeting_create'), animation=f)
+            self.assertEqual(r.status_code, 200, f.name)
+        self.assertFalse(SeasonGreeting.objects.exists())

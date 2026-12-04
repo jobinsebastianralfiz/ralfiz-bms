@@ -1,11 +1,22 @@
 {% extends 'base.html' %}
 {% load static %}
 {% block title %}{% if editing %}Edit greeting{% else %}Add greeting{% endif %}{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/season-greeting.css' %}?v=3">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/season-greeting.css' %}?v=5"><script src="{% static 'js/season-effects.js' %}?v=3"></script>{% endblock %}
 {% block content %}
 <p style="margin:0 0 .5rem"><a href="{% url 'bizpartners:greetings' %}"><i class="fas fa-arrow-left"></i> Partner Greetings</a></p>
 <h1 class="page-title" style="margin:0 0 1rem;">{% if editing %}Edit greeting{% else %}Add greeting{% endif %}</h1>
-<div style="display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:1.25rem;align-items:start" class="sg-form-grid">
+<div class="sg-prev-wrap">
+  <div class="text-muted" style="font-size:.85rem;margin-bottom:.4rem">Preview on the partner dashboard (effects play live)</div>
+  <section class="sg general" id="sgPreview">
+    <span class="sg-deco" aria-hidden="true"><i class="fas fa-gift"></i><i class="fas fa-gift"></i><i class="fas fa-star"></i><i class="fas fa-star"></i></span>
+    <span class="sg-ico" aria-hidden="true"><i class="fas fa-gift"></i></span>
+    <div class="sg-lottie" id="sgPrevAnim" {% if editing.animation %}data-src="{{ editing.animation.url }}"{% endif %} aria-hidden="true"></div>
+    <img class="sg-img" id="sgPrevImg" alt="" {% if editing.image %}src="{{ editing.image.url }}"{% else %}hidden{% endif %}>
+    <div class="sg-body"><p class="sg-hi">Dear Ahmed,</p><h2 data-p="title"></h2><p data-p="message"></p>
+      <span class="sg-from">With warm wishes from all of us at Ralfiz Technologies</span></div>
+  </section>
+</div>
+<div style="max-width:760px" class="sg-form-grid">
 <div class="card"><div class="card-body">
   {% if not editing %}
   <div style="margin-bottom:1rem">
@@ -48,18 +59,8 @@
     <button class="btn btn-primary" type="submit"><i class="fas fa-check"></i> Save greeting</button>
   </form>
 </div></div>
-<div>
-  <div class="text-muted" style="font-size:.85rem;margin-bottom:.4rem">Preview on the partner dashboard</div>
-  <section class="sg general" id="sgPreview">
-    <span class="sg-deco" aria-hidden="true"><i class="fas fa-gift"></i><i class="fas fa-gift"></i><i class="fas fa-star"></i><i class="fas fa-star"></i></span>
-    <span class="sg-ico" aria-hidden="true"><i class="fas fa-gift"></i></span>
-    <img class="sg-img" id="sgPrevImg" alt="" {% if editing.image %}src="{{ editing.image.url }}"{% else %}hidden{% endif %}>
-    <div class="sg-body"><p class="sg-hi">Dear Ahmed,</p><h2 data-p="title"></h2><p data-p="message"></p>
-      <span class="sg-from">With warm wishes from all of us at Ralfiz Technologies</span></div>
-  </section>
 </div>
-</div>
-<style>@media (max-width: 1000px) { .sg-form-grid { grid-template-columns: 1fr !important; } }</style>
+<style>.sg-prev-wrap { position: sticky; top: 70px; z-index: 5; background: var(--bg-body, #f4f6fb); padding: .5rem 0 .25rem; margin-bottom: 1rem; max-width: 1060px; }</style>
 <script>
 (function () {
   var f = document.getElementById('sgForm'), $ = function (n) { return f.querySelector('[name=' + n + ']'); };
@@ -73,15 +74,38 @@
     prev.querySelector('[data-p=message]').textContent = $('message').value || 'Your message';
   }
   var pimg = document.getElementById('sgPrevImg'), shown = !pimg.hidden;
+  var panim = document.getElementById('sgPrevAnim'), animUrl = panim.dataset.src || '', stopAnim = function () {}, stopFx = function () {}, fxNow = null;
   function picture() {
     var file = $('image').files && $('image').files[0], clear = f.querySelector('[name=image-clear]');
-    if (file) { var r = new FileReader(); r.onload = function () { pimg.src = r.result; pimg.hidden = false; prev.classList.add('has-img'); }; r.readAsDataURL(file); }
-    else if (clear && clear.checked) { pimg.hidden = true; prev.classList.remove('has-img'); }
-    else { pimg.hidden = !shown; prev.classList.toggle('has-img', shown); }
+    if (file) { var r = new FileReader(); r.onload = function () { pimg.src = r.result; pimg.hidden = false; shown = true; layout(); }; r.readAsDataURL(file); return; }
+    if (clear && clear.checked) pimg.hidden = true; else pimg.hidden = !shown;
+    layout();
   }
-  f.addEventListener('change', function (e) { if (e.target.name === 'image' || e.target.name === 'image-clear') picture(); });
-  var basePaint = paint; paint = function () { basePaint(); prev.classList.toggle('has-img', !pimg.hidden); };
-  f.addEventListener('input', paint); f.addEventListener('change', paint); paint();
+  function anim() {
+    var file = $('animation').files && $('animation').files[0], clear = f.querySelector('[name=animation-clear]');
+    stopAnim();
+    var url = file ? URL.createObjectURL(file) : (clear && clear.checked ? '' : animUrl);
+    panim.hidden = !url;
+    if (url) stopAnim = SeasonFx.lottie(panim, url);
+    layout();
+  }
+  function layout() {
+    var place = $('animation_place').value, hasAnim = !panim.hidden;
+    panim.className = 'sg-lottie ' + place;
+    var side = hasAnim && place === 'side';
+    prev.classList.toggle('has-img', !pimg.hidden || side);
+    prev.classList.toggle('has-two', !pimg.hidden && side);
+    prev.querySelector('.sg-ico').hidden = !pimg.hidden || side;
+    pimg.className = 'sg-img m-' + $('motion').value;
+    var fx = $('effect').value;
+    if (fx !== fxNow) { stopFx(); fxNow = fx; stopFx = SeasonFx.start(prev.querySelector('.sg-deco'), fx); }
+  }
+  f.addEventListener('change', function (e) {
+    if (e.target.name === 'image' || e.target.name === 'image-clear') picture();
+    if (e.target.name === 'animation' || e.target.name === 'animation-clear') anim();
+  });
+  var basePaint = paint; paint = function () { basePaint(); layout(); };
+  f.addEventListener('input', paint); f.addEventListener('change', paint); paint(); if (animUrl) anim();
 
   document.querySelectorAll('[data-country]').forEach(function (b) {
     b.addEventListener('click', function () {
@@ -103,32 +127,32 @@
     return [iso(s), iso(e), y];
   }
   var P = {
-    christmas: function () { var d = next(12, 25, 5, 1); return {title: 'Merry Christmas', style: 'christmas', countries: '', dates: d,
+    christmas: function () { var d = next(12, 25, 5, 1); return {title: 'Merry Christmas', style: 'christmas', effect: 'snow', countries: '', dates: d,
       message: 'Wishing you and your family a joyful Christmas and a happy holiday season. Thank you for building with us this year.'}; },
-    newyear: function () { var d = next(1, 1, 2, 3); return {title: 'Happy New Year ' + d[2], style: 'newyear', countries: '', dates: d,
+    newyear: function () { var d = next(1, 1, 2, 3); return {title: 'Happy New Year ' + d[2], style: 'newyear', effect: 'sparkles', countries: '', dates: d,
       message: 'Thank you for a wonderful year together. Here is to more projects, more growth and more success in ' + d[2] + '.'}; },
-    ramadan: function () { return {title: 'Ramadan Kareem', style: 'eid', countries: GULF, dates: null,
+    ramadan: function () { return {title: 'Ramadan Kareem', style: 'eid', effect: 'lanterns', countries: GULF, dates: null,
       message: 'Wishing you and your family a blessed Ramadan full of peace, health and happiness.'}; },
-    eidfitr: function () { return {title: 'Eid Mubarak', style: 'eid', countries: GULF, dates: null,
+    eidfitr: function () { return {title: 'Eid Mubarak', style: 'eid', effect: 'lanterns', countries: GULF, dates: null,
       message: 'Wishing you and your loved ones a joyful Eid al-Fitr. May it bring peace, happiness and success.'}; },
-    eidadha: function () { return {title: 'Eid al-Adha Mubarak', style: 'eid', countries: GULF, dates: null,
+    eidadha: function () { return {title: 'Eid al-Adha Mubarak', style: 'eid', effect: 'lanterns', countries: GULF, dates: null,
       message: 'Warm wishes to you and your family on Eid al-Adha. May it bring blessings, peace and prosperity.'}; },
-    saudinational: function () { var d = next(9, 23, 2, 1); return {title: 'Happy Saudi National Day', style: 'national', countries: 'Saudi Arabia', dates: d,
+    saudinational: function () { var d = next(9, 23, 2, 1); return {title: 'Happy Saudi National Day', style: 'national', effect: 'confetti', countries: 'Saudi Arabia', dates: d,
       message: 'Celebrating the Kingdom with you. Wishing Saudi Arabia and all our partners continued pride and prosperity.'}; },
-    saudifounding: function () { var d = next(2, 22, 2, 1); return {title: 'Happy Founding Day', style: 'national', countries: 'Saudi Arabia', dates: d,
+    saudifounding: function () { var d = next(2, 22, 2, 1); return {title: 'Happy Founding Day', style: 'national', effect: 'confetti', countries: 'Saudi Arabia', dates: d,
       message: 'Celebrating the proud history of the Kingdom with you on Saudi Founding Day.'}; },
-    uaenational: function () { var d = next(12, 2, 2, 1); return {title: 'Happy UAE National Day', style: 'national', countries: 'United Arab Emirates', dates: d,
+    uaenational: function () { var d = next(12, 2, 2, 1); return {title: 'Happy UAE National Day', style: 'national', effect: 'confetti', countries: 'United Arab Emirates', dates: d,
       message: 'Celebrating the spirit of the Union with you. Warm wishes to the UAE and all our partners there.'}; },
-    diwali: function () { return {title: 'Happy Diwali', style: 'diwali', countries: '', dates: null,
+    diwali: function () { return {title: 'Happy Diwali', style: 'diwali', effect: 'sparkles', countries: '', dates: null,
       message: 'May the festival of lights bring you joy, prosperity and a bright year ahead.'}; },
-    onam: function () { return {title: 'Happy Onam', style: 'onam', countries: '', dates: null,
+    onam: function () { return {title: 'Happy Onam', style: 'onam', effect: 'petals', countries: '', dates: null,
       message: 'Warm Onam wishes from our team in Kerala. May the season of harvest bring you happiness and plenty.'}; }
   };
   sel.addEventListener('change', function () {
     var p = P[sel.value] && P[sel.value]();
     var note = document.getElementById('sgPresetNote');
     if (!p) { note.textContent = 'Fills the form; change anything before saving.'; return; }
-    $('title').value = p.title; $('message').value = p.message; $('style').value = p.style; $('countries').value = p.countries;
+    $('title').value = p.title; $('message').value = p.message; $('style').value = p.style; $('countries').value = p.countries; $('effect').value = p.effect;
     if (p.dates) { $('starts_on').value = p.dates[0]; $('ends_on').value = p.dates[1]; note.textContent = 'Dates set for the next one. Change them if you like.'; }
     else { $('starts_on').value = ''; $('ends_on').value = ''; note.textContent = 'This festival follows the moon or the local calendar, so set this year\'s dates yourself.'; }
     paint();

@@ -1069,6 +1069,23 @@ class SeasonGreeting(models.Model):
     image = models.ImageField('Picture', upload_to='greetings/', blank=True,
                               help_text='Optional: Santa, a lantern, fireworks... A PNG or WebP with a transparent '
                                         'background looks best. It sits on the right of the banner. Up to 4 MB.')
+    EFFECT_CHOICES = [
+        ('none', 'None'),
+        ('snow', 'Snow falling on the greeting'),
+        ('sparkles', 'Twinkling sparkles'),
+        ('confetti', 'Confetti'),
+        ('lanterns', 'Floating lanterns (rising glow)'),
+        ('petals', 'Falling flower petals'),
+    ]
+    MOTION_CHOICES = [('none', 'Still'), ('float', 'Float gently'), ('sway', 'Sway / wave'), ('bounce', 'Bounce')]
+    PLACE_CHOICES = [('side', 'On the right (where the picture goes)'), ('banner', 'Across the whole banner, behind the text')]
+
+    effect = models.CharField(max_length=12, choices=EFFECT_CHOICES, default='none',
+                              help_text='A light animation drawn by the browser. Turned off for people who ask their device for less motion.')
+    motion = models.CharField('Picture motion', max_length=8, choices=MOTION_CHOICES, default='float')
+    animation = models.FileField('Lottie animation', upload_to='greetings/', blank=True,
+                                 help_text='Optional: a Lottie .json file (e.g. from lottiefiles.com, "Download → Lottie JSON"). Up to 3 MB.')
+    animation_place = models.CharField('Animation plays', max_length=8, choices=PLACE_CHOICES, default='side')
     is_active = models.BooleanField('On', default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -1123,5 +1140,6 @@ class SeasonGreeting(models.Model):
 
 @receiver(post_delete, sender=SeasonGreeting)
 def _drop_greeting_image(sender, instance, **kwargs):
-    if instance.image.name:
-        instance.image.storage.delete(instance.image.name)
+    for f in (instance.image, instance.animation):
+        if f.name:
+            f.storage.delete(f.name)
