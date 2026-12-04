@@ -1,0 +1,34 @@
+/* Season greeting banner: partner dashboard + the staff preview. Self-contained (no partner-portal.css needed). */
+.sg { position: relative; overflow: hidden; display: flex; align-items: center; gap: 18px; padding: 18px 56px 18px 20px; border-radius: 20px;
+  color: #fff; margin: 0 0 18px; font-family: inherit; isolation: isolate; }
+.sg[hidden] { display: none; }
+.sg-ico { flex: none; width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center; font-size: 24px;
+  background: rgba(255,255,255,.16); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
+.sg-body { min-width: 0; }
+.sg-hi { font-size: 12.5px; opacity: .85; margin: 0 0 2px; }
+.sg h2 { margin: 0; font-size: 1.3rem; font-weight: 800; letter-spacing: -.01em; color: #fff; }
+.sg p { margin: 4px 0 0; font-size: 13.5px; line-height: 1.5; opacity: .95; max-width: 720px; white-space: pre-line; }
+.sg-from { display: block; margin-top: 6px; font-size: 12px; opacity: .8; font-style: italic; }
+.sg-x { position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border-radius: 50%; border: 0; cursor: pointer;
+  background: rgba(255,255,255,.16); color: #fff; font-size: 13px; }
+.sg-x:hover { background: rgba(255,255,255,.28); }
+.sg-deco { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.sg-deco i { position: absolute; color: rgba(255,255,255,.14); }
+.sg-deco i:nth-child(1) { right: 70px; top: -10px; font-size: 64px; transform: rotate(-12deg); }
+.sg-deco i:nth-child(2) { right: 170px; bottom: -14px; font-size: 40px; transform: rotate(14deg); }
+.sg-deco i:nth-child(3) { right: 26%; top: 10px; font-size: 18px; }
+.sg-deco i:nth-child(4) { right: 34%; bottom: 8px; font-size: 13px; }
+.sg.christmas { background: linear-gradient(120deg, #9F1239 0%, #BE123C 45%, #166534 100%); }
+.sg.newyear { background: radial-gradient(120% 140% at 85% 10%, #3B2A75 0%, #1E1B4B 55%, #0F0C29 100%); }
+.sg.newyear .sg-ico { color: #FCD34D; }
+.sg.newyear .sg-deco i { color: rgba(252, 211, 77, .22); }
+.sg.eid { background: linear-gradient(120deg, #065F46 0%, #047857 50%, #0F766E 100%); }
+.sg.eid .sg-ico, .sg.eid .sg-deco i { color: #FDE68A; }
+.sg.eid .sg-deco i { opacity: .35; }
+.sg.diwali { background: linear-gradient(120deg, #9A3412 0%, #EA580C 55%, #F59E0B 100%); }
+.sg.onam { background: linear-gradient(120deg, #166534 0%, #15803D 50%, #CA8A04 100%); }
+.sg.national { background: linear-gradient(120deg, #14532D 0%, #15803D 60%, #22C55E 100%); }
+.sg.general { background: linear-gradient(120deg, #5B21B6 0%, #7C3AED 55%, #C026D3 100%); }
+@media (max-width: 640px) { .sg { align-items: flex-start; padding: 16px 48px 16px 16px; } .sg-ico { width: 44px; height: 44px; font-size: 19px; } .sg h2 { font-size: 1.1rem; } }
+.sg .sg-body p, .sg .sg-body h2, .sg .sg-from { color: #fff; }
+.sg .sg-body .sg-hi { color: rgba(255, 255, 255, .85); }

@@ -1019,3 +1019,100 @@ class PartnerReview(models.Model):
     @property
     def empty_stars(self):
         return range(5 - self.rating)
+
+
+# ─── Season greetings on the partner dashboard ─────────────────────────────
+
+COUNTRY_ALIASES = {
+    'ksa': 'saudi arabia', 'saudi': 'saudi arabia', 'kingdom of saudi arabia': 'saudi arabia',
+    'uae': 'united arab emirates', 'emirates': 'united arab emirates', 'dubai': 'united arab emirates',
+    'uk': 'united kingdom', 'u.k.': 'united kingdom', 'england': 'united kingdom', 'great britain': 'united kingdom',
+    'britain': 'united kingdom', 'scotland': 'united kingdom', 'wales': 'united kingdom',
+    'usa': 'united states', 'us': 'united states', 'u.s.': 'united states', 'u.s.a.': 'united states',
+    'united states of america': 'united states', 'america': 'united states',
+    'bharat': 'india', 'kerala': 'india',
+}
+
+
+def country_key(name):
+    """'KSA', 'Saudi Arabia ' and 'saudi' all become 'saudi arabia', so a greeting finds its partners."""
+    n = ' '.join((name or '').lower().split())
+    return COUNTRY_ALIASES.get(n, n)
+
+
+class SeasonGreeting(models.Model):
+    """A festive greeting on the partner dashboard (Christmas, Eid, a national day...).
+
+    Shown from starts_on to ends_on to partners whose country is listed, or to every
+    partner when no country is listed. A greeting for their own country wins over one for all.
+    """
+    STYLE_CHOICES = [
+        ('christmas', 'Christmas (red and green, snow)'),
+        ('newyear', 'New Year (night blue and gold)'),
+        ('eid', 'Eid / Ramadan (green, crescent)'),
+        ('diwali', 'Diwali (warm orange, lamps)'),
+        ('onam', 'Onam (Kerala green and yellow, flowers)'),
+        ('national', 'National day (green, flag)'),
+        ('general', 'Any festival (soft purple)'),
+    ]
+    STYLE_ICONS = {'christmas': 'fa-tree', 'newyear': 'fa-champagne-glasses', 'eid': 'fa-moon', 'diwali': 'fa-fire-flame-curved',
+                   'onam': 'fa-spa', 'national': 'fa-flag', 'general': 'fa-gift'}
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    title = models.CharField(max_length=80, help_text='e.g. Merry Christmas, Eid Mubarak, Happy Saudi National Day')
+    message = models.TextField(max_length=400, help_text='One or two warm lines. The partner\'s first name is added before it.')
+    style = models.CharField(max_length=12, choices=STYLE_CHOICES, default='general')
+    countries = models.CharField(max_length=400, blank=True,
+                                 help_text='Countries that see it, separated by commas (e.g. Saudi Arabia, UAE). Leave blank for every partner.')
+    starts_on = models.DateField('Show from')
+    ends_on = models.DateField('Show until', help_text='Last day it shows.')
+    is_active = models.BooleanField('On', default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-starts_on']
+
+    def __str__(self):
+        return self.title
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        if self.starts_on and self.ends_on and self.ends_on < self.starts_on:
+            raise ValidationError({'ends_on': 'The last day must be on or after the first day.'})
+
+    @property
+    def icon(self):
+        return self.STYLE_ICONS.get(self.style, 'fa-gift')
+
+    @property
+    def country_keys(self):
+        return {country_key(c) for c in self.countries.split(',') if c.strip()}
+
+    @property
+    def for_everyone(self):
+        return not self.country_keys
+
+    def matches(self, country):
+        keys = self.country_keys
+        return not keys or country_key(country) in keys
+
+    def state(self, today=None):
+        today = today or timezone.localdate()
+        if not self.is_active:
+            return 'off'
+        if today < self.starts_on:
+            return 'scheduled'
+        if today > self.ends_on:
+            return 'ended'
+        return 'showing'
+
+    def partners(self):
+        return [p for p in BusinessPartner.objects.filter(is_active=True) if self.matches(p.country)]
+
+    @classmethod
+    def for_partner(cls, partner, today=None):
+        today = today or timezone.localdate()
+        live = [g for g in cls.objects.filter(is_active=True, starts_on__lte=today, ends_on__gte=today)
+                if g.matches(partner.country)]
+        live.sort(key=lambda g: (g.for_everyone, -g.starts_on.toordinal()))
+        return live[0] if live else None

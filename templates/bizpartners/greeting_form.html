@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{% if editing %}Edit greeting{% else %}Add greeting{% endif %}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/season-greeting.css' %}?v=2">{% endblock %}
+{% block content %}
+<p style="margin:0 0 .5rem"><a href="{% url 'bizpartners:greetings' %}"><i class="fas fa-arrow-left"></i> Partner Greetings</a></p>
+<h1 class="page-title" style="margin:0 0 1rem;">{% if editing %}Edit greeting{% else %}Add greeting{% endif %}</h1>
+<div style="display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:1.25rem;align-items:start" class="sg-form-grid">
+<div class="card"><div class="card-body">
+  {% if not editing %}
+  <div style="margin-bottom:1rem">
+    <label class="form-label">Start from</label>
+    <select id="sgPreset" class="form-control">
+      <option value="">Write my own</option>
+      <option value="christmas">Christmas</option>
+      <option value="newyear">New Year</option>
+      <option value="ramadan">Ramadan Kareem</option>
+      <option value="eidfitr">Eid al-Fitr</option>
+      <option value="eidadha">Eid al-Adha</option>
+      <option value="saudinational">Saudi National Day (23 Sep)</option>
+      <option value="saudifounding">Saudi Founding Day (22 Feb)</option>
+      <option value="uaenational">UAE National Day (2 Dec)</option>
+      <option value="diwali">Diwali</option>
+      <option value="onam">Onam</option>
+    </select>
+    <small class="text-muted" id="sgPresetNote">Fills the form; change anything before saving.</small>
+  </div>
+  {% endif %}
+  <form method="post" id="sgForm">{% csrf_token %}
+    {% for field in form %}
+    <div style="margin-bottom:.85rem">
+      {% if field.name == 'is_active' %}
+      <label style="display:flex;gap:.5rem;align-items:center">{{ field }} Show it (untick to pause without deleting)</label>
+      {% else %}
+      <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+      {% if field.help_text %}<small class="text-muted" style="display:block;margin-top:.2rem">{{ field.help_text }}</small>{% endif %}
+      {% if field.name == 'countries' and countries %}
+      <div style="display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.4rem">
+        <small class="text-muted" style="align-self:center">Your partners are in:</small>
+        {% for c in countries %}<button type="button" class="btn btn-sm btn-outline-secondary" data-country="{{ c }}" style="padding:.1rem .55rem">{{ c }}</button>{% endfor %}
+      </div>
+      {% endif %}
+      {% endif %}
+      {% for e in field.errors %}<div class="text-danger" style="font-size:.85rem">{{ e }}</div>{% endfor %}
+    </div>
+    {% endfor %}
+    {% for e in form.non_field_errors %}<div class="text-danger">{{ e }}</div>{% endfor %}
+    <button class="btn btn-primary" type="submit"><i class="fas fa-check"></i> Save greeting</button>
+  </form>
+</div></div>
+<div>
+  <div class="text-muted" style="font-size:.85rem;margin-bottom:.4rem">Preview on the partner dashboard</div>
+  <section class="sg general" id="sgPreview">
+    <span class="sg-deco" aria-hidden="true"><i class="fas fa-gift"></i><i class="fas fa-gift"></i><i class="fas fa-star"></i><i class="fas fa-star"></i></span>
+    <span class="sg-ico" aria-hidden="true"><i class="fas fa-gift"></i></span>
+    <div class="sg-body"><p class="sg-hi">Dear Ahmed,</p><h2 data-p="title"></h2><p data-p="message"></p>
+      <span class="sg-from">With warm wishes from all of us at Ralfiz Technologies</span></div>
+  </section>
+</div>
+</div>
+<style>@media (max-width: 1000px) { .sg-form-grid { grid-template-columns: 1fr !important; } }</style>
+<script>
+(function () {
+  var f = document.getElementById('sgForm'), $ = function (n) { return f.querySelector('[name=' + n + ']'); };
+  var ICONS = {christmas:'fa-tree', newyear:'fa-champagne-glasses', eid:'fa-moon', diwali:'fa-fire-flame-curved', onam:'fa-spa', national:'fa-flag', general:'fa-gift'};
+  var prev = document.getElementById('sgPreview');
+  function paint() {
+    var st = $('style').value || 'general';
+    prev.className = 'sg ' + st;
+    prev.querySelectorAll('i.fas:not(.fa-star)').forEach(function (i) { i.className = 'fas ' + (ICONS[st] || 'fa-gift'); });
+    prev.querySelector('[data-p=title]').textContent = $('title').value || 'Your title';
+    prev.querySelector('[data-p=message]').textContent = $('message').value || 'Your message';
+  }
+  f.addEventListener('input', paint); f.addEventListener('change', paint); paint();
+
+  document.querySelectorAll('[data-country]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var box = $('countries'), list = box.value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+      if (list.map(function (s) { return s.toLowerCase(); }).indexOf(b.dataset.country.toLowerCase()) === -1) list.push(b.dataset.country);
+      box.value = list.join(', ');
+    });
+  });
+
+  var sel = document.getElementById('sgPreset');
+  if (!sel) return;
+  var GULF = 'Saudi Arabia, United Arab Emirates, Qatar, Kuwait, Oman, Bahrain';
+  // m/d of a fixed date: the next time it comes round. Lunar festivals move each year, so their dates are left for you.
+  function next(m, d, before, after) {
+    var now = new Date(), y = now.getFullYear(), day = new Date(y, m - 1, d);
+    if (new Date(y, m - 1, d + (after || 0)) < new Date(now.getFullYear(), now.getMonth(), now.getDate())) { y += 1; day = new Date(y, m - 1, d); }
+    var s = new Date(day), e = new Date(day); s.setDate(s.getDate() - (before || 0)); e.setDate(e.getDate() + (after || 0));
+    var iso = function (x) { return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+    return [iso(s), iso(e), y];
+  }
+  var P = {
+    christmas: function () { var d = next(12, 25, 5, 1); return {title: 'Merry Christmas', style: 'christmas', countries: '', dates: d,
+      message: 'Wishing you and your family a joyful Christmas and a happy holiday season. Thank you for building with us this year.'}; },
+    newyear: function () { var d = next(1, 1, 2, 3); return {title: 'Happy New Year ' + d[2], style: 'newyear', countries: '', dates: d,
+      message: 'Thank you for a wonderful year together. Here is to more projects, more growth and more success in ' + d[2] + '.'}; },
+    ramadan: function () { return {title: 'Ramadan Kareem', style: 'eid', countries: GULF, dates: null,
+      message: 'Wishing you and your family a blessed Ramadan full of peace, health and happiness.'}; },
+    eidfitr: function () { return {title: 'Eid Mubarak', style: 'eid', countries: GULF, dates: null,
+      message: 'Wishing you and your loved ones a joyful Eid al-Fitr. May it bring peace, happiness and success.'}; },
+    eidadha: function () { return {title: 'Eid al-Adha Mubarak', style: 'eid', countries: GULF, dates: null,
+      message: 'Warm wishes to you and your family on Eid al-Adha. May it bring blessings, peace and prosperity.'}; },
+    saudinational: function () { var d = next(9, 23, 2, 1); return {title: 'Happy Saudi National Day', style: 'national', countries: 'Saudi Arabia', dates: d,
+      message: 'Celebrating the Kingdom with you. Wishing Saudi Arabia and all our partners continued pride and prosperity.'}; },
+    saudifounding: function () { var d = next(2, 22, 2, 1); return {title: 'Happy Founding Day', style: 'national', countries: 'Saudi Arabia', dates: d,
+      message: 'Celebrating the proud history of the Kingdom with you on Saudi Founding Day.'}; },
+    uaenational: function () { var d = next(12, 2, 2, 1); return {title: 'Happy UAE National Day', style: 'national', countries: 'United Arab Emirates', dates: d,
+      message: 'Celebrating the spirit of the Union with you. Warm wishes to the UAE and all our partners there.'}; },
+    diwali: function () { return {title: 'Happy Diwali', style: 'diwali', countries: '', dates: null,
+      message: 'May the festival of lights bring you joy, prosperity and a bright year ahead.'}; },
+    onam: function () { return {title: 'Happy Onam', style: 'onam', countries: '', dates: null,
+      message: 'Warm Onam wishes from our team in Kerala. May the season of harvest bring you happiness and plenty.'}; }
+  };
+  sel.addEventListener('change', function () {
+    var p = P[sel.value] && P[sel.value]();
+    var note = document.getElementById('sgPresetNote');
+    if (!p) { note.textContent = 'Fills the form; change anything before saving.'; return; }
+    $('title').value = p.title; $('message').value = p.message; $('style').value = p.style; $('countries').value = p.countries;
+    if (p.dates) { $('starts_on').value = p.dates[0]; $('ends_on').value = p.dates[1]; note.textContent = 'Dates set for the next one. Change them if you like.'; }
+    else { $('starts_on').value = ''; $('ends_on').value = ''; note.textContent = 'This festival follows the moon or the local calendar, so set this year\'s dates yourself.'; }
+    paint();
+  });
+})();
+</script>
+{% endblock %}

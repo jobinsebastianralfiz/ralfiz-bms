@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Partner Greetings{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/season-greeting.css' %}?v=2">{% endblock %}
+{% block content %}
+<div class="page-header" style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:1rem;">
+  <div>
+    <h1 class="page-title" style="margin:0;">Partner Greetings</h1>
+    <p class="text-muted" style="margin:.2rem 0 0;">Festive greetings on the partner dashboard. Each partner sees the one running for their country; a greeting with no country goes to everyone.</p>
+  </div>
+  <a href="{% url 'bizpartners:greeting_create' %}" class="btn btn-primary" style="margin-left:auto"><i class="fas fa-plus"></i> Add greeting</a>
+</div>
+
+{% for g in greetings %}
+<div class="card mb-3"><div class="card-body">
+  <div style="display:flex;gap:1rem;align-items:flex-start;flex-wrap:wrap;margin-bottom:.7rem">
+    <div>
+      {% if g.st == 'showing' %}<span class="badge badge-success">Showing now</span>{% elif g.st == 'scheduled' %}<span class="badge badge-info">Scheduled</span>{% elif g.st == 'ended' %}<span class="badge badge-secondary">Ended</span>{% else %}<span class="badge badge-secondary">Off</span>{% endif %}
+      <strong style="margin-left:.4rem">{{ g.starts_on|date:"d M" }} – {{ g.ends_on|date:"d M Y" }}</strong>
+      <span class="text-muted">· {% if g.for_everyone %}All partners{% else %}{{ g.countries }}{% endif %} · reaches {{ g.reach }} partner{{ g.reach|pluralize }}</span>
+    </div>
+    <div style="margin-left:auto;display:flex;gap:.5rem">
+      <a href="{% url 'bizpartners:greeting_edit' g.pk %}" class="btn btn-sm btn-secondary"><i class="fas fa-pen"></i> Edit</a>
+      <form method="post" action="{% url 'bizpartners:greeting_delete' g.pk %}" onsubmit="return confirm('Delete this greeting?')">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit"><i class="fas fa-trash"></i></button></form>
+    </div>
+  </div>
+  {% include 'bizpartners/portal/_greeting.html' with greeting=g first_name='Ahmed' preview=True company_name='Ralfiz Technologies' %}
+</div></div>
+{% empty %}
+<div class="card"><div class="card-body text-muted">No greetings yet. Press <strong>Add greeting</strong> and start from Christmas, New Year, Eid, a national day and more.</div></div>
+{% endfor %}
+{% endblock %}

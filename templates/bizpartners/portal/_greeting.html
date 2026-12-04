@@ -1,0 +1,23 @@
+{% comment %}Season greeting on the partner dashboard (bizpartners.SeasonGreeting, set by staff). Closing it hides that one greeting on this browser.{% endcomment %}
+{% if greeting %}
+<section class="sg {{ greeting.style }}" id="ppGreet" data-key="{{ greeting.pk }}" aria-label="{{ greeting.title }}">
+  <span class="sg-deco" aria-hidden="true"><i class="fas {{ greeting.icon }}"></i><i class="fas {{ greeting.icon }}"></i><i class="fas fa-star"></i><i class="fas fa-star"></i></span>
+  <span class="sg-ico" aria-hidden="true"><i class="fas {{ greeting.icon }}"></i></span>
+  <div class="sg-body">
+    {% if first_name %}<p class="sg-hi">Dear {{ first_name }},</p>{% endif %}
+    <h2>{{ greeting.title }}</h2>
+    <p>{{ greeting.message }}</p>
+    <span class="sg-from">With warm wishes from all of us at {{ company_name|default:"Ralfiz Technologies" }}</span>
+  </div>
+  {% if not preview %}<button type="button" class="sg-x" aria-label="Close this greeting" title="Close"><i class="fas fa-times"></i></button>{% endif %}
+</section>
+{% if not preview %}
+<script>
+(function () {
+  var g = document.getElementById('ppGreet'), k = 'ppGreetClosed:' + g.dataset.key;
+  try { if (localStorage.getItem(k)) { g.hidden = true; return; } } catch (e) {}
+  g.querySelector('.sg-x').addEventListener('click', function () { g.hidden = true; try { localStorage.setItem(k, '1'); } catch (e) {} });
+})();
+</script>
+{% endif %}
+{% endif %}

@@ -14,7 +14,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from .forms import JointUpdateForm, ProjectRequestForm
-from .models import BusinessPartner, PartnerTeamMember, JointInvoice, JointIssue, JointPayment, JointProject, JointQuote, JointUpdate
+from .models import BusinessPartner, PartnerTeamMember, SeasonGreeting, JointInvoice, JointIssue, JointPayment, JointProject, JointQuote, JointUpdate
 from .views import ITEMS, send_invoice_pdf, send_item_file
 
 
@@ -247,6 +247,7 @@ def dashboard(request):
         ref_card_url=request.build_absolute_uri(card.get_absolute_url()) if card else '',
         ref_logo=_card_logo(card),
         **_review_ctx(request),
+        greeting=SeasonGreeting.for_partner(partner, today),
         live_sites=[p for p in live if p.site_url],
         projects=live, upcoming=upcoming, recent=recent,
         recent_pays=[{**e, 'date': d['date']} for d in recent for e in d['events']][:3],
