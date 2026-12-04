@@ -401,6 +401,12 @@ class ResignationRequest(models.Model):
         """
         if self.has_certificate:
             return self.certificate
+        if self.certificate_id and self.certificate.status == 'draft':
+            # Reverted to draft on the certificate page: publish that one again,
+            # never a second certificate with a new number.
+            self.certificate.status = 'published'
+            self.certificate.save(update_fields=['status'])
+            return self.certificate
         if self.status != self.STATUS_APPROVED:
             raise ValueError('Approve the resignation before issuing the certificate.')
         from .models import Certificate

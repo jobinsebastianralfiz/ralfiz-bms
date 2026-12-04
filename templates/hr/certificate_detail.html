@@ -44,7 +44,7 @@
 
 {% if cert.status == 'published' %}
 <div class="alert" style="background: var(--info-bg); color: var(--info); border-radius: 8px; padding: 12px 16px; margin-bottom: 16px;">
-  <i class="fas fa-lock me-2"></i> This certificate is <strong>published</strong> and cannot be edited. You can revert to draft or cancel it.
+  <i class="fas fa-check-circle me-2"></i> This certificate is <strong>published</strong>. You can still edit it: it keeps its number and QR code, and saved changes show on its link and download straight away.
 </div>
 {% elif cert.status == 'cancelled' %}
 <div class="alert" style="background: var(--danger-bg); color: var(--danger); border-radius: 8px; padding: 12px 16px; margin-bottom: 16px;">
@@ -61,7 +61,7 @@
       <div class="card-body">
         <form method="post">
           {% csrf_token %}
-          <fieldset {% if cert.status != 'draft' %}disabled{% endif %}>
+          <fieldset {% if cert.status == 'cancelled' %}disabled{% endif %}>
 
           <div class="row mb-3">
             <div class="col-4">
@@ -172,7 +172,7 @@
             <small class="text-muted">Use <code>{pronoun}</code> for him/her and <code>{possessive}</code> for his/her. Leave blank for no wish line. It is skipped automatically when the body text already has a wish.</small>
           </div>
 
-          {% if cert.status == 'draft' %}
+          {% if cert.status != 'cancelled' %}
           <div class="d-flex gap-2">
             <button type="submit" class="btn btn-primary"><i class="fas fa-save me-2"></i> Save Changes</button>
             <a href="{% url 'certificate_list' %}" class="btn btn-ghost">Cancel</a>
@@ -203,7 +203,7 @@
         </div>
 
         {% if cert.status == 'draft' %}
-        <form method="post" onsubmit="return confirm('Publish this certificate? It will become non-editable.')">
+        <form method="post" onsubmit="return confirm('Publish this certificate? Its link and QR code will start working.')">
           {% csrf_token %}
           <input type="hidden" name="action" value="publish">
           <button type="submit" class="btn btn-success w-100 mb-2"><i class="fas fa-check-circle me-1"></i> Publish</button>
@@ -215,7 +215,7 @@
         </form>
 
         {% elif cert.status == 'published' %}
-        <form method="post" onsubmit="return confirm('Revert to draft? This will allow editing again.')">
+        <form method="post" onsubmit="return confirm('Revert to draft? Its link and QR code stop working until you publish it again.')">
           {% csrf_token %}
           <input type="hidden" name="action" value="revert_draft">
           <button type="submit" class="btn btn-ghost w-100 mb-2"><i class="fas fa-undo me-1"></i> Revert to Draft</button>

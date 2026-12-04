@@ -10084,10 +10084,8 @@ def certificate_detail(request, pk):
                 messages.success(request, 'Certificate reverted to draft.')
             return redirect('certificate_detail', pk=pk)
 
-        # Block edits on published/cancelled
-        if cert.status == 'published':
-            messages.error(request, 'Published certificates cannot be edited. Revert to draft first.')
-            return redirect('certificate_detail', pk=pk)
+        # Drafts and published certificates can be edited; a published one keeps
+        # its number and QR, and the change shows on its link straight away.
         if cert.status == 'cancelled':
             messages.error(request, 'Cancelled certificates cannot be edited.')
             return redirect('certificate_detail', pk=pk)

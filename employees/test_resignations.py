@@ -262,6 +262,40 @@ class ResignationCertificateTests(TestCase):
         from employees.models import Certificate
         self.assertEqual(Certificate.objects.count(), 1)
 
+    def test_issued_certificate_can_be_edited_while_published(self):
+        self.approve(issue_certificate='on', cert_template=str(self.template.pk), salutation='Ms.')
+        self.res.refresh_from_db()
+        cert = self.res.certificate
+        number = cert.certificate_number
+        page = self.client.get(reverse('certificate_detail', args=[cert.pk]))
+        self.assertNotContains(page, '<fieldset disabled')
+        self.assertContains(page, 'Save Changes')
+        self.client.post(reverse('certificate_detail', args=[cert.pk]), {
+            'certificate_type': cert.certificate_type, 'title': cert.title, 'salutation': 'Ms.',
+            'student_name': 'Asha M Nair', 'gender': 'female', 'college_name': 'MES College',
+            'course_name': cert.course_name, 'position': cert.position, 'mode': cert.mode,
+            'start_date': str(cert.start_date), 'end_date': str(cert.end_date),
+            'body_text': cert.body_text, 'wish_text': cert.wish_text,
+            'date_of_issuance': str(cert.date_of_issuance)})
+        cert.refresh_from_db()
+        self.assertEqual(cert.student_name, 'Asha M Nair')
+        self.assertEqual(cert.status, 'published')
+        self.assertEqual(cert.certificate_number, number)
+
+    def test_reverted_certificate_is_republished_not_duplicated(self):
+        self.approve(issue_certificate='on', cert_template=str(self.template.pk), salutation='Ms.')
+        self.res.refresh_from_db()
+        cert = self.res.certificate
+        cert.status = 'draft'
+        cert.save()
+        self.assertContains(self.client.get(reverse('resignation_detail', args=[self.res.pk])), 'Edit and publish')
+        self.client.post(reverse('resignation_issue_certificate', args=[self.res.pk]),
+                         {'cert_template': str(self.template.pk), 'salutation': 'Ms.'})
+        from employees.models import Certificate
+        self.assertEqual(Certificate.objects.count(), 1)
+        cert.refresh_from_db()
+        self.assertEqual(cert.status, 'published')
+
     def test_cannot_issue_before_approval(self):
         self.client.post(reverse('resignation_issue_certificate', args=[self.res.pk]),
                          {'cert_template': str(self.template.pk), 'salutation': 'Ms.'})

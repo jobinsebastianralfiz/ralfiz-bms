@@ -61,6 +61,9 @@
           <a href="{% url 'certificate_pdf' res.certificate.pk %}" target="_blank" rel="noopener" class="btn btn-ghost"><i class="fas fa-file-pdf"></i> View certificate</a>
           <a href="{% url 'certificate_detail' res.certificate.pk %}" class="btn btn-ghost"><i class="fas fa-pen"></i> Edit details</a>
         </div>
+        {% elif res.certificate and res.certificate.status == 'draft' %}
+        <p class="mb-2"><strong>{{ res.certificate.certificate_number }}</strong> is back in draft, so {{ res.first_name }}'s link to it is off until it is published again.</p>
+        <a href="{% url 'certificate_detail' res.certificate.pk %}" class="btn btn-primary"><i class="fas fa-pen"></i> Edit and publish</a>
         {% elif cert_templates %}
         <p class="text-muted">Fill a certificate from {{ res.first_name }}'s records (name, {% if res.is_intern %}college, {% endif %}role, {{ res.joined_on|date:"d M Y" }} to {{ res.final_date|date:"d M Y" }}) and publish it.</p>
         <form method="post" action="{% url 'resignation_issue_certificate' res.pk %}">
