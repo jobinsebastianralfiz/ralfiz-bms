@@ -13,7 +13,7 @@ from django.utils.dateparse import parse_datetime
 from django.views.decorators.cache import never_cache
 
 from .forms import JointUpdateForm, ProjectRequestForm
-from .models import BusinessPartner, JointInvoice, JointIssue, JointPayment, JointProject, JointQuote, JointUpdate
+from .models import BusinessPartner, PartnerTeamMember, JointInvoice, JointIssue, JointPayment, JointProject, JointQuote, JointUpdate
 from .views import ITEMS, send_invoice_pdf, send_item_file
 
 
@@ -28,38 +28,87 @@ def partner_required(view):
     def wrapper(request, *args, **kwargs):
         if not request.user.is_authenticated:
             return redirect(f"{reverse('bizpartners_portal:login')}?next={request.path}")
-        partner = getattr(request.user, 'business_partner_profile', None)
-        if partner is None or not partner.is_active:
+        partner, member = portal_identity(request.user)
+        if partner is None:
             logout(request)
             messages.error(request, 'This account has no partner portal access.')
             return redirect('bizpartners_portal:login')
-        request.partner = partner
+        request.partner, request.member = partner, member
         return view(request, *args, **kwargs)
     return wrapper
 
 
+def portal_identity(user):
+    """(partner, team member) for a portal login: the partner's own login gives member None.
+    (None, None) when the login, its team place or the partner is switched off."""
+    partner = getattr(user, 'business_partner_profile', None)
+    if partner is not None:
+        return (partner, None) if partner.is_active else (None, None)
+    member = getattr(user, 'partner_member_profile', None)
+    if member is not None and member.is_active and member.partner.is_active:
+        return member.partner, member
+    return None, None
+
+
+def visible_projects(request):
+    """The joint projects this login may open: all of the partner's, or a team member's ticked ones."""
+    if request.member is None:
+        return request.partner.projects.all()
+    return request.member.projects.filter(partner=request.partner)
+
+
+def can_money(request):
+    return request.member is None or request.member.can_see_money
+
+
+def can_access(request):
+    return request.member is None or request.member.can_see_access
+
+
+def _gate(test, what):
+    def deco(view):
+        @wraps(view)
+        def wrapper(request, *args, **kwargs):
+            if not test(request):
+                messages.error(request, f'{what} is not part of your access. Ask {request.partner.name} if you need it.')
+                return redirect('bizpartners_portal:dashboard')
+            return view(request, *args, **kwargs)
+        return wrapper
+    return deco
+
+
+owner_only = _gate(lambda r: r.member is None, 'This page')
+money_only = _gate(can_money, 'Money')
+
+
 def _ctx(request, nav, **extra):
-    return {'partner': request.partner, 'active_nav': nav, **_company(), **extra}
+    member = getattr(request, 'member', None)
+    return {'partner': request.partner, 'member': member, 'is_owner': member is None,
+            'can_money': can_money(request), 'can_access': can_access(request),
+            'active_nav': nav, **_company(), **extra}
 
 
 def _username(login_name):
     if '@' not in login_name:
         return login_name
     p = BusinessPartner.objects.filter(email__iexact=login_name, user__isnull=False).select_related('user').first()
-    return p.user.username if p else login_name
+    if p:
+        return p.user.username
+    m = PartnerTeamMember.objects.filter(email__iexact=login_name).select_related('user').first()
+    return m.user.username if m else login_name
 
 
 def portal_login(request):
-    if request.user.is_authenticated and getattr(request.user, 'business_partner_profile', None):
+    if request.user.is_authenticated and portal_identity(request.user)[0]:
         return redirect('bizpartners_portal:dashboard')
     ctx = _company()
     if request.method == 'POST':
         name = request.POST.get('username', '').strip()
         user = authenticate(request, username=_username(name), password=request.POST.get('password', ''))
-        partner = getattr(user, 'business_partner_profile', None) if user else None
+        partner = portal_identity(user)[0] if user else None
         if user is None:
             ctx.update(error='Wrong username or password.', username=name)
-        elif partner is None or not partner.is_active:
+        elif partner is None:
             ctx.update(error='This account has no partner portal access.', username=name)
         else:
             login(request, user)
@@ -75,8 +124,8 @@ def portal_logout(request):
     return redirect('bizpartners_portal:login')
 
 
-def _projects(partner):
-    projects = list(partner.projects.select_related('linked_project').prefetch_related('payments', 'expenses')
+def _projects(qs):
+    projects = list(qs.select_related('linked_project').prefetch_related('payments', 'expenses')
                     .annotate(open_issues=Count('issues', filter=Q(issues__is_done=False))))
     for p in projects:
         p.m = p.money()
@@ -141,19 +190,30 @@ def _filler_cards(t, upcoming, used):
     return out
 
 
-def _first_name(partner):
+def _first_name(partner, member=None):
     """First word of the name, keeping a title: "Dr Jyothis", not just "Dr"."""
-    words = partner.name.split()
+    words = (member.name if member else partner.name).split()
     if not words:
         return partner.display_name
     titled = len(words) > 1 and words[0].rstrip('.').lower() in ('dr', 'mr', 'mrs', 'ms', 'prof', 'eng')
     return ' '.join(words[:2] if titled else words[:1])
 
 
+def _card_logo(card):
+    if card is None:
+        return ''
+    if card.logo:
+        return card.logo.url
+    from core.models import CompanySettings
+    logo = CompanySettings.get_settings().logo
+    return logo.url if logo else ''
+
+
 @partner_required
 def dashboard(request):
     partner = request.partner
-    projects = _projects(partner)
+    money = can_money(request)
+    projects = _projects(visible_projects(request))
     live = [p for p in projects if p.status != 'cancelled']
     # Running projects first, then the rest, newest first within each.
     live.sort(key=lambda p: (p.status not in JointProject.ACTIVE, p.status == 'completed'))
@@ -165,24 +225,37 @@ def dashboard(request):
             p.to_pay = -p.m['due_to_partner']
     t = partner.totals(live)
     today = timezone.localdate()
-    payments = list(JointPayment.objects.filter(project__partner=partner).select_related('project')[:5])
+    payments = (list(JointPayment.objects.filter(project__in=[p.pk for p in live]).select_related('project')[:5])
+                if money else [])
     upcoming, recent = _calendar(live, payments, today)
+    if not money:  # deadlines only, no charges
+        upcoming = [d for d in ({'date': d['date'], 'events': [e for e in d['events'] if not e.get('amount')]}
+                                for d in upcoming) if d['events']]
     cards = live[:3]
+    fillers = _filler_cards(t, upcoming, len(cards))
+    if not money:
+        fillers = [c for c in fillers if c['kind'] == 'new']
+    if request.member is not None:
+        fillers = [c for c in fillers if c['kind'] != 'new']
+    from cards.models import partner_referral_card
+    card = partner_referral_card()
     return render(request, 'bizpartners/portal/dashboard.html', _ctx(
         request, 'dashboard', t=t, today=today,
-        first_name=_first_name(partner),
-        cards=cards, fillers=_filler_cards(t, upcoming, len(cards)),
+        first_name=_first_name(partner, request.member),
+        cards=cards, fillers=fillers, ref_card=card,
+        ref_card_url=request.build_absolute_uri(card.get_absolute_url()) if card else '',
+        ref_logo=_card_logo(card),
         live_sites=[p for p in live if p.site_url],
         projects=live, upcoming=upcoming, recent=recent,
         recent_pays=[{**e, 'date': d['date']} for d in recent for e in d['events']][:3],
         balance=-t['due_to_partner'],
-        open_invoices=[i for i in _invoices(partner) if i.is_open],
+        open_invoices=[i for i in _invoices(partner).filter(project__in=[p.pk for p in live]) if i.is_open] if money else [],
     ))
 
 
 @partner_required
 def projects(request):
-    items = _projects(request.partner)
+    items = _projects(visible_projects(request))
     status = request.GET.get('status', '')
     if status:
         items = [p for p in items if p.status == status]
@@ -191,6 +264,7 @@ def projects(request):
 
 
 @partner_required
+@owner_only
 def project_request(request):
     form = ProjectRequestForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
@@ -213,7 +287,8 @@ def project_request(request):
 @never_cache  # it shows server and domain passwords: never keep a copy in a browser or proxy cache
 def project_detail(request, pk):
     from .issue_views import issue_context
-    project = get_object_or_404(JointProject.objects.select_related('linked_project'), pk=pk, partner=request.partner)
+    project = get_object_or_404(visible_projects(request).select_related('linked_project'), pk=pk)
+    money, access = can_money(request), can_access(request)
     if request.method == 'POST':
         form = JointUpdateForm(request.POST)
         if form.is_valid():
@@ -223,24 +298,29 @@ def project_detail(request, pk):
             messages.success(request, 'Message sent to the Ralfiz team.')
         return redirect(reverse('bizpartners_portal:project', args=[pk]) + '#updates')
     return render(request, 'bizpartners/portal/project_detail.html', _ctx(
-        request, 'projects', project=project, m=project.money(),
-        invoices=_invoices(request.partner).filter(project=project),
-        quotes=project.quotes.exclude(status='draft'), payments=project.payments.all(),
-        expenses=project.expenses.all(), credentials=project.access_list(for_partner=True),
+        request, 'projects', project=project, m=project.money() if money else {},
+        invoices=_invoices(request.partner).filter(project=project) if money else [],
+        quotes=project.quotes.exclude(status='draft') if money else [], payments=project.payments.all() if money else [],
+        expenses=project.expenses.all() if money else [],
+        credentials=project.access_list(for_partner=True) if access else [],
+        hide_money=not money, hide_access=not access,
         updates=project.updates.select_related('author'), update_form=JointUpdateForm(),
         **issue_context(project, request.GET)))
 
 
 @partner_required
+@money_only
 def payments(request):
-    pays = JointPayment.objects.filter(project__partner=request.partner).select_related('project')
-    return render(request, 'bizpartners/portal/payments.html', _ctx(
-        request, 'payments', payments=pays, t=request.partner.totals()))
+    projects = visible_projects(request)
+    pays = JointPayment.objects.filter(project__in=projects).select_related('project')
+    t = request.partner.totals(projects.exclude(status='cancelled').prefetch_related('payments', 'expenses'))
+    return render(request, 'bizpartners/portal/payments.html', _ctx(request, 'payments', payments=pays, t=t))
 
 
 @partner_required
+@money_only
 def quotes(request):
-    qs = JointQuote.objects.filter(project__partner=request.partner).exclude(status='draft').select_related('project')
+    qs = JointQuote.objects.filter(project__in=visible_projects(request)).exclude(status='draft').select_related('project')
     return render(request, 'bizpartners/portal/quotes.html', _ctx(request, 'quotes', quotes=qs))
 
 
@@ -251,8 +331,9 @@ def _invoices(partner):
 
 
 @partner_required
+@money_only
 def invoices(request):
-    items = list(_invoices(request.partner))
+    items = list(_invoices(request.partner).filter(project__in=visible_projects(request)))
     live = [i for i in items if i.status == 'sent']
     return render(request, 'bizpartners/portal/invoices.html', _ctx(
         request, 'invoices', invoices=items, count=len(live), billed=sum(i.total for i in live),
@@ -260,15 +341,19 @@ def invoices(request):
 
 
 @partner_required
+@money_only
 def invoice_pdf(request, pk):
-    return send_invoice_pdf(request, get_object_or_404(_invoices(request.partner), pk=pk))
+    return send_invoice_pdf(request, get_object_or_404(
+        _invoices(request.partner).filter(project__in=visible_projects(request)), pk=pk))
 
 
 @partner_required
 def item_file(request, project_pk, kind, pk):
     if kind not in ITEMS:
         raise Http404
-    obj = get_object_or_404(ITEMS[kind][0], pk=pk, project_id=project_pk, project__partner=request.partner)
+    if not (can_access(request) if kind == 'credential' else can_money(request)):
+        raise Http404
+    obj = get_object_or_404(ITEMS[kind][0], pk=pk, project_id=project_pk, project__in=visible_projects(request))
     if kind == 'quote' and obj.status == 'draft':
         raise Http404
     return send_item_file(obj, kind)
@@ -304,11 +389,12 @@ def alerts(request):
     seen = parse_datetime(request.GET.get('seen') or '') or now - timezone.timedelta(days=7)
     seen = max(seen, now - timezone.timedelta(days=60))
     me, items = request.user, []
+    projects = visible_projects(request)
 
     def url(project_id, anchor):
         return reverse('bizpartners_portal:project', args=[project_id]) + '#' + anchor
 
-    done = (JointIssue.objects.filter(project__partner=request.partner, is_done=True, done_at__gt=seen)
+    done = (JointIssue.objects.filter(project__in=projects, is_done=True, done_at__gt=seen)
             .exclude(done_by=me).select_related('project').order_by('-done_at'))
     groups = {}
     for i in done[:300]:
@@ -320,19 +406,22 @@ def alerts(request):
         g['title'] = f"Ralfiz marked {g['count']} issue{'s' if g['count'] != 1 else ''} done"
         items.append(g)
 
-    for u in (JointUpdate.objects.filter(project__partner=request.partner, from_partner=False, created_at__gt=seen)
+    for u in (JointUpdate.objects.filter(project__in=projects, from_partner=False, created_at__gt=seen)
               .exclude(author=me).select_related('project').order_by('-created_at')[:20]):
         items.append({'kind': 'message', 'at': u.created_at.isoformat(), 'count': 1, 'title': 'New message from Ralfiz',
                       'project': u.project.title, 'url': url(u.project_id, 'updates'), 'detail': u.message[:140]})
 
-    for p in (JointPayment.objects.filter(project__partner=request.partner, created_at__gt=seen)
+    money = can_money(request)
+    pay_qs = JointPayment.objects.filter(project__in=projects, created_at__gt=seen) if money else JointPayment.objects.none()
+    for p in (pay_qs
               .select_related('project').order_by('-created_at')[:20]):
         items.append({'kind': 'payment', 'at': p.created_at.isoformat(), 'count': 1,
                       'title': f'{YOUR_KIND.get(p.kind, p.get_kind_display())}: {request.partner.currency} {sar(p.amount)}',
                       'project': p.project.title, 'url': url(p.project_id, 'payments'),
                       'detail': p.payment_date.strftime('%d %b %Y')})
 
-    for inv in _invoices(request.partner).filter(status='sent', sent_at__gt=seen).order_by('-sent_at')[:20]:
+    inv_qs = _invoices(request.partner).filter(project__in=projects) if money else JointInvoice.objects.none()
+    for inv in inv_qs.filter(status='sent', sent_at__gt=seen).order_by('-sent_at')[:20]:
         items.append({'kind': 'invoice', 'at': inv.sent_at.isoformat(), 'count': 1,
                       'title': f'New invoice {inv.invoice_number}: {request.partner.currency} {sar(inv.total)}',
                       'project': inv.project.title, 'url': reverse('bizpartners_portal:invoices'),

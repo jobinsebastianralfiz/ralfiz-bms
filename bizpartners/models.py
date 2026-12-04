@@ -833,6 +833,34 @@ def _drop_issue_image_file(sender, instance, **kwargs):
         instance.image.storage.delete(instance.image.name)
 
 
+
+class PartnerTeamMember(models.Model):
+    """Someone on the partner's own staff with a login to the partner portal.
+
+    They see only the projects the partner ticks for them: the issue list, project
+    updates and the chat. Money and server/domain passwords each need their own tick.
+    They never manage the team or start new projects.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    partner = models.ForeignKey(BusinessPartner, on_delete=models.CASCADE, related_name='team')
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='partner_member_profile')
+    name = models.CharField(max_length=120)
+    email = models.EmailField(blank=True)
+    phone = models.CharField(max_length=30, blank=True)
+    role = models.CharField(max_length=80, blank=True, help_text='e.g. Project manager')
+    projects = models.ManyToManyField('JointProject', blank=True, related_name='team_members')
+    can_see_money = models.BooleanField(default=False, help_text='Payments, invoices, quotes and the profit split.')
+    can_see_access = models.BooleanField(default=False, help_text='Server, domain and app passwords on their projects.')
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-is_active', 'name']
+
+    def __str__(self):
+        return f'{self.name} ({self.partner})'
+
+
 # ─── Live chat between a partner (portal) and the Ralfiz team ──────────────
 
 class PartnerChatSession(models.Model):
@@ -945,7 +973,8 @@ class PartnerChatMessage(models.Model):
     @property
     def sender_name(self):
         if self.from_partner:
-            return self.partner.name
+            member = getattr(self.sender, 'partner_member_profile', None) if self.sender_id else None
+            return f'{member.name} ({self.partner.display_name})' if member else self.partner.name
         u = self.sender
         return (u.get_full_name() or u.username) if u else 'Ralfiz team'
 

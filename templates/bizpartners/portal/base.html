@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="{% static 'css/client_portal.css' %}">
   <link rel="stylesheet" href="{% static 'css/portal-velora.css' %}?v=3">
   <link rel="stylesheet" href="{% static 'css/bizpartners.css' %}?v=12">
-  <link rel="stylesheet" href="{% static 'css/partner-portal.css' %}?v=8">
+  <link rel="stylesheet" href="{% static 'css/partner-portal.css' %}?v=10">
   <link rel="stylesheet" href="{% static 'css/support-chat.css' %}?v=2">
   {% block extra_css %}{% endblock %}
 </head>
@@ -30,19 +30,28 @@
         </div>
 
         <div class="pp-profile">
+          {% if member %}
+          <div class="pp-avatar" aria-hidden="true">{{ member.name|make_list|first|upper }}</div>
+          <strong>{{ member.name }}</strong>
+          <span>{% if member.role %}{{ member.role }} · {% endif %}{{ partner.display_name }}</span>
+          {% else %}
           <div class="pp-avatar" aria-hidden="true">{{ partner.name|make_list|first|upper }}</div>
           <strong>{{ partner.name }}</strong>
           {% if partner.company_name and partner.company_name != partner.name %}<span>{{ partner.company_name }}</span>{% endif %}
           {% if partner.email %}<span>{{ partner.email }}</span>{% endif %}
+          {% endif %}
         </div>
 
         <nav class="pp-nav" aria-label="Partner portal">
           <a href="{% url 'bizpartners_portal:dashboard' %}" class="{% if active_nav == 'dashboard' %}active{% endif %}"><i class="fas fa-house"></i> Dashboard</a>
           <a href="{% url 'bizpartners_portal:projects' %}" class="{% if active_nav == 'projects' %}active{% endif %}"><i class="far fa-folder-open"></i> Projects</a>
+          {% if can_money %}
           <a href="{% url 'bizpartners_portal:payments' %}" class="{% if active_nav == 'payments' %}active{% endif %}"><i class="fas fa-money-bill-transfer"></i> Payments</a>
           <a href="{% url 'bizpartners_portal:invoices' %}" class="{% if active_nav == 'invoices' %}active{% endif %}"><i class="fas fa-file-invoice"></i> Invoices</a>
           <a href="{% url 'bizpartners_portal:quotes' %}" class="{% if active_nav == 'quotes' %}active{% endif %}"><i class="far fa-file-lines"></i> Quotes</a>
+          {% endif %}
           <a href="{% url 'bizpartners_portal:chat' %}" class="{% if active_nav == 'chat' %}active{% endif %}"><i class="far fa-comments"></i> Chat with us<span class="pp-count" id="pcNavCount" hidden></span></a>
+          {% if is_owner %}<a href="{% url 'bizpartners_portal:team' %}" class="{% if active_nav == 'team' %}active{% endif %}"><i class="fas fa-user-group"></i> My team</a>{% endif %}
           <hr>
           <a href="{% url 'bizpartners_portal:password' %}" class="{% if active_nav == 'password' %}active{% endif %}"><i class="fas fa-gear"></i> Password</a>
           {% if company_email %}<a href="mailto:{{ company_email }}?subject={{ 'Partner portal'|urlencode }}"><i class="far fa-circle-question"></i> Help</a>{% endif %}

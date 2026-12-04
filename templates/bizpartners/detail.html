@@ -84,6 +84,18 @@
       {% endif %}
     </div></div>
 
+    {% with team=partner.team.all %}{% if team %}
+    <div class="card mt-3"><div class="card-body" style="font-size:.88rem">
+      <h3 style="font-size:.95rem;margin:0 0 .5rem"><i class="fas fa-user-group"></i> Their team <span class="text-muted" style="font-weight:400">(managed by the partner)</span></h3>
+      {% for m in team %}
+      <div style="padding:.4rem 0;{% if not forloop.first %}border-top:1px solid #eef2f7;{% endif %}{% if not m.is_active %}opacity:.55;{% endif %}">
+        <strong>{{ m.name }}</strong>{% if m.role %} · {{ m.role }}{% endif %}{% if not m.is_active %} · switched off{% endif %}<br>
+        <span class="text-muted">{{ m.user.username }} · {% for p in m.projects.all %}{{ p.title }}{% if not forloop.last %}, {% endif %}{% empty %}no projects{% endfor %}{% if m.can_see_money %} · money{% endif %}{% if m.can_see_access %} · passwords{% endif %}</span>
+      </div>
+      {% endfor %}
+    </div></div>
+    {% endif %}{% endwith %}
+
     {% if partner.notes or partner.tax_number or partner.address %}
     <div class="card mt-3"><div class="card-body" style="font-size:.88rem">
       {% if partner.tax_number %}<div><span class="text-muted">VAT / CR:</span> {{ partner.tax_number }}</div>{% endif %}

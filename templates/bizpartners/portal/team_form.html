@@ -1,0 +1,39 @@
+{% extends 'bizpartners/portal/base.html' %}
+{% block title %}{% if editing %}{{ editing.name }}{% else %}Add a team member{% endif %}{% endblock %}
+{% block content %}
+<p style="margin:0 0 .5rem"><a href="{% url 'bizpartners_portal:team' %}"><i class="fas fa-arrow-left"></i> My team</a></p>
+<h1 style="font-size:1.35rem;margin:0 0 1rem">{% if editing %}{{ editing.name }}{% else %}Add a team member{% endif %}</h1>
+<form method="post" class="pv-card" style="padding:1.2rem 1.3rem">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+  <div class="pp-form-grid">
+    {% for f in form %}{% if f.name in "name,role,email,phone,username,password" %}{% if f.name != "projects" %}
+    <div><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% if f.help_text %}<div class="help">{{ f.help_text }}</div>{% endif %}{% for e in f.errors %}<div class="err">{{ e }}</div>{% endfor %}</div>
+    {% endif %}{% endif %}{% endfor %}
+
+    <div class="full">
+      <label>{{ form.projects.label }}</label>
+      <div class="pp-checks">{% for c in form.projects %}<label>{{ c.tag }} <span>{{ c.choice_label }}</span></label>{% empty %}<span class="bp-muted">You have no projects yet.</span>{% endfor %}</div>
+      {% for e in form.projects.errors %}<div class="err">{{ e }}</div>{% endfor %}
+      <div class="help">They can read and add issues, and send updates, on these projects, and chat with Ralfiz.</div>
+    </div>
+
+    <div class="full">
+      <label>Extra access</label>
+      <div class="pp-checks">
+        <label class="pp-tick">{{ form.can_see_money }} <span>Can see money<small>Payments, invoices, quotes and the profit split on their projects.</small></span></label>
+        <label class="pp-tick">{{ form.can_see_access }} <span>Can see passwords<small>Server, domain and app logins on their projects.</small></span></label>
+      </div>
+    </div>
+  </div>
+  <div style="display:flex;gap:.6rem;margin-top:1.2rem;align-items:center">
+    <button type="submit" class="pp-dark-btn" style="border:0;cursor:pointer"><i class="fas fa-check"></i><span>{% if editing %}Save{% else %}Add to my team{% endif %}</span></button>
+    <a href="{% url 'bizpartners_portal:team' %}" class="btn btn-ghost">Cancel</a>
+  </div>
+</form>
+{% if editing %}
+<form method="post" action="{% url 'bizpartners_portal:team_remove' editing.pk %}" style="margin-top:1rem" onsubmit="return confirm('Remove {{ editing.name|escapejs }} from your team? Their login stops working. Issues and messages they wrote stay.')">
+  {% csrf_token %}<button type="submit" class="btn btn-ghost" style="color:#B42318"><i class="far fa-trash-can"></i> Remove from my team</button>
+</form>
+{% endif %}
+{% endblock %}

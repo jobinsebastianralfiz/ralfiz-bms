@@ -6,6 +6,7 @@ from django.shortcuts import redirect
 # @login_required, so without this a partner could open any record by URL.
 OPEN_PREFIXES = (
     '/partner/', '/static/', '/media/', '/logout/', '/favicon', '/robots.txt',
+    '/card/',  # our public business card, shared from the partner dashboard
     '/privacy/', '/terms/', '/.well-known/',
 )
 
@@ -18,8 +19,9 @@ def _has(user, attr):
 
 
 def partner_only(user):
-    """A login that belongs to a business partner and to no staff role."""
-    if user.is_staff or user.is_superuser or not _has(user, 'business_partner_profile'):
+    """A login that belongs to a business partner (or one of their team) and to no staff role."""
+    if user.is_staff or user.is_superuser or not (
+            _has(user, 'business_partner_profile') or _has(user, 'partner_member_profile')):
         return False
     return not any(_has(user, a) for a in ('team_profile', 'employee_profile', 'client_profile'))
 

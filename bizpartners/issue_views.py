@@ -420,7 +420,8 @@ def _review(request, template, ctx_base, project, drafts, notice, back, save_url
 # ---------------------------------------------------------------------------
 
 def _partner_project(request, pk):
-    return get_object_or_404(JointProject, pk=pk, partner=request.partner)
+    from .portal_views import visible_projects
+    return get_object_or_404(visible_projects(request), pk=pk)
 
 
 def _portal_back(project):

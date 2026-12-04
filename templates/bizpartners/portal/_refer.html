@@ -1,0 +1,46 @@
+{# "Refer Ralfiz" with our shareable business card (cards.partner_referral_card). #}
+{% if ref_card %}
+<section class="pp-refer" id="ppRefer" aria-label="Refer Ralfiz">
+  <div class="pp-refer-text">
+    <span class="pp-refer-tag"><i class="fas fa-handshake-angle"></i> Refer Ralfiz</span>
+    <h2>Refer Ralfiz to your friends and network</h2>
+    <p>Know a business that needs a website, a mobile app or custom software? Share our business card. We look after everyone you send our way.</p>
+    <div class="pp-refer-actions">
+      <a class="pp-refer-btn wa" target="_blank" rel="noopener"
+         href="https://wa.me/?text={% filter urlencode %}For websites, apps and business software, I recommend {{ ref_card.company|default:company_name }}. Here is their business card: {{ ref_card_url }}{% endfilter %}"><i class="fab fa-whatsapp"></i> Share on WhatsApp</a>
+      <button type="button" class="pp-refer-btn" id="ppReferShare" hidden><i class="fas fa-share-nodes"></i> Share</button>
+      <button type="button" class="pp-refer-btn" id="ppReferCopy" data-url="{{ ref_card_url }}"><i class="far fa-copy"></i> <span>Copy link</span></button>
+      <a class="pp-refer-btn" href="{% url 'cards:qr' ref_card.slug %}?download=1"><i class="fas fa-qrcode"></i> Download QR</a>
+    </div>
+  </div>
+  <a class="pp-bcard" href="{{ ref_card_url }}" target="_blank" rel="noopener" aria-label="Open our business card">
+    <div class="pp-bcard-top">
+      {% if ref_logo %}<img src="{{ ref_logo }}" alt="" class="pp-bcard-logo">{% else %}<span class="pp-bcard-logo pp-bcard-init">{{ ref_card.initials }}</span>{% endif %}
+      <img src="{% url 'cards:qr' ref_card.slug %}" alt="QR code of our business card" class="pp-bcard-qr" loading="lazy">
+    </div>
+    <strong>{{ ref_card.full_name }}</strong>
+    {% if ref_card.designation %}<span class="pp-bcard-role">{{ ref_card.designation }}</span>{% endif %}
+    <ul>
+      {% if ref_card.phone %}<li><i class="fas fa-phone"></i> {{ ref_card.phone }}</li>{% endif %}
+      {% if ref_card.email %}<li><i class="far fa-envelope"></i> {{ ref_card.email }}</li>{% endif %}
+      {% if ref_card.website %}<li><i class="fas fa-globe"></i> {{ ref_card.website|cut:"https://"|cut:"http://" }}</li>{% endif %}
+    </ul>
+    <span class="pp-bcard-open">Open card <i class="fas fa-arrow-up-right-from-square"></i></span>
+  </a>
+</section>
+<script>
+(function () {
+  var copy = document.getElementById('ppReferCopy'), share = document.getElementById('ppReferShare'), url = copy.dataset.url;
+  copy.addEventListener('click', function () {
+    var done = function () { copy.querySelector('span').textContent = 'Copied'; setTimeout(function () { copy.querySelector('span').textContent = 'Copy link'; }, 2000); };
+    if (navigator.clipboard) navigator.clipboard.writeText(url).then(done); else { prompt('Copy this link', url); }
+  });
+  if (navigator.share) {
+    share.hidden = false;
+    share.addEventListener('click', function () {
+      navigator.share({ title: '{{ ref_card.full_name|escapejs }}', text: 'For websites, apps and business software:', url: url }).catch(function () {});
+    });
+  }
+})();
+</script>
+{% endif %}

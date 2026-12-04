@@ -208,3 +208,72 @@ body { color: var(--pp-ink); font-family: 'Inter', system-ui, sans-serif; }
   .pp-stat strong { font-size: 14px; }
   .pp-head-actions .pp-dark-btn span { display: none; }
 }
+
+/* Dashboard: "New in your portal" strip */
+.pp-new[hidden] { display: none; }
+.pp-new { position: relative; margin: 0 0 26px; padding: 18px 20px 20px; border-radius: 22px; color: #fff;
+  background: linear-gradient(120deg, var(--pp-ink) 0%, #3A2452 55%, var(--pp-plum) 100%); overflow: hidden; }
+.pp-new::after { content: ""; position: absolute; right: -60px; top: -60px; width: 200px; height: 200px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(246,132,79,.35), transparent 70%); pointer-events: none; }
+.pp-new-head { display: flex; align-items: center; margin-bottom: 14px; }
+.pp-new-tag { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; background: rgba(255,255,255,.12);
+  padding: 5px 11px; border-radius: 99px; display: inline-flex; gap: 7px; align-items: center; }
+.pp-new-tag i { color: var(--pp-coral); }
+.pp-new-x { margin-left: auto; background: none; border: 0; color: #fff; opacity: .7; cursor: pointer; font-size: 15px; padding: 4px 6px; position: relative; z-index: 1; }
+.pp-new-x:hover { opacity: 1; }
+.pp-new-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; position: relative; z-index: 1; }
+.pp-new-item { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 14px 15px;
+  display: flex; flex-direction: column; gap: 5px; }
+.pp-new-ico { width: 34px; height: 34px; border-radius: 10px; background: var(--pp-coral); display: flex; align-items: center; justify-content: center; font-size: 15px; margin-bottom: 4px; }
+.pp-new-item strong { font-size: 15px; }
+.pp-new .pp-new-item p { margin: 0; font-size: 12.5px; line-height: 1.45; color: rgba(255,255,255,.78); flex: 1; }
+.pp-new .pp-new-item strong { color: #fff; }
+.pp-new-btn { align-self: flex-start; margin-top: 8px; background: #fff; color: var(--pp-ink); border: 0; border-radius: 10px; padding: 7px 12px;
+  font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; gap: 7px; align-items: center; }
+.pp-new-btn:hover { background: #F6E7C8; color: var(--pp-ink); }
+
+/* Dashboard: Refer Ralfiz with our business card */
+.pp-refer { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 22px; align-items: center; margin: 0 0 26px;
+  padding: 22px; border-radius: 22px; background: #FBF3EC; border: 1px solid #F3E4D6; }
+.pp-refer-tag { font-size: 12px; font-weight: 700; color: var(--pp-coral); text-transform: uppercase; letter-spacing: .04em; display: inline-flex; gap: 7px; align-items: center; }
+.pp-refer h2 { margin: 6px 0 6px; font-size: 1.25rem; color: var(--pp-ink); }
+.pp-refer p { margin: 0 0 14px; color: #5D5A6B; font-size: 13.5px; line-height: 1.5; max-width: 520px; }
+.pp-refer-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pp-refer-btn { height: 38px; padding: 0 14px; border-radius: 11px; border: 1px solid #E8DCCF; background: #fff; color: var(--pp-ink);
+  font: inherit; font-size: 13px; font-weight: 600; display: inline-flex; gap: 7px; align-items: center; cursor: pointer; text-decoration: none; }
+.pp-refer-btn[hidden] { display: none; }
+.pp-refer-btn:hover { border-color: var(--pp-ink); color: var(--pp-ink); }
+.pp-refer-btn.wa { background: #1E1B2E; border-color: #1E1B2E; color: #fff; }
+.pp-refer-btn.wa i { color: #25D366; }
+.pp-bcard { display: flex; flex-direction: column; gap: 3px; padding: 18px; border-radius: 18px; background: #fff; color: var(--pp-ink); text-decoration: none;
+  box-shadow: 0 18px 40px -22px rgba(30, 27, 46, .45); border: 1px solid var(--pp-line); transform: rotate(-1.5deg); transition: transform .2s; }
+.pp-bcard:hover { transform: rotate(0); color: var(--pp-ink); }
+.pp-bcard-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+.pp-bcard-logo { width: 46px; height: 46px; border-radius: 12px; object-fit: contain; background: #fff; }
+.pp-bcard-init { display: flex; align-items: center; justify-content: center; background: var(--pp-ink); color: #fff; font-weight: 800; }
+.pp-bcard-qr { width: 74px; height: 74px; image-rendering: pixelated; }
+.pp-bcard strong { font-size: 16px; color: var(--pp-ink); }
+.pp-bcard li { color: #3E3B4D; }
+.pp-bcard-role { font-size: 12.5px; color: var(--pp-muted); }
+.pp-bcard ul { list-style: none; margin: 10px 0 0; padding: 10px 0 0; border-top: 1px solid var(--pp-line); font-size: 12.5px; display: grid; gap: 5px; }
+.pp-bcard li { display: flex; gap: 8px; align-items: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-bcard li i { width: 14px; color: var(--pp-plum); }
+.pp-bcard-open { margin-top: 10px; font-size: 12px; font-weight: 700; color: var(--pp-plum); }
+@media (max-width: 760px) { .pp-refer { grid-template-columns: 1fr; } .pp-bcard { transform: none; } }
+
+/* My team */
+.pp-team-perms { display: flex; flex-wrap: wrap; gap: 6px; }
+.pp-pill { font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 99px; background: #F4F1F7; color: #5D5A6B; }
+.pp-pill.on { background: #E5F5EF; color: #1F7A57; }
+.pp-pill.off { background: #FDECEC; color: #B42318; }
+.pp-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
+.pp-form-grid .full { grid-column: 1 / -1; }
+.pp-form-grid label { font-size: 13px; font-weight: 600; display: block; margin-bottom: 5px; }
+.pp-form-grid .help { font-size: 11.5px; color: var(--pp-muted); margin-top: 4px; }
+.pp-form-grid .err { font-size: 12px; color: #B42318; margin-top: 4px; }
+.pp-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.pp-checks label, .pp-tick { display: flex !important; gap: 9px; align-items: flex-start; font-weight: 500 !important; padding: 10px 12px; border: 1px solid var(--pp-line);
+  border-radius: 12px; cursor: pointer; background: #fff; margin: 0 !important; }
+.pp-checks input, .pp-tick input { margin-top: 3px; accent-color: var(--pp-plum); }
+.pp-tick small { display: block; color: var(--pp-muted); font-weight: 400; }
+@media (max-width: 700px) { .pp-form-grid { grid-template-columns: 1fr; } }

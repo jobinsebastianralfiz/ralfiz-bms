@@ -11,7 +11,7 @@ class DigitalCardForm(forms.ModelForm):
             'card_type', 'full_name', 'designation', 'company', 'slug', 'photo', 'logo', 'bio',
             'phone', 'whatsapp', 'email', 'website', 'address', 'map_url', 'google_review_url',
             'linkedin', 'instagram', 'facebook', 'twitter', 'youtube', 'github',
-            'services', 'highlights', 'company_about', 'theme', 'owner', 'show_enquiry_form', 'is_active',
+            'services', 'highlights', 'company_about', 'theme', 'owner', 'show_enquiry_form', 'is_active', 'show_to_partners',
         ]
         widgets = {
             'bio': forms.Textarea(attrs={'rows': 3}),

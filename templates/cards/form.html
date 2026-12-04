@@ -59,7 +59,7 @@
     </div>
     {% if forloop.last %}
     <div class="row">
-      {% for field in form %}{% if field.name == 'show_enquiry_form' or field.name == 'is_active' %}
+      {% for field in form %}{% if field.name == 'show_enquiry_form' or field.name == 'is_active' or field.name == 'show_to_partners' %}
       <div class="col-md-6"><label class="vcf-check">{{ field }}<span><b>{{ field.label }}</b><small>{{ field.help_text }}</small></span></label></div>
       {% endif %}{% endfor %}
     </div>

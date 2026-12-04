@@ -9,7 +9,7 @@
     </form>
     <ul class="bp-updates">
       {% for u in updates %}
-      <li><div class="who"><strong>{% if u.from_partner %}{{ project.partner.display_name }}{% else %}Ralfiz{% if staff and u.author %} · {{ u.author.get_full_name|default:u.author.username }}{% endif %}{% endif %}</strong> · {{ u.created_at|date:"d M Y, H:i" }}</div>
+      <li><div class="who"><strong>{% if u.from_partner %}{{ project.partner.display_name }}{% if u.author.partner_member_profile %} · {{ u.author.partner_member_profile.name }}{% endif %}{% else %}Ralfiz{% if staff and u.author %} · {{ u.author.get_full_name|default:u.author.username }}{% endif %}{% endif %}</strong> · {{ u.created_at|date:"d M Y, H:i" }}</div>
         <div class="msg">{{ u.message }}</div></li>
       {% empty %}<li class="bp-muted">No updates yet.</li>{% endfor %}
     </ul>

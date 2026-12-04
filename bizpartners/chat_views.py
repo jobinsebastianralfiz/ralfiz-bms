@@ -80,14 +80,21 @@ def portal_end(request):
 
 @partner_required
 def portal_history(request):
-    sessions = (request.partner.chat_sessions.annotate(n=Count('messages')).filter(n__gt=0)
-                .select_related('ended_by', 'partner'))
+    sessions = _my_sessions(request).annotate(n=Count('messages')).filter(n__gt=0).select_related('ended_by', 'partner')
     return render(request, 'bizpartners/portal/chat_history.html', _ctx(request, 'chat', sessions=sessions))
+
+
+def _my_sessions(request):
+    """The partner sees every chat; a team member only the chats they wrote in."""
+    qs = request.partner.chat_sessions.all()
+    if getattr(request, 'member', None) is not None:
+        qs = qs.filter(pk__in=PartnerChatMessage.objects.filter(sender=request.user).values('session_id'))
+    return qs
 
 
 @partner_required
 def portal_history_detail(request, pk):
-    s = get_object_or_404(PartnerChatSession, pk=pk, partner=request.partner)
+    s = get_object_or_404(_my_sessions(request), pk=pk)
     return render(request, 'bizpartners/portal/chat_session.html',
                   _ctx(request, 'chat', s=s, msgs=s.messages.select_related('sender', 'partner')))
 

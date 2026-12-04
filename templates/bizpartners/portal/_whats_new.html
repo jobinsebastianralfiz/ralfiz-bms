@@ -1,0 +1,49 @@
+{% comment %}"New in your portal" strip on the partner dashboard. Shown until closed; bump the
+data-key when there is something new to show again.{% endcomment %}
+<section class="pp-new" id="ppNew" data-key="2026-12-chat-team-refer" aria-label="New in your portal" hidden>
+  <div class="pp-new-head">
+    <span class="pp-new-tag"><i class="fas fa-wand-magic-sparkles"></i> New in your portal</span>
+    <button type="button" class="pp-new-x" aria-label="Hide this" title="Hide this"><i class="fas fa-times"></i></button>
+  </div>
+  <div class="pp-new-grid">
+    <div class="pp-new-item">
+      <span class="pp-new-ico"><i class="far fa-comments"></i></span>
+      <strong>Chat with us</strong>
+      <p>Talk to the Ralfiz team live, right here. Every chat is saved in your chat history.</p>
+      <button type="button" class="pp-new-btn" data-open-chat>Open chat <i class="fas fa-arrow-right"></i></button>
+    </div>
+    {% if is_owner %}
+    <div class="pp-new-item">
+      <span class="pp-new-ico"><i class="fas fa-user-group"></i></span>
+      <strong>Add your team</strong>
+      <p>Give the people who manage your projects their own login, and choose which projects each one can open.</p>
+      <a class="pp-new-btn" href="{% url 'bizpartners_portal:team' %}">Set up my team <i class="fas fa-arrow-right"></i></a>
+    </div>
+    {% endif %}
+    {% if ref_card %}
+    <div class="pp-new-item">
+      <span class="pp-new-ico"><i class="fas fa-share-nodes"></i></span>
+      <strong>Refer Ralfiz</strong>
+      <p>Know someone who needs a website, an app or business software? Share our card with them.</p>
+      <a class="pp-new-btn" href="#ppRefer">Share our card <i class="fas fa-arrow-right"></i></a>
+    </div>
+    {% endif %}
+  </div>
+</section>
+<script>
+(function () {
+  var box = document.getElementById('ppNew'), key = 'ppNewSeen';
+  try { if (localStorage.getItem(key) === box.dataset.key) return; } catch (e) {}
+  box.hidden = false;
+  box.querySelector('.pp-new-x').addEventListener('click', function () {
+    box.hidden = true;
+    try { localStorage.setItem(key, box.dataset.key); } catch (e) {}
+  });
+  box.querySelectorAll('[data-open-chat]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var fab = document.getElementById('scFab'), panel = document.getElementById('scPanel');
+      if (fab && panel && panel.hidden) fab.click(); else location.href = "{% url 'bizpartners_portal:chat' %}";
+    });
+  });
+})();
+</script>

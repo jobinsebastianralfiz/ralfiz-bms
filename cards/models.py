@@ -64,6 +64,8 @@ class DigitalCard(models.Model):
     theme = models.CharField(max_length=20, choices=THEME_CHOICES, default='daylight')
     show_enquiry_form = models.BooleanField(default=True, verbose_name='Show "Share your details" form', help_text='Let visitors send you their details.')
     is_active = models.BooleanField(default=True, verbose_name='Card is live', help_text='Turned off, the link shows "card not found".')
+    show_to_partners = models.BooleanField(default=False, verbose_name='Show on the partner portal',
+                                           help_text='Business partners see this card on their dashboard to share with friends. One card at a time.')
 
     views = models.PositiveIntegerField(default=0)
     saves = models.PositiveIntegerField(default=0)
@@ -78,6 +80,11 @@ class DigitalCard(models.Model):
 
     def __str__(self):
         return self.full_name
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if self.show_to_partners:  # one card on the partner portal at a time
+            DigitalCard.objects.filter(show_to_partners=True).exclude(pk=self.pk).update(show_to_partners=False)
 
     def get_absolute_url(self):
         return reverse('cards:public', args=[self.slug])
@@ -170,3 +177,12 @@ class DigitalCard(models.Model):
         while qs.filter(slug=slug).exists():
             slug, n = f'{base}-{n}', n + 1
         return slug
+
+
+def partner_referral_card():
+    """The card business partners share from their dashboard: the one ticked for partners,
+    else the company card, else the most-viewed live card."""
+    live = DigitalCard.objects.filter(is_active=True)
+    return (live.filter(show_to_partners=True).order_by('-updated_at').first()
+            or live.filter(card_type='company').order_by('-views').first()
+            or live.order_by('-views').first())

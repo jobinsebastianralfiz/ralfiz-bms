@@ -10,9 +10,11 @@
   </div>
   <div class="pp-head-actions">
     <a class="pp-icon-btn" href="{% url 'bizpartners_portal:projects' %}" aria-label="All projects"><i class="fas fa-magnifying-glass"></i></a>
-    <a class="pp-dark-btn" href="{% url 'bizpartners_portal:project_request' %}"><i class="fas fa-plus"></i><span>Start a new project</span></a>
+    {% if is_owner %}<a class="pp-dark-btn" href="{% url 'bizpartners_portal:project_request' %}"><i class="fas fa-plus"></i><span>Start a new project</span></a>{% endif %}
   </div>
 </header>
+
+{% include 'bizpartners/portal/_whats_new.html' %}
 
 <section class="pp-cards" aria-label="Projects">
   {% for p in cards %}
@@ -68,6 +70,7 @@
 </section>
 {% endif %}
 
+{% if can_money %}
 <div class="pp-grid">
   <section>
     <h2 class="pp-h2">Payments due <a href="{% url 'bizpartners_portal:projects' %}">All projects</a></h2>
@@ -148,6 +151,24 @@
     </div>
   </section>
 </div>
+{% else %}
+<section style="margin-bottom: 26px">
+  <h2 class="pp-h2">Your projects <a href="{% url 'bizpartners_portal:projects' %}">All projects</a></h2>
+  <div class="pp-dues">
+    {% for p in projects|slice:":6" %}
+    <a class="pp-due {{ p.tone }}" href="{% url 'bizpartners_portal:project' p.pk %}#issues">
+      <span class="pp-due-body"><strong>{{ p.title }}</strong>
+        <span>{{ p.get_status_display }} · {{ p.progress }}% done{% if p.open_issues %} · {{ p.open_issues }} open issue{{ p.open_issues|pluralize }}{% endif %}{% if p.deadline %} · due {{ p.deadline|date:"j M Y" }}{% endif %}</span></span>
+      <span class="pp-check {% if not p.open_issues %}on{% endif %}" aria-hidden="true">{% if not p.open_issues %}<i class="fas fa-check"></i>{% endif %}</span>
+    </a>
+    {% empty %}
+    <p class="pp-cal-empty">No projects yet. {{ partner.name }} chooses which projects you can open.</p>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% include 'bizpartners/portal/_refer.html' %}
 {% endwith %}
 {% endblock %}
 
@@ -171,9 +192,10 @@
     {% endfor %}
   </div>
   {% empty %}
-  <p class="pp-cal-empty">No deadlines or charges coming up.</p>
+  <p class="pp-cal-empty">No deadlines{% if can_money %} or charges{% endif %} coming up.</p>
   {% endfor %}
 
+  {% if can_money %}
   <div class="pp-cal-group">Recent payments</div>
   {% for day in recent %}
   <div class="pp-cal-day">
@@ -190,6 +212,7 @@
   <p class="pp-cal-empty">No payments yet.</p>
   {% endfor %}
   <p class="pp-cal-empty" style="font-size:11px">Amounts in {{ cur }}.</p>
+  {% endif %}
 </aside>
 {% endwith %}
 {% include 'bizpartners/portal/_bell.html' %}

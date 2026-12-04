@@ -1,0 +1,29 @@
+{% extends 'bizpartners/portal/base.html' %}
+{% block title %}My team{% endblock %}
+{% block content %}
+<div style="display:flex;align-items:flex-end;gap:1rem;flex-wrap:wrap;margin:0 0 1rem">
+  <div>
+    <h1 style="font-size:1.35rem;margin:0">My team</h1>
+    <p style="margin:.25rem 0 0;color:var(--pp-muted)">The people who manage your projects. Each one signs in here with their own login and sees only the projects you tick.</p>
+  </div>
+  <a class="pp-dark-btn" style="margin-left:auto" href="{% url 'bizpartners_portal:team_create' %}"><i class="fas fa-user-plus"></i><span>Add a team member</span></a>
+</div>
+<section class="pv-card"><div class="bp-table-wrap"><table class="bp-table">
+  <thead><tr><th>Name</th><th>Sign-in</th><th>Projects</th><th>Can see</th><th></th></tr></thead>
+  <tbody>
+  {% for m in members %}
+  <tr{% if not m.is_active %} style="opacity:.55"{% endif %}>
+    <td><strong>{{ m.name }}</strong>{% if m.role %}<div class="bp-muted" style="font-size:.78rem">{{ m.role }}</div>{% endif %}{% if not m.is_active %}<div><span class="pp-pill off">Switched off</span></div>{% endif %}</td>
+    <td>{{ m.user.username }}{% if m.user.last_login %}<div class="bp-muted" style="font-size:.78rem">Last in {{ m.user.last_login|date:"d M Y" }}</div>{% else %}<div class="bp-muted" style="font-size:.78rem">Not signed in yet</div>{% endif %}</td>
+    <td>{% for p in m.projects.all %}{{ p.title }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="bp-muted">None yet</span>{% endfor %}</td>
+    <td><div class="pp-team-perms"><span class="pp-pill on">Issues &amp; updates</span><span class="pp-pill {% if m.can_see_money %}on{% endif %}">Money</span><span class="pp-pill {% if m.can_see_access %}on{% endif %}">Passwords</span></div></td>
+    <td class="num" style="white-space:nowrap">
+      <a href="{% url 'bizpartners_portal:team_edit' m.pk %}">Edit</a> ·
+      <form method="post" action="{% url 'bizpartners_portal:team_toggle' m.pk %}" style="display:inline">{% csrf_token %}<button type="submit" class="bp-linkbtn" style="background:none;border:0;padding:0;color:var(--pp-plum);cursor:pointer;font:inherit">{% if m.is_active %}Switch off{% else %}Switch on{% endif %}</button></form>
+    </td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="5" class="pv-empty">No team members yet. Add the people who manage your projects, and tick the projects each one can open.</td></tr>
+  {% endfor %}
+  </tbody></table></div></section>
+{% endblock %}
