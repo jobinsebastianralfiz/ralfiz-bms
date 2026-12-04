@@ -1,0 +1,20 @@
+{% extends 'bizpartners/portal/base.html' %}
+{% block title %}Chat history{% endblock %}
+{% block content %}
+<div style="display:flex;align-items:flex-end;gap:1rem;flex-wrap:wrap;margin:0 0 1rem">
+  <h1 style="font-size:1.35rem;margin:0">Chat history</h1>
+  <a class="pp-dark-btn" style="margin-left:auto" href="{% url 'bizpartners_portal:chat' %}"><i class="far fa-comments"></i><span>Open chat</span></a>
+</div>
+<section class="pv-card"><div class="bp-table-wrap"><table class="bp-table">
+  <thead><tr><th>Started</th><th>Ended</th><th class="num">Messages</th><th></th></tr></thead>
+  <tbody>
+  {% for s in sessions %}
+  <tr>
+    <td>{{ s.started_at|date:"d M Y, g:i A" }}</td>
+    <td>{% if s.is_open %}<strong>Open now</strong>{% else %}{{ s.ended_at|date:"d M Y, g:i A" }} <small style="color:var(--pp-muted,#8A8797)">· {{ s.end_label }}</small>{% endif %}</td>
+    <td class="num">{{ s.n }}</td>
+    <td class="num"><a href="{% url 'bizpartners_portal:chat_session' s.pk %}">Read</a></td>
+  </tr>
+  {% empty %}<tr><td colspan="4" class="pv-empty">No chats yet. Open the chat to talk to our team.</td></tr>{% endfor %}
+  </tbody></table></div></section>
+{% endblock %}

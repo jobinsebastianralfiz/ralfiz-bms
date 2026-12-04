@@ -4,7 +4,9 @@
  *      data-csrf="…" data-fast="3000" data-slow="15000"> with .sc-log, .sc-form, .sc-input inside.
  * Polls `poll?after=<newest>&open=1` while the chat is visible (marks the other side's messages
  * read) and slowly without `open` while hidden, chiming on new messages from the other side.
- * window.scChat(root) returns {setOpen(bool), onUnread(fn)}.
+ * window.scChat(root) returns {setOpen(bool), onUnread(fn), reset()}.
+ * Sessions (partner chat): when a poll answers with a different `session` id than before, the
+ * window is cleared; a session that ended shows data-ended instead of data-empty.
  */
 (function () {
   var MUTE = 'scChatMute', ctx = null;
@@ -43,7 +45,13 @@
     var log = root.querySelector('.sc-log'), form = root.querySelector('.sc-form'), input = root.querySelector('.sc-input');
     var me = root.dataset.me, fast = +root.dataset.fast || 3000, slow = +root.dataset.slow || 15000;
     var after = null, seen = {}, open = root.dataset.open === '1', timer = null, unreadFns = [], lastDay = null, first = true, busy = false;
-    var seenNote = root.querySelector('.sc-seen');
+    var seenNote = root.querySelector('.sc-seen'), sessionId, sessionFns = [];
+
+    function clear(text) {
+      log.innerHTML = ''; seen = {}; lastDay = null;
+      log.appendChild(el('div', 'sc-empty', text || root.dataset.empty || 'No messages yet.'));
+      if (seenNote) seenNote.hidden = true;
+    }
 
     function mine(m) { return me === 'client' ? m.from_client : !m.from_client; }
 
@@ -76,6 +84,10 @@
         .then(function (d) {
           if (!d) return;
           var nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 80, incoming = 0;
+          if ('session' in d) {
+            if (!first && d.session !== sessionId) clear(d.session ? null : root.dataset.ended);
+            if (d.session !== sessionId) { sessionId = d.session; sessionFns.forEach(function (f) { f(sessionId); }); }
+          }
           d.messages.forEach(function (m) { if (add(m) && !mine(m)) incoming++; });
           if (first) { toBottom(); if (!log.children.length) log.appendChild(el('div', 'sc-empty', root.dataset.empty || 'No messages yet.')); }
           else if (incoming) { if (nearBottom || !open) toBottom(); if (!open || document.hidden) chime(); }
@@ -99,6 +111,10 @@
         .then(function (res) {
           if (!res.ok) { alertBox(res.j.detail || 'Could not send. Try again.'); return; }
           input.value = ''; input.style.height = '';
+          if ('session' in res.j && res.j.session !== sessionId) {
+            if (sessionId !== undefined && log.querySelector('.sc-msg')) clear();
+            sessionId = res.j.session; sessionFns.forEach(function (f) { f(sessionId); });
+          }
           add(res.j.message); toBottom();
           if (seenNote) seenNote.hidden = true;
         })
@@ -121,7 +137,9 @@
     poll();
     return {
       setOpen: function (v) { open = v; if (v) { toBottom(); clearTimeout(timer); poll(); setTimeout(function () { input.focus(); }, 50); } },
-      onUnread: function (f) { unreadFns.push(f); }
+      onUnread: function (f) { unreadFns.push(f); },
+      onSession: function (f) { sessionFns.push(f); },
+      reset: function (text) { clear(text); sessionId = null; sessionFns.forEach(function (f) { f(null); }); clearTimeout(timer); poll(); }
     };
   };
 })();

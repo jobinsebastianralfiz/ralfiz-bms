@@ -1,0 +1,13 @@
+{# A finished (or open) chat session as a static transcript. `mine_partner`: the partner is reading. #}
+<div class="sc-chat sc-transcript">
+  <div class="sc-log" style="overflow:visible">
+    {% for m in msgs %}
+    {% ifchanged m.created_at.date %}<div class="sc-day">{{ m.created_at|date:"d M Y" }}</div>{% endifchanged %}
+    <div class="sc-msg {% if m.from_partner == mine_partner %}me{% else %}them{% endif %}">
+      {% if m.from_partner != mine_partner %}<div class="sc-who">{{ m.sender_name }}</div>{% endif %}
+      <div class="sc-bubble">{{ m.body }}</div>
+      <div class="sc-time">{{ m.created_at|date:"g:i A" }}{% if m.from_partner == mine_partner and m.read_at %} · seen{% endif %}</div>
+    </div>
+    {% empty %}<div class="sc-empty">No messages in this session.</div>{% endfor %}
+  </div>
+</div>

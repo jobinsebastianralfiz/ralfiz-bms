@@ -1,0 +1,8 @@
+{% extends 'bizpartners/portal/base.html' %}
+{% block title %}Chat on {{ s.started_at|date:"d M Y" }}{% endblock %}
+{% block content %}
+<p style="margin:0 0 .5rem"><a href="{% url 'bizpartners_portal:chat_history' %}"><i class="fas fa-arrow-left"></i> Chat history</a></p>
+<h1 style="font-size:1.35rem;margin:0">Chat on {{ s.started_at|date:"d M Y, g:i A" }}</h1>
+<p style="margin:.25rem 0 1rem;color:var(--pp-muted,#8A8797)">{% if s.is_open %}Still open · <a href="{% url 'bizpartners_portal:chat' %}">continue it</a>{% else %}{{ s.end_label }} · {{ s.ended_at|date:"d M Y, g:i A" }}{% endif %} · {{ s.duration }}</p>
+<section class="pv-card" style="padding:0">{% include 'bizpartners/_chat_transcript.html' with mine_partner=True %}</section>
+{% endblock %}

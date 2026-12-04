@@ -1,5 +1,6 @@
 from django.urls import path
 
+from . import chat_views as cv
 from . import issue_views as iv
 from . import views
 
@@ -8,6 +9,14 @@ app_name = 'bizpartners'
 urlpatterns = [
     path('', views.partner_list, name='list'),
     path('new/', views.partner_form, name='create'),
+    path('chat/', cv.inbox, name='chat'),
+    path('chat/logs/', cv.logs, name='chat_logs'),
+    path('chat/logs/<uuid:pk>/', cv.log_detail, name='chat_log'),
+    path('chat/logs/<uuid:pk>/download/', cv.log_download, name='chat_log_download'),
+    path('chat/<uuid:partner_id>/', cv.inbox, name='chat_thread'),
+    path('chat/<uuid:partner_id>/poll/', cv.staff_poll, name='chat_poll'),
+    path('chat/<uuid:partner_id>/send/', cv.staff_send, name='chat_send'),
+    path('chat/<uuid:partner_id>/end/', cv.staff_end, name='chat_end'),
     path('<uuid:pk>/', views.partner_detail, name='detail'),
     path('<uuid:pk>/edit/', views.partner_form, name='edit'),
     path('<uuid:pk>/login/', views.partner_login, name='login'),

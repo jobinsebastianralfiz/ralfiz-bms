@@ -212,9 +212,14 @@
         <i class="fas fa-handshake"></i>
         <span>Partners</span>
       </a>
-      <a href="{% url 'bizpartners:list' %}" class="nav-item {% if request.resolver_match.app_name == 'bizpartners' %}active{% endif %}">
+      <a href="{% url 'bizpartners:list' %}" class="nav-item {% if request.resolver_match.app_name == 'bizpartners' and 'chat' not in n %}active{% endif %}">
         <i class="fas fa-people-arrows"></i>
         <span>Business Partners</span>
+      </a>
+      <a href="{% url 'bizpartners:chat' %}" class="nav-item {% if request.resolver_match.app_name == 'bizpartners' and 'chat' in n %}active{% endif %}">
+        <i class="fas fa-comments"></i>
+        <span>Partner Chat</span>
+        <span class="nav-badge" id="pcStaffCount" hidden></span>
       </a>
       <a href="{% url 'asset_list' %}" class="nav-item {% if 'asset' in n %}active{% endif %}">
         <i class="fas fa-coins"></i>

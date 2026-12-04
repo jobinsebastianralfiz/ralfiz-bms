@@ -1,5 +1,6 @@
 from django.urls import path
 
+from . import chat_views as cv
 from . import issue_views as iv
 from . import portal_views as v
 
@@ -21,6 +22,12 @@ urlpatterns = [
     path('projects/<uuid:pk>/issues/add/', iv.portal_issue_add, name='issue_add'),
     path('projects/<uuid:project_pk>/<str:kind>/<uuid:pk>/file/', v.item_file, name='item_file'),
     path('alerts/', v.alerts, name='alerts'),
+    path('chat/', cv.portal_chat, name='chat'),
+    path('chat/poll/', cv.portal_poll, name='chat_poll'),
+    path('chat/send/', cv.portal_send, name='chat_send'),
+    path('chat/end/', cv.portal_end, name='chat_end'),
+    path('chat/history/', cv.portal_history, name='chat_history'),
+    path('chat/history/<uuid:pk>/', cv.portal_history_detail, name='chat_session'),
     path('payments/', v.payments, name='payments'),
     path('quotes/', v.quotes, name='quotes'),
     path('invoices/', v.invoices, name='invoices'),

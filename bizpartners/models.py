@@ -831,3 +831,125 @@ def _drop_issue_image_file(sender, instance, **kwargs):
     """Remove the file too, also when the issue or project is deleted."""
     if instance.image.name:
         instance.image.storage.delete(instance.image.name)
+
+
+# ─── Live chat between a partner (portal) and the Ralfiz team ──────────────
+
+class PartnerChatSession(models.Model):
+    """One sitting of the partner chat, kept with its messages as a log.
+
+    A session ends when either side presses End chat, or by itself once nobody has
+    written for IDLE_HOURS. The next message after that starts a new session.
+    """
+    IDLE_HOURS = 2
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    partner = models.ForeignKey(BusinessPartner, on_delete=models.CASCADE, related_name='chat_sessions')
+    started_at = models.DateTimeField(default=timezone.now, db_index=True)
+    started_by_partner = models.BooleanField(default=True)
+    last_message_at = models.DateTimeField(default=timezone.now)
+    ended_at = models.DateTimeField(null=True, blank=True)
+    ended_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    ended_by_partner = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ['-started_at']
+        indexes = [models.Index(fields=['partner', 'ended_at'])]
+
+    def __str__(self):
+        return f'{self.partner} · {self.started_at:%d %b %Y %H:%M}'
+
+    @property
+    def is_open(self):
+        return self.ended_at is None
+
+    @property
+    def idle_expired(self):
+        return self.is_open and timezone.now() - self.last_message_at > timezone.timedelta(hours=self.IDLE_HOURS)
+
+    @property
+    def end_label(self):
+        if self.is_open:
+            return 'Open'
+        if self.ended_by_partner:
+            return f'Ended by {self.partner.name}'
+        if self.ended_by_id:
+            return f'Ended by {self.ended_by.get_full_name() or self.ended_by.username}'
+        return f'Closed after {self.IDLE_HOURS} h with no messages'
+
+    @property
+    def duration(self):
+        end = self.ended_at or timezone.now()
+        mins = max(0, int((end - self.started_at).total_seconds() // 60))
+        return f'{mins // 60} h {mins % 60} min' if mins >= 60 else f'{mins} min'
+
+    def end(self, user=None, by_partner=False, at=None):
+        if not self.is_open:
+            return
+        self.ended_at = at or timezone.now()
+        self.ended_by = user
+        self.ended_by_partner = by_partner
+        self.save(update_fields=['ended_at', 'ended_by', 'ended_by_partner'])
+
+    @classmethod
+    def current(cls, partner):
+        """The open session, or None. A session left idle too long is closed on the way."""
+        s = cls.objects.filter(partner=partner, ended_at__isnull=True).order_by('-started_at').first()
+        if s and s.idle_expired:
+            s.end(at=s.last_message_at)
+            return None
+        return s
+
+    @classmethod
+    def post(cls, partner, user, body, from_partner):
+        """Add a message to the open session, starting one if there is none."""
+        now = timezone.now()
+        s = cls.current(partner)
+        if s is None:
+            s = cls.objects.create(partner=partner, started_at=now, last_message_at=now,
+                                   started_by_partner=from_partner)
+        else:
+            s.last_message_at = now
+            s.save(update_fields=['last_message_at'])
+        return PartnerChatMessage.objects.create(session=s, partner=partner, sender=user,
+                                                 from_partner=from_partner, body=body, created_at=now)
+
+    def transcript(self):
+        lines = [f'Chat with {self.partner.display_name}',
+                 f'Started {timezone.localtime(self.started_at):%d %b %Y, %I:%M %p}',
+                 f'{self.end_label}' + (f' at {timezone.localtime(self.ended_at):%d %b %Y, %I:%M %p}' if self.ended_at else ''),
+                 '']
+        for m in self.messages.select_related('sender', 'partner'):
+            lines.append(f'[{timezone.localtime(m.created_at):%d %b %Y %I:%M %p}] {m.sender_name}:')
+            lines.extend('    ' + ln for ln in m.body.splitlines() or [''])
+        return '\n'.join(lines) + '\n'
+
+
+class PartnerChatMessage(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    session = models.ForeignKey(PartnerChatSession, on_delete=models.CASCADE, related_name='messages')
+    partner = models.ForeignKey(BusinessPartner, on_delete=models.CASCADE, related_name='chat_messages')
+    sender = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    from_partner = models.BooleanField(default=True)
+    body = models.TextField(max_length=4000)
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+    read_at = models.DateTimeField(null=True, blank=True, help_text="When the other side saw it.")
+
+    class Meta:
+        ordering = ['created_at']
+        indexes = [models.Index(fields=['partner', 'created_at'])]
+
+    def __str__(self):
+        return f"{'Partner' if self.from_partner else 'Team'} · {self.partner} · {self.body[:40]}"
+
+    @property
+    def sender_name(self):
+        if self.from_partner:
+            return self.partner.name
+        u = self.sender
+        return (u.get_full_name() or u.username) if u else 'Ralfiz team'
+
+    def as_dict(self):
+        # from_client: the shared chat script (support-chat.js) reads this for "the outside side".
+        return {'id': str(self.id), 'from_client': self.from_partner, 'body': self.body,
+                'sender': self.sender_name, 'at': self.created_at.isoformat(), 'read': self.read_at is not None}

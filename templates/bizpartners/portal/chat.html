@@ -1,0 +1,26 @@
+{% extends 'bizpartners/portal/base.html' %}
+{% block title %}Chat with us{% endblock %}
+{% block content %}
+<div style="display:flex;align-items:flex-end;gap:1rem;flex-wrap:wrap;margin:0 0 1rem">
+  <div>
+    <h1 style="font-size:1.35rem;margin:0">Chat with us</h1>
+    <p style="margin:.25rem 0 0;color:var(--pp-muted,#8A8797)">Talk to the {{ company_name|default:"Ralfiz" }} team. Every chat is saved under Chat history.</p>
+  </div>
+  <div style="margin-left:auto;display:flex;gap:.5rem">
+    <a class="btn btn-ghost" href="{% url 'bizpartners_portal:chat_history' %}"><i class="fas fa-clock-rotate-left"></i> Chat history</a>
+    <button class="btn btn-ghost sc-end-btn" type="button" id="pcEnd" hidden><i class="fas fa-circle-stop"></i> End chat</button>
+  </div>
+</div>
+<div class="sc-page">
+  {% include 'bizpartners/portal/_chat_box.html' with chat_id='pcPage' chat_open=True %}
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+(function () {
+  var box = document.getElementById('pcPage'), chat = scChat(box), end = document.getElementById('pcEnd');
+  chat.onSession(function (id) { end.hidden = !id; });
+  end.addEventListener('click', function () { pcEndChat(chat, box); });
+})();
+</script>
+{% endblock %}

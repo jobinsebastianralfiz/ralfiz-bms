@@ -149,10 +149,16 @@ def alerts(request):
     `after`: newest client message this browser has already announced. Without it the
     browser starts from now, so old messages never chime. `unread` feeds the sidebar badge.
     """
+    from bizpartners.chat_views import staff_alert_items
+    from bizpartners.models import PartnerChatMessage
     unread_qs = SupportMessage.objects.filter(from_client=True, read_at__isnull=True)
-    latest = SupportMessage.objects.filter(from_client=True).aggregate(m=Max('created_at'))['m']
+    latest = max(filter(None, [
+        SupportMessage.objects.filter(from_client=True).aggregate(m=Max('created_at'))['m'],
+        PartnerChatMessage.objects.filter(from_partner=True).aggregate(m=Max('created_at'))['m'],
+    ]), default=None)
     out = {'latest': (latest or timezone.now()).isoformat(), 'items': [],
-           'unread': unread_qs.count()}
+           'unread': unread_qs.count(),
+           'partner_unread': PartnerChatMessage.objects.filter(from_partner=True, read_at__isnull=True).count()}
     after = _after(request)
     if after:
         new = (SupportMessage.objects.filter(from_client=True, created_at__gt=after,
@@ -164,5 +170,5 @@ def alerts(request):
                                                 'url': f'/support-chat/{m.client_id}/'})
             g['count'] += 1
             g['text'] = m.body[:140]
-        out['items'] = list(groups.values())
+        out['items'] = list(groups.values()) + staff_alert_items(after)
     return JsonResponse(out)

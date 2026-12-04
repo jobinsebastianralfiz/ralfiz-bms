@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Partner Chat{% endblock %}
+
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/support-chat.css' %}?v=2">{% endblock %}
+
+{% block content %}
+<div class="page-header" style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:1rem;">
+  <div>
+    <h1 class="page-title" style="margin:0;">Partner Chat</h1>
+    <p class="text-muted" style="margin:.2rem 0 0;">Live chat from the partner portal. A chat ends on End chat or after {{ idle_hours }} hours of silence, and is saved in the logs.</p>
+  </div>
+  <a href="{% url 'bizpartners:chat_logs' %}" class="btn btn-ghost" style="margin-left:auto;"><i class="fas fa-clock-rotate-left"></i> Chat logs</a>
+</div>
+
+<div class="sc-inbox">
+  <aside class="sc-list" id="scList">
+    <div class="sc-list-head">Partners</div>
+    {% for p in convos %}
+    <a class="sc-convo{% if current and p.pk == current.pk %} active{% endif %}{% if p.unread %} unread{% endif %}" href="{% url 'bizpartners:chat_thread' p.pk %}">
+      <span class="sc-av" aria-hidden="true">{{ p.display_name|make_list|first|upper }}</span>
+      <span class="sc-convo-body">
+        <strong>{{ p.display_name }}<small>{{ p.last_at|date:"j M, g:i A" }}</small></strong>
+        <span>{% if p.open_session %}<b style="color:#16a34a">●</b> {% endif %}{% if p.last_message and not p.last_message.from_partner %}You: {% endif %}{{ p.last_message.body|truncatechars:70 }}</span>
+      </span>
+      {% if p.unread %}<span class="sc-unread">{{ p.unread }}</span>{% endif %}
+    </a>
+    {% empty %}
+    <p class="sc-none">No chats yet. When a partner writes from their portal, it shows here with a chime.</p>
+    {% endfor %}
+    {% if startable %}
+    <form class="sc-start" method="get" onsubmit="if(this.p.value){location.href='{% url 'bizpartners:chat' %}'+this.p.value+'/';} return false;">
+      <label class="text-muted" style="font-size:12px;display:block;margin-bottom:4px;" for="pcStart">Start a chat with a partner</label>
+      <select class="form-control" id="pcStart" name="p" onchange="this.form.onsubmit()">
+        <option value="">Choose a partner with a portal login…</option>
+        {% for p in startable %}<option value="{{ p.pk }}">{{ p.display_name }}</option>{% endfor %}
+      </select>
+    </form>
+    {% endif %}
+  </aside>
+
+  <section class="sc-thread">
+    {% if current %}
+    <div class="sc-thread-head">
+      <div><strong>{{ current.display_name }}</strong><br><span>{% if current.company_name and current.name != current.company_name %}{{ current.name }}{% if current.email %} · {% endif %}{% endif %}{{ current.email|default:"" }}{% if not current.user_id %} · <b style="color:#b45309">no portal login yet, they can't read this</b>{% endif %}</span><br>
+        <span id="pcSessionNote">{% if session %}Session started {{ session.started_at|date:"j M, g:i A" }}{% else %}No open session. Your next message starts one.{% endif %}</span></div>
+      <div style="margin-left:auto;display:flex;gap:.75rem;align-items:center;">
+        <form method="post" action="{% url 'bizpartners:chat_end' current.pk %}" id="pcEndForm" {% if not session %}hidden{% endif %} onsubmit="return confirm('End this chat? It is saved in the chat logs and the next message starts a new session.')">
+          {% csrf_token %}<button type="submit" class="btn btn-ghost btn-sm"><i class="fas fa-circle-stop"></i> End chat</button>
+        </form>
+        <a href="{% url 'bizpartners:chat_logs' %}?partner={{ current.pk }}" style="margin-left:0">Logs</a>
+        <a href="{% url 'bizpartners:detail' current.pk %}" style="margin-left:0">Partner page</a>
+      </div>
+    </div>
+    <div class="sc-chat" id="scThread" data-me="staff" data-open="1" data-fast="3000" data-slow="15000"
+         data-poll="{% url 'bizpartners:chat_poll' current.pk %}" data-send="{% url 'bizpartners:chat_send' current.pk %}" data-csrf="{{ csrf_token }}"
+         data-empty="No open chat. Write the first message; {{ current.name }} sees it in their partner portal."
+         data-ended="This chat ended and is saved in the chat logs. Your next message starts a new session.">
+      <div class="sc-log" role="log" aria-live="polite" aria-label="Chat with {{ current.display_name }}"></div>
+      <div class="sc-seen" hidden>Seen</div>
+      <form class="sc-form" autocomplete="off">
+        <textarea class="sc-input" rows="1" maxlength="4000" placeholder="Reply to {{ current.name }}…" aria-label="Reply"></textarea>
+        <button class="sc-send" type="submit" aria-label="Send"><i class="fas fa-paper-plane"></i></button>
+      </form>
+      <div class="sc-hint">Enter to send · Shift+Enter for a new line</div>
+    </div>
+    {% else %}
+    <p class="sc-none">Pick a conversation.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/support-chat.js' %}?v=2"></script>
+<script>
+(function () {
+  var t = document.getElementById('scThread');
+  if (t) {
+    var chat = scChat(t), endForm = document.getElementById('pcEndForm'), note = document.getElementById('pcSessionNote');
+    chat.onSession(function (id) {
+      endForm.hidden = !id;
+      if (!id) note.textContent = 'No open session. Your next message starts one.';
+      else if (note.textContent.indexOf('Session started') !== 0) note.textContent = 'Session started just now';
+    });
+  }
+  setInterval(function () {
+    if (document.hidden) return;
+    fetch(location.href, { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.text() : null; }).then(function (html) {
+      if (!html) return;
+      var doc = new DOMParser().parseFromString(html, 'text/html'), fresh = doc.getElementById('scList'), list = document.getElementById('scList');
+      if (fresh && list && !list.contains(document.activeElement)) list.innerHTML = fresh.innerHTML;
+    }).catch(function () {});
+  }, 10000);
+})();
+</script>
+{% endblock %}

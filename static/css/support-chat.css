@@ -82,3 +82,10 @@
   .sc-fab { right: 16px; bottom: 16px; }
   .sc-panel { right: 12px; bottom: 86px; }
 }
+
+/* Partner chat: saved session read back as a transcript; End chat in the panel head */
+.sc-transcript .sc-log { overflow: visible; padding: 18px; }
+.sc-panel-head #pcPanelEnd { margin-left: auto; }
+.sc-panel-head #pcPanelEnd[hidden] { display: none; }
+.sc-panel-head #pcPanelEnd:not([hidden]) + a { margin-left: 0; }
+.sc-end-btn[hidden] { display: none; }

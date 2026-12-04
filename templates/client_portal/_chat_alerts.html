@@ -1,14 +1,14 @@
 {% comment %}On every staff page: chime + note when a client writes in the portal chat, and the unread
-count on the sidebar "Client Chat" link (#scStaffCount). Checks support_chat:alerts every 10 seconds;
+count on the sidebar "Client Chat" link (#scStaffCount). Partner chat messages come in the same poll (#pcStaffCount). Checks support_chat:alerts every 10 seconds;
 one open tab per browser announces each message. Sound needs one click on the page first (browser rule).{% endcomment %}
-<style>#scStaffCount[hidden]{display:none}</style>
+<style>#scStaffCount[hidden],#pcStaffCount[hidden]{display:none}</style>
 <div id="scAlerts" class="ji-alerts" style="bottom:auto;top:4.5rem;" aria-live="polite"></div>
 <script>
 (function () {
   if (window.scAlertsOn) return;
   window.scAlertsOn = true;
   var URL_ = "{% url 'support_chat:alerts' %}", KEY = 'scAlertAfter', MUTE = 'jiAlertMute';
-  var box = document.getElementById('scAlerts'), ctx = null, onInbox = location.pathname.indexOf('/support-chat/') === 0;
+  var box = document.getElementById('scAlerts'), ctx = null, onInbox = location.pathname.indexOf('/support-chat/') === 0 || location.pathname.indexOf('/business-partners/chat/') === 0;
   function unlock() { try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); } catch (e) {} }
   ['pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, unlock, { once: true, capture: true }); });
   function chime() {
@@ -39,8 +39,8 @@ one open tab per browser announces each message. Sound needs one click on the pa
     while (box.children.length > 3) box.lastChild.remove();
     setTimeout(function () { card.remove(); }, 60000);
   }
-  function badge(n) {
-    document.querySelectorAll('#scStaffCount, [data-sc-count]').forEach(function (b) {
+  function badge(n, sel) {
+    document.querySelectorAll(sel || '#scStaffCount, [data-sc-count]').forEach(function (b) {
       b.textContent = n > 99 ? '99+' : String(n); b.hidden = !n;
     });
   }
@@ -51,6 +51,7 @@ one open tab per browser announces each message. Sound needs one click on the pa
       .then(function (d) {
         if (!d || !d.latest) return;
         badge(d.unread);
+        badge(d.partner_unread || 0, '#pcStaffCount, [data-pc-count]');
         if (localStorage.getItem(KEY) !== after) return;  // another tab already announced this round
         localStorage.setItem(KEY, d.latest);
         if (!after || !d.items.length) return;
