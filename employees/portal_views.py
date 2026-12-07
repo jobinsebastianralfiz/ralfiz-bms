@@ -36,7 +36,7 @@ from .models import (
 # changes. Whitenoise serves these unhashed, and the service worker is
 # cache-first for static assets, so an unversioned URL is served from the old
 # cache forever -- which is exactly how the app icon got stuck.
-ASSET_V = '28'
+ASSET_V = '29'
 
 MONTHS = [
     '', 'January', 'February', 'March', 'April', 'May', 'June',
@@ -296,10 +296,17 @@ def dashboard(request):
             employee=employee, is_read=False, data__kind='hr_message').order_by('-created_at')[:3]),
         'my_agreement': employee.agreed_agreement,
         'my_fee_month': _fee_this_month(employee),
+        'season_greeting': _season_greeting(),
     })
     ctx.update(_board_dashboard(employee, today, record, [], list(open_work),
                                 ctx['upcoming_leave'], upcoming_classes, ctx['recent_notifications']))
     return render(request, 'staff/dashboard.html', ctx)
+
+
+def _season_greeting():
+    """The festive banner staff set at /business-partners/greetings/ with 'interns and employees' ticked."""
+    from bizpartners.models import SeasonGreeting
+    return SeasonGreeting.for_staff()
 
 
 def _fee_this_month(employee):
@@ -307,7 +314,10 @@ def _fee_this_month(employee):
     schedule = fee_schedule(employee)
     if not schedule or schedule['fee'] is None:
         return None
-    return {'current': schedule['current'], 'overdue': schedule['overdue_months']}
+    agreement = schedule['agreement']
+    return {'current': schedule['current'], 'overdue': schedule['overdue_months'],
+            'outstanding': schedule['outstanding'], 'fee': schedule['fee'],
+            'pay_url': agreement.payment_path() if agreement and schedule['outstanding'] else ''}
 
 
 TONES = ('plum', 'teal', 'coral')

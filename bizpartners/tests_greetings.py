@@ -65,7 +65,7 @@ class Greetings(TestCase):
         today = timezone.localdate()
         r = self.client.post(reverse('bizpartners:greeting_create'), {
             'title': 'Happy National Day', 'message': 'Proud day.', 'style': 'national', 'countries': 'Saudi Arabia',
-            'starts_on': today.isoformat(), 'ends_on': today.isoformat(), 'is_active': 'on'})
+            'starts_on': today.isoformat(), 'ends_on': today.isoformat(), 'is_active': 'on', 'show_to_partners': 'on'})
         self.assertRedirects(r, reverse('bizpartners:greetings'), fetch_redirect_response=False)
         g = SeasonGreeting.objects.get()
         r = self.client.get(reverse('bizpartners:greetings'))
@@ -106,7 +106,7 @@ class GreetingPictures(TestCase):
 
     def post(self, url, **extra):
         data = {'title': 'Merry Christmas', 'message': 'Hi.', 'style': 'christmas', 'countries': '',
-                'starts_on': self.today, 'ends_on': self.today, 'is_active': 'on'}
+                'starts_on': self.today, 'ends_on': self.today, 'is_active': 'on', 'show_to_partners': 'on'}
         data.update(extra)
         return self.client.post(url, data)
 
@@ -173,3 +173,52 @@ class GreetingEffects(GreetingPictures):
             r = self.post(reverse('bizpartners:greeting_create'), animation=f)
             self.assertEqual(r.status_code, 200, f.name)
         self.assertFalse(SeasonGreeting.objects.exists())
+
+
+class StaffGreetings(TestCase):
+    """A greeting ticked for interns and employees shows on their staff-portal Home."""
+
+    def setUp(self):
+        from employees.models import Employee
+        user = User.objects.create_user('asha', first_name='Asha', password='pw-123456')
+        self.emp = Employee.objects.create(user=user, employee_id='EMP906', employment_type='intern',
+                                           role='intern', phone='9876543211', status='active')
+        self.partner_user = User.objects.create_user('ahmed', 'a@x.sa', 'pass12345')
+        self.partner = BusinessPartner.objects.create(name='Ahmed Ali', company_name='Riyadh Tech', country='KSA',
+                                                      user=self.partner_user)
+
+    def test_only_staff_ticked_greetings_reach_staff(self):
+        _g(title='Happy Founding Day', countries='Saudi Arabia')            # partners only (default)
+        self.assertIsNone(SeasonGreeting.for_staff())
+        xmas = _g(title='Merry Christmas', show_to_staff=True)
+        self.assertEqual(SeasonGreeting.for_staff(), xmas)
+        self.client.force_login(self.emp.user)
+        r = self.client.get(reverse('staff:dashboard'))
+        self.assertContains(r, 'Merry Christmas')
+        self.assertContains(r, 'Dear Asha,')
+        self.assertContains(r, 'season-greeting.css')
+        self.assertNotContains(r, 'Happy Founding Day')
+
+    def test_staff_only_greeting_skips_partners(self):
+        g = _g(title='Happy Onam', style='onam', show_to_staff=True, show_to_partners=False)
+        self.assertIsNone(SeasonGreeting.for_partner(self.partner))
+        self.assertEqual(g.partners(), [])
+        self.assertEqual(SeasonGreeting.for_staff(), g)
+
+    def test_form_needs_an_audience_and_saves_staff_tick(self):
+        staff = User.objects.create_superuser('boss', 'b@x.in', 'pw-123456')
+        self.client.force_login(staff)
+        today = timezone.localdate()
+        data = {'title': 'Merry Christmas', 'message': 'Hi', 'style': 'christmas', 'countries': '',
+                'starts_on': today.isoformat(), 'ends_on': today.isoformat(), 'is_active': 'on'}
+        r = self.client.post(reverse('bizpartners:greeting_create'), data)
+        self.assertContains(r, 'Tick who sees it')
+        self.assertFalse(SeasonGreeting.objects.exists())
+        r = self.client.post(reverse('bizpartners:greeting_create'), {**data, 'show_to_staff': 'on'})
+        self.assertEqual(r.status_code, 302)
+        g = SeasonGreeting.objects.get()
+        self.assertTrue(g.show_to_staff)
+        self.assertFalse(g.show_to_partners)
+        self.client.get(r['Location'])
+        page = self.client.get(reverse('bizpartners:greetings'))
+        self.assertContains(page, 'interns and employees (1)')

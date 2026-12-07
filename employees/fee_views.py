@@ -24,6 +24,29 @@ def _back(employee):
     return reverse('emp_employee_detail', args=[employee.pk]) + '#fees'
 
 
+def fee_rows(show=''):
+    """Everyone on a fee with their schedule, most overdue first. show='overdue' keeps
+    only people with overdue months, 'due' only people who owe anything, 'all' keeps
+    people who have left too."""
+    people = (Employee.objects.filter(agreement_requests__status='accepted').distinct()
+              .select_related('user').prefetch_related('agreement_requests', 'fee_payments'))
+    rows = []
+    for emp in people:
+        schedule = fee_schedule(emp)
+        if not schedule or schedule['fee'] is None:
+            continue
+        if show == 'overdue' and not schedule['overdue_months']:
+            continue
+        if show == 'due' and not schedule['outstanding']:
+            continue
+        if show != 'all' and emp.status != 'active' and not schedule['outstanding']:
+            continue
+        last = next((p for r in schedule['rows'] for p in r['payments'] if not p.is_waived), None)
+        rows.append({'employee': emp, 's': schedule, 'last': last})
+    rows.sort(key=lambda r: (-r['s']['overdue_months'], -r['s']['outstanding'], r['employee'].full_name))
+    return rows
+
+
 @login_required
 @require_POST
 def fee_record(request, pk):
@@ -77,20 +100,7 @@ def fee_delete(request, payment_id):
 def fee_overview(request):
     """Every intern on a fee, with this month's status and what is overdue."""
     show = request.GET.get('show', '')
-    people = (Employee.objects.filter(agreement_requests__status='accepted').distinct()
-              .select_related('user').prefetch_related('agreement_requests', 'fee_payments'))
-    rows = []
-    for emp in people:
-        schedule = fee_schedule(emp)
-        if not schedule or schedule['fee'] is None:
-            continue
-        if show == 'overdue' and not schedule['overdue_months']:
-            continue
-        if show != 'all' and emp.status != 'active' and not schedule['outstanding']:
-            continue
-        last = next((p for r in schedule['rows'] for p in r['payments'] if not p.is_waived), None)
-        rows.append({'employee': emp, 's': schedule, 'last': last})
-    rows.sort(key=lambda r: (-r['s']['overdue_months'], -r['s']['outstanding'], r['employee'].full_name))
+    rows = fee_rows(show)
     month = month_start(timezone.localdate())
     totals = {
         'interns': len(rows),

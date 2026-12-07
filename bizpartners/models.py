@@ -1041,7 +1041,7 @@ def country_key(name):
 
 
 class SeasonGreeting(models.Model):
-    """A festive greeting on the partner dashboard (Christmas, Eid, a national day...).
+    """A festive greeting on the partner dashboard and/or the intern/employee Home (Christmas, Eid, a national day...).
 
     Shown from starts_on to ends_on to partners whose country is listed, or to every
     partner when no country is listed. A greeting for their own country wins over one for all.
@@ -1086,6 +1086,9 @@ class SeasonGreeting(models.Model):
     animation = models.FileField('Lottie animation', upload_to='greetings/', blank=True,
                                  help_text='Optional: a Lottie .json file (e.g. from lottiefiles.com, "Download → Lottie JSON"). Up to 3 MB.')
     animation_place = models.CharField('Animation plays', max_length=8, choices=PLACE_CHOICES, default='side')
+    show_to_partners = models.BooleanField('Show to business partners', default=True)
+    show_to_staff = models.BooleanField('Show to interns and employees', default=False,
+                                        help_text='On their Home in the staff portal. Countries only apply to partners.')
     is_active = models.BooleanField('On', default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -1099,6 +1102,8 @@ class SeasonGreeting(models.Model):
         from django.core.exceptions import ValidationError
         if self.starts_on and self.ends_on and self.ends_on < self.starts_on:
             raise ValidationError({'ends_on': 'The last day must be on or after the first day.'})
+        if not self.show_to_partners and not self.show_to_staff:
+            raise ValidationError('Tick who sees it: business partners, interns and employees, or both.')
 
     @property
     def icon(self):
@@ -1127,15 +1132,24 @@ class SeasonGreeting(models.Model):
         return 'showing'
 
     def partners(self):
+        if not self.show_to_partners:
+            return []
         return [p for p in BusinessPartner.objects.filter(is_active=True) if self.matches(p.country)]
 
     @classmethod
     def for_partner(cls, partner, today=None):
         today = today or timezone.localdate()
-        live = [g for g in cls.objects.filter(is_active=True, starts_on__lte=today, ends_on__gte=today)
+        live = [g for g in cls.objects.filter(is_active=True, show_to_partners=True, starts_on__lte=today, ends_on__gte=today)
                 if g.matches(partner.country)]
         live.sort(key=lambda g: (g.for_everyone, -g.starts_on.toordinal()))
         return live[0] if live else None
+
+    @classmethod
+    def for_staff(cls, today=None):
+        """The greeting on the intern/employee Home: the newest one running that is ticked for staff."""
+        today = today or timezone.localdate()
+        return (cls.objects.filter(is_active=True, show_to_staff=True, starts_on__lte=today, ends_on__gte=today)
+                .order_by('-starts_on', '-created_at').first())
 
 
 @receiver(post_delete, sender=SeasonGreeting)

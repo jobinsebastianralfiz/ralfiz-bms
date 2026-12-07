@@ -1,7 +1,10 @@
 {% extends 'staff/base.html' %}
+{% load static money %}
 
 {% block title %}Home{% endblock %}
 {% block heading %}Home{% endblock %}
+
+{% block extra_css %}{% if season_greeting %}<link rel="stylesheet" href="{% static 'css/season-greeting.css' %}?v=5">{% endif %}{% endblock %}
 
 {% block content %}
 <header class="sd-head">
@@ -18,6 +21,7 @@
   </div>
 </header>
 
+{% if season_greeting %}{% include 'bizpartners/portal/_greeting.html' with greeting=season_greeting first_name=first_name company_name='Ralfiz Technologies' %}{% endif %}
 {% for m in hr_messages %}
 <section class="sd-msg" aria-label="Message from Ralfiz">
   <span class="sd-msg-ico"><i class="fas fa-comment-dots"></i></span>
@@ -28,6 +32,16 @@
   <form method="post" action="{% url 'staff:message_seen' m.pk %}">{% csrf_token %}<button type="submit" class="sd-msg-ok"><i class="fas fa-check"></i> Got it</button></form>
 </section>
 {% endfor %}
+{% if my_fee_month.outstanding %}
+<section class="sd-msg sd-fee{% if my_fee_month.overdue %} is-overdue{% endif %}" aria-label="Fee due">
+  <span class="sd-msg-ico"><i class="fas fa-indian-rupee-sign"></i></span>
+  <div class="sd-msg-body">
+    <div class="sd-msg-head"><strong>Fee due: &#8377;{{ my_fee_month.outstanding|inr:0 }}</strong><span>{% if my_fee_month.overdue %}{{ my_fee_month.overdue }} month{{ my_fee_month.overdue|pluralize }} overdue{% else %}{{ my_fee_month.current.month|date:"F" }} fee{% endif %} · &#8377;{{ my_fee_month.fee|inr:0 }} a month</span></div>
+    <p>{% if my_fee_month.overdue %}Please pay the pending amount soon.{% else %}This month's fee is not paid yet.{% endif %} Your receipt shows up under <a href="{% url 'staff:fee_list' %}">Fees &amp; receipts</a> once it is recorded.</p>
+  </div>
+  {% if my_fee_month.pay_url %}<a href="{{ my_fee_month.pay_url }}" class="sd-msg-ok sd-fee-pay"><i class="fas fa-qrcode"></i> Pay with UPI</a>{% else %}<a href="{% url 'staff:fee_list' %}" class="sd-msg-ok sd-fee-pay">View fees</a>{% endif %}
+</section>
+{% endif %}
 <section class="sd-cards" aria-label="Today">
   <a class="sd-card plum" href="{% url 'staff:attendance' %}">
     <div class="sd-card-top"><span class="sd-card-ico"><i class="fas fa-fingerprint"></i></span>

@@ -354,3 +354,11 @@
 .sd-head p.sd-agreed i { margin-right: 4px; }
 .sd-head p.sd-agreed b { font-weight: 700; }
 .sd-head p.sd-agreed a.sd-fee-link { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+
+/* Fee due, on Home while anything is owed */
+.sd-fee { border-left-color: #f59e0b; }
+.sd-fee .sd-msg-ico { background: rgba(245, 158, 11, .16); color: #b45309; }
+.sd-fee.is-overdue { border-left-color: #dc2626; }
+.sd-fee.is-overdue .sd-msg-ico { background: rgba(220, 38, 38, .12); color: #b91c1c; }
+.sd-fee-pay { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+@media (max-width: 560px) { .sd-fee-pay { width: 100%; justify-content: center; } }

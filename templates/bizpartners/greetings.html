@@ -6,7 +6,7 @@
 <div class="page-header" style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:1rem;">
   <div>
     <h1 class="page-title" style="margin:0;">Partner Greetings</h1>
-    <p class="text-muted" style="margin:.2rem 0 0;">Festive greetings on the partner dashboard. Each partner sees the one running for their country; a greeting with no country goes to everyone.</p>
+    <p class="text-muted" style="margin:.2rem 0 0;">Festive greetings on the partner dashboard and, when ticked, on the Home of interns and employees. Each partner sees the one running for their country; a greeting with no country goes to every partner.</p>
   </div>
   <a href="{% url 'bizpartners:greeting_create' %}" class="btn btn-primary" style="margin-left:auto"><i class="fas fa-plus"></i> Add greeting</a>
 </div>
@@ -17,7 +17,7 @@
     <div>
       {% if g.st == 'showing' %}<span class="badge badge-success">Showing now</span>{% elif g.st == 'scheduled' %}<span class="badge badge-info">Scheduled</span>{% elif g.st == 'ended' %}<span class="badge badge-secondary">Ended</span>{% else %}<span class="badge badge-secondary">Off</span>{% endif %}
       <strong style="margin-left:.4rem">{{ g.starts_on|date:"d M" }} – {{ g.ends_on|date:"d M Y" }}</strong>
-      <span class="text-muted">· {% if g.for_everyone %}All partners{% else %}{{ g.countries }}{% endif %} · reaches {{ g.reach }} partner{{ g.reach|pluralize }}</span>
+      <span class="text-muted">{% if g.show_to_partners %}· {% if g.for_everyone %}All partners{% else %}{{ g.countries }}{% endif %} · reaches {{ g.reach }} partner{{ g.reach|pluralize }}{% endif %}{% if g.show_to_staff %} · <i class="fas fa-user-graduate"></i> interns and employees ({{ g.staff_reach }}){% endif %}</span>
     </div>
     <div style="margin-left:auto;display:flex;gap:.5rem">
       <a href="{% url 'bizpartners:greeting_edit' g.pk %}" class="btn btn-sm btn-secondary"><i class="fas fa-pen"></i> Edit</a>

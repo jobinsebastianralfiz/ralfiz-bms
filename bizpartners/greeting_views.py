@@ -1,4 +1,5 @@
-"""Season greetings: staff set them at /business-partners/greetings/, partners see them on their dashboard."""
+"""Season greetings: staff set them at /business-partners/greetings/; partners see them on their dashboard,
+interns and employees on their staff-portal Home when ticked."""
 import json
 
 from django import forms
@@ -18,7 +19,7 @@ DATE = forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')
 class GreetingForm(forms.ModelForm):
     class Meta:
         model = SeasonGreeting
-        fields = ['title', 'message', 'style', 'countries', 'starts_on', 'ends_on', 'effect', 'image', 'motion',
+        fields = ['title', 'message', 'style', 'show_to_partners', 'countries', 'show_to_staff', 'starts_on', 'ends_on', 'effect', 'image', 'motion',
                   'animation', 'animation_place', 'is_active']
         widgets = {'message': forms.Textarea(attrs={'rows': 3}), 'starts_on': DATE, 'ends_on': DATE}
 
@@ -96,9 +97,12 @@ def _partner_countries():
 def greeting_list(request):
     today = timezone.localdate()
     greetings = list(SeasonGreeting.objects.all())
+    from employees.models import Employee
+    staff_count = Employee.objects.filter(status='active').count()
     for g in greetings:
         g.st = g.state(today)
         g.reach = len(g.partners())
+        g.staff_reach = staff_count if g.show_to_staff else 0
     return render(request, 'bizpartners/greetings.html', {'greetings': greetings, 'today': today})
 
 
@@ -108,7 +112,10 @@ def greeting_form(request, pk=None):
     form = GreetingForm(request.POST or None, request.FILES or None, instance=g)
     if request.method == 'POST' and form.is_valid():
         saved = form.save()
-        messages.success(request, f'"{saved.title}" saved. It shows to {len(saved.partners())} partner(s) from '
+        who = [f'{len(saved.partners())} partner(s)'] if saved.show_to_partners else []
+        if saved.show_to_staff:
+            who.append('interns and employees')
+        messages.success(request, f'"{saved.title}" saved. It shows to {" and ".join(who)} from '
                                   f'{saved.starts_on:%d %b} to {saved.ends_on:%d %b %Y}.')
         return redirect('bizpartners:greetings')
     return render(request, 'bizpartners/greeting_form.html', {

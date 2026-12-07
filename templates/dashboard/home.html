@@ -250,6 +250,29 @@
   </ul>
   </div>
 </section>
+<section class="bx home-dues home-fees" id="homeFees">
+  <div class="bx__head"><h2 class="bx__title"><span class="bx-ico"><i class="fas fa-indian-rupee-sign"></i></span>Intern fees due{% if fees_due.overdue_people %} <span class="nav-badge">{{ fees_due.overdue_people }} overdue</span>{% endif %}</h2>
+    <a href="{% url 'fee_overview' %}?show=due" class="bx-chip">All</a></div>
+  <p class="bx-sub">{% if fees_due.count %}&#8377;{{ fees_due.total|inr:0 }} owed by {{ fees_due.count }} {% if fees_due.count == 1 %}person{% else %}people{% endif %}{% else %}Interns and employees on a monthly fee{% endif %}</p>
+  <div class="bx-scroll">
+  <ul class="home-list">
+    {% for r in fees_due.rows %}
+    <li class="{% if r.s.overdue_months %}is-overdue{% endif %}">
+      <a href="{% url 'emp_employee_detail' r.employee.pk %}#fees" class="home-list__main">
+        <span class="home-list__title">{{ r.employee.full_name }}</span>
+        <span class="home-list__sub">&#8377;{{ r.s.fee|inr:0 }} a month{% if r.last %} · last paid {{ r.last.paid_on|date:"d M" }}{% endif %}</span>
+      </a>
+      <div class="home-list__side">
+        <span class="home-dues__date">&#8377;{{ r.s.outstanding|inr:0 }}</span>
+        <span class="home-list__when{% if r.s.overdue_months %} is-late{% endif %}">{% if r.s.overdue_months %}{{ r.s.overdue_months }} month{{ r.s.overdue_months|pluralize }} overdue{% else %}due this month{% endif %}</span>
+      </div>
+    </li>
+    {% empty %}
+    <li class="home-list__empty">Nobody owes a fee right now.</li>
+    {% endfor %}
+  </ul>
+  </div>
+</section>
 <section class="bx">
   <div class="bx__head"><h2 class="bx__title"><span class="bx-ico"><i class="fas fa-clock-rotate-left"></i></span>Recent activity</h2></div>
   <ul class="activity">

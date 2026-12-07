@@ -141,3 +141,30 @@ class PageTests(Base):
         self.assertContains(r, 'Overdue')
         dash = self.client.get(reverse('staff:dashboard'))
         self.assertContains(dash, '1 month overdue')
+
+
+class DashboardFeeCardTests(Base):
+    """What is owed shows on the intern's Home and on the owner's dashboard at '/'."""
+
+    @mock.patch('django.utils.timezone.localdate', return_value=TODAY)
+    def test_staff_home_shows_fee_due_until_paid(self, _today):
+        self.client.force_login(self.emp.user)
+        r = self.client.get(reverse('staff:dashboard'))
+        self.assertContains(r, 'Fee due: &#8377;2,250')   # Oct, Nov, Dec at 750
+        self.assertContains(r, '2 months overdue')
+        for m in (date(2026, 10, 1), date(2026, 11, 1), date(2026, 12, 1)):
+            self.pay(m)
+        r = self.client.get(reverse('staff:dashboard'))
+        self.assertNotContains(r, 'Fee due:')
+
+    @mock.patch('django.utils.timezone.localdate', return_value=TODAY)
+    def test_owner_dashboard_lists_who_owes(self, _today):
+        self.client.force_login(self.hr)
+        r = self.client.get(reverse('dashboard'))
+        self.assertContains(r, 'Intern fees due')
+        self.assertContains(r, 'Asha Nair')
+        self.assertContains(r, '2 months overdue')
+        for m in (date(2026, 10, 1), date(2026, 11, 1), date(2026, 12, 1)):
+            self.pay(m)
+        r = self.client.get(reverse('dashboard'))
+        self.assertContains(r, 'Nobody owes a fee right now.')

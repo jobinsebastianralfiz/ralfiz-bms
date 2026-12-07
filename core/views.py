@@ -154,7 +154,14 @@ def home_dashboard(request):
         best = max(months, key=lambda m: m['amount'] or 0)
         hero['best_label'], hero['best_amount'] = best['label'], best['amount'] or 0
 
+    from employees.fee_views import fee_rows
+    owing = fee_rows('due')
+    fees_due = {'rows': owing[:6], 'count': len(owing),
+                'total': sum((r['s']['outstanding'] for r in owing), 0),
+                'overdue_people': sum(1 for r in owing if r['s']['overdue_months'])}
+
     return render(request, 'dashboard/home.html', {
+        'fees_due': fees_due,
         'hero': hero,
         'chat_convos': chat_convos,
         'chat_unread_total': sum(c.unread for c in chat_convos),

@@ -45,6 +45,7 @@
     <h3 class="card-title"><i class="fas fa-indian-rupee-sign"></i> Interns</h3>
     <div class="card-actions d-flex gap-2">
       <a href="?" class="btn btn-sm {% if not show %}btn-primary{% else %}btn-ghost{% endif %}">Active</a>
+      <a href="?show=due" class="btn btn-sm {% if show == 'due' %}btn-primary{% else %}btn-ghost{% endif %}">Owing</a>
       <a href="?show=overdue" class="btn btn-sm {% if show == 'overdue' %}btn-primary{% else %}btn-ghost{% endif %}">Overdue</a>
       <a href="?show=all" class="btn btn-sm {% if show == 'all' %}btn-primary{% else %}btn-ghost{% endif %}">Everyone</a>
     </div>
@@ -65,7 +66,7 @@
         <td class="text-end"><a href="{% url 'emp_employee_detail' r.employee.pk %}#fees" class="btn btn-sm btn-ghost"><i class="fas fa-receipt"></i> Record</a></td>
       </tr>
       {% empty %}
-      <tr><td colspan="7" class="text-center text-muted" style="padding: 2rem;">{% if show == 'overdue' %}Nobody is behind on their fee.{% else %}No intern has signed an agreement with a monthly fee yet.{% endif %}</td></tr>
+      <tr><td colspan="7" class="text-center text-muted" style="padding: 2rem;">{% if show == 'due' %}Nobody owes a fee right now.{% elif show == 'overdue' %}Nobody is behind on their fee.{% else %}No intern has signed an agreement with a monthly fee yet.{% endif %}</td></tr>
       {% endfor %}
       </tbody>
     </table>
