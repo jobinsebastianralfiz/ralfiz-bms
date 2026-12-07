@@ -150,12 +150,15 @@ class DashboardFeeCardTests(Base):
     def test_staff_home_shows_fee_due_until_paid(self, _today):
         self.client.force_login(self.emp.user)
         r = self.client.get(reverse('staff:dashboard'))
-        self.assertContains(r, 'Fee due: &#8377;2,250')   # Oct, Nov, Dec at 750
+        self.assertContains(r, 'class="sd-fee-amt">&#8377;2,250<')   # Oct, Nov, Dec at 750
+        self.assertContains(r, 'Fee overdue')
         self.assertContains(r, '2 months overdue')
+        self.assertContains(r, 'sv-fee-due')                            # Due pill on My fees in the menu
         for m in (date(2026, 10, 1), date(2026, 11, 1), date(2026, 12, 1)):
             self.pay(m)
         r = self.client.get(reverse('staff:dashboard'))
-        self.assertNotContains(r, 'Fee due:')
+        self.assertNotContains(r, 'sd-fee-amt')
+        self.assertNotContains(r, 'sv-fee-due')
 
     @mock.patch('django.utils.timezone.localdate', return_value=TODAY)
     def test_owner_dashboard_lists_who_owes(self, _today):

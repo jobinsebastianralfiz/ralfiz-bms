@@ -36,7 +36,7 @@ from .models import (
 # changes. Whitenoise serves these unhashed, and the service worker is
 # cache-first for static assets, so an unversioned URL is served from the old
 # cache forever -- which is exactly how the app icon got stuck.
-ASSET_V = '29'
+ASSET_V = '30'
 
 MONTHS = [
     '', 'January', 'February', 'March', 'April', 'May', 'June',
@@ -193,6 +193,7 @@ def _base_context(request, active_nav=''):
     employee = request.employee
     return {
         'has_wallet': _has_wallet(employee),
+        'fee_due': _owes_fee(employee),
         'employee': employee,
         'is_intern': is_intern(employee),
         'active_nav': active_nav,
@@ -301,6 +302,15 @@ def dashboard(request):
     ctx.update(_board_dashboard(employee, today, record, [], list(open_work),
                                 ctx['upcoming_leave'], upcoming_classes, ctx['recent_notifications']))
     return render(request, 'staff/dashboard.html', ctx)
+
+
+def _owes_fee(employee):
+    """True while an intern on a fee has anything unpaid: puts a Due pill on My fees in the menu."""
+    if not is_intern(employee):
+        return False
+    from .fee_models import fee_schedule
+    schedule = fee_schedule(employee)
+    return bool(schedule and schedule['outstanding'])
 
 
 def _season_greeting():

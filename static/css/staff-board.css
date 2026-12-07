@@ -355,10 +355,32 @@
 .sd-head p.sd-agreed b { font-weight: 700; }
 .sd-head p.sd-agreed a.sd-fee-link { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
 
-/* Fee due, on Home while anything is owed */
-.sd-fee { border-left-color: #f59e0b; }
-.sd-fee .sd-msg-ico { background: rgba(245, 158, 11, .16); color: #b45309; }
-.sd-fee.is-overdue { border-left-color: #dc2626; }
-.sd-fee.is-overdue .sd-msg-ico { background: rgba(220, 38, 38, .12); color: #b91c1c; }
-.sd-fee-pay { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
-@media (max-width: 560px) { .sd-fee-pay { width: 100%; justify-content: center; } }
+/* Fee due, on Home while anything is owed: a loud banner, amber when due, red when overdue */
+.sd-fee { position: relative; overflow: hidden; display: flex; align-items: center; gap: 18px; margin: 0 0 16px; padding: 18px 20px;
+  border-radius: 18px; color: #fff; background: linear-gradient(120deg, #D97706 0%, #F59E0B 55%, #FBBF24 100%);
+  box-shadow: 0 10px 24px -12px rgba(217, 119, 6, .7); }
+.sd-fee.is-overdue { background: linear-gradient(120deg, #B91C1C 0%, #DC2626 55%, #F97316 100%); box-shadow: 0 10px 24px -12px rgba(185, 28, 28, .75); }
+.sd-fee::after { content: '\20B9'; position: absolute; right: 150px; top: -34px; font-size: 150px; font-weight: 800; color: rgba(255,255,255,.12); pointer-events: none; }
+.sd-fee-ico { flex: none; width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center; font-size: 24px;
+  background: rgba(255,255,255,.2); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); animation: sdFeePulse 2s ease-in-out infinite; }
+@keyframes sdFeePulse { 0%,100% { box-shadow: inset 0 0 0 1px rgba(255,255,255,.35), 0 0 0 0 rgba(255,255,255,.45); }
+  50% { box-shadow: inset 0 0 0 1px rgba(255,255,255,.35), 0 0 0 10px rgba(255,255,255,0); } }
+.sd-fee-body { flex: 1; min-width: 0; position: relative; z-index: 1; }
+.sd-fee-tag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; background: #fff; color: #B45309;
+  font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.sd-fee.is-overdue .sd-fee-tag { color: #B91C1C; }
+.sd-fee-amt { display: block; margin: 6px 0 2px; font-size: 30px; line-height: 1.1; font-weight: 800; letter-spacing: -.02em; }
+.sd-fee p { margin: 0; font-size: 13.5px; line-height: 1.45; opacity: .95; }
+.sd-fee p a { color: #fff; font-weight: 700; text-decoration: underline; }
+.sd-fee-act { flex: none; display: flex; flex-direction: column; gap: 8px; align-items: stretch; position: relative; z-index: 1; }
+.sd-fee-pay { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 42px; padding: 0 18px; border-radius: 12px;
+  background: #fff; color: #1E1B2E; font-weight: 800; font-size: 14px; text-decoration: none; box-shadow: 0 6px 14px -6px rgba(0,0,0,.35); }
+.sd-fee-pay:hover { transform: translateY(-1px); }
+.sd-fee-more { text-align: center; color: #fff; font-size: 12.5px; font-weight: 600; text-decoration: none; opacity: .9; }
+.sd-fee-more:hover { opacity: 1; text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) { .sd-fee-ico { animation: none; } }
+@media (max-width: 560px) { .sd-fee { flex-wrap: wrap; } .sd-fee-act { width: 100%; } .sd-fee::after { right: 10px; } }
+
+/* "Due" pill on My fees in the menus */
+.sv-fee-due { margin-left: auto; background: #DC2626; color: #fff; border-radius: 99px; font-size: 10.5px; font-weight: 800;
+  padding: 1px 8px; text-transform: uppercase; letter-spacing: .04em; }
