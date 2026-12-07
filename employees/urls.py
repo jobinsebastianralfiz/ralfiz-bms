@@ -4,6 +4,7 @@ from rest_framework_simplejwt.views import TokenRefreshView
 from . import views
 from . import task_api
 from . import daily_report_api
+from bizpartners import app_api as joint_api
 from .auth_views import EmployeeTokenObtainView
 
 app_name = 'employees'
@@ -90,6 +91,14 @@ urlpatterns = [
     path('owner/employees/', views.OwnerEmployeeListView.as_view(), name='owner_employees'),
     path('owner/employees/<uuid:pk>/', views.OwnerEmployeeDetailView.as_view(), name='owner_employee_detail'),
     path('owner/partners/', views.OwnerPartnerListView.as_view(), name='owner_partners'),
+    # Business partners: joint projects and their issue lists (bizpartners/app_api.py)
+    path('owner/joint-projects/', joint_api.JointProjectListView.as_view(), name='owner_joint_projects'),
+    path('owner/joint-projects/alerts/', joint_api.JointIssueAlertsView.as_view(), name='owner_joint_alerts'),
+    path('owner/joint-projects/<uuid:pk>/issues/', joint_api.JointProjectIssuesView.as_view(), name='owner_joint_issues'),
+    path('owner/joint-projects/<uuid:pk>/issues/<uuid:issue_id>/', joint_api.JointIssueDetailView.as_view(),
+         name='owner_joint_issue_detail'),
+    path('owner/joint-issues/pictures/<uuid:image_id>/', joint_api.JointIssuePictureView.as_view(),
+         name='owner_joint_issue_picture'),
     path('owner/company-assets/', views.OwnerCompanyAssetListView.as_view(), name='owner_company_assets'),
     path('owner/company-documents/', views.OwnerCompanyDocumentListView.as_view(), name='owner_company_documents'),
 

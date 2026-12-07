@@ -803,6 +803,25 @@ class JointIssue(models.Model):
         return created
 
 
+def partner_side_issues(qs=None):
+    """Issues the partner or one of their team logins added (not Ralfiz staff)."""
+    qs = JointIssue.objects.all() if qs is None else qs
+    return qs.filter(created_by__isnull=False).filter(
+        models.Q(created_by=models.F('project__partner__user'))
+        | models.Q(created_by__partner_member_profile__partner=models.F('project__partner')))
+
+
+class JointIssueSeen(models.Model):
+    """When a staff login last opened a joint project's issue list (in the app).
+    Partner issues added after it count as new on that person's badge."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='+')
+    project = models.ForeignKey(JointProject, on_delete=models.CASCADE, related_name='+')
+    seen_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['user', 'project'], name='joint_issue_seen_unique')]
+
+
 def joint_issue_image_path(instance, filename):
     ext = os.path.splitext(filename)[1].lower()
     if ext not in ('.png', '.jpg', '.jpeg', '.webp', '.gif'):

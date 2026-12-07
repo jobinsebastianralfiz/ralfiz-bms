@@ -289,6 +289,8 @@ def project_request(request):
                 partner=request.partner, title=title, client_name=form.cleaned_data['client_name'],
                 description=form.full_description(), status='lead', deal_type='fixed',
                 partner_share_percent=request.partner.default_partner_share, requested_by_partner=True)
+            from .issue_views import notify_project_request
+            notify_project_request(project)
         messages.success(request, 'Request sent. The Ralfiz team will get back to you here.')
         return redirect('bizpartners_portal:project', pk=project.pk)
     return render(request, 'bizpartners/portal/project_request.html', _ctx(request, 'projects', form=form))

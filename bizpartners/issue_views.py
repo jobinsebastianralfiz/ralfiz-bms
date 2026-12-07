@@ -18,7 +18,7 @@ from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_POST
 
 from .issue_ai import MAX_ISSUES, Feedback, IssueAIError, draft_issues, read_upload
-from .models import JointIssue, JointIssueImage, JointProject, JointUpdate
+from .models import JointIssue, JointIssueImage, JointProject, JointUpdate, partner_side_issues
 from .portal_views import _ctx, partner_required
 
 logger = logging.getLogger(__name__)
@@ -389,6 +389,24 @@ def read_issue_workbook(data):
     raise IssueAIError('No sheet in that file has an "Issue" column.')
 
 
+def notify_project_request(project):
+    """Tell the owners (app + push) a partner asked for a new project. Never blocks the request."""
+    try:
+        from employees.models import Employee, Notification
+        from employees.utils import send_push_notification
+
+        title = f'{project.partner.display_name} asked for a new project'
+        body = project.title + (f' for {project.client_name}' if project.client_name else '')
+        for owner in Employee.objects.filter(status='active', role__in=('owner', 'partner')):
+            Notification.objects.create(
+                employee=owner, title=title, body=body, notification_type='general',
+                data={'kind': 'joint_project_request', 'project_id': str(project.pk)})
+            send_push_notification(owner, title, body,
+                                   {'kind': 'joint_project_request', 'project_id': str(project.pk)})
+    except Exception:  # noqa: BLE001
+        logger.exception('Could not notify owners about the project request %s', project.pk)
+
+
 def _notify_owners(project, issues, user):
     """Tell the owners the partner added issues. Never blocks the save."""
     try:
@@ -403,7 +421,7 @@ def _notify_owners(project, issues, user):
             Notification.objects.create(
                 employee=owner, title=title, body=body, notification_type='general',
                 data={'kind': 'joint_issues', 'project_id': str(project.pk)})
-            send_push_notification(owner, title, body)
+            send_push_notification(owner, title, body, {'kind': 'joint_issues', 'project_id': str(project.pk)})
     except Exception:  # noqa: BLE001 - a failed alert must not lose the partner's issues
         logger.exception('Could not notify owners about issues on %s', project.pk)
 
@@ -671,9 +689,7 @@ def issue_import(request, pk):
 
 def _partner_issue_groups(since, until, limit=5):
     """Issues partners added in (since, until], grouped by project, newest project first."""
-    new = (JointIssue.objects
-           .filter(created_at__gt=since, created_at__lte=until, created_by__isnull=False,
-                   created_by=F('project__partner__user'))
+    new = (partner_side_issues(JointIssue.objects.filter(created_at__gt=since, created_at__lte=until))
            .select_related('project__partner').order_by('created_at'))
     groups, total = {}, 0
     for issue in new[:500]:
