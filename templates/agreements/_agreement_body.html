@@ -20,7 +20,7 @@ Shared by the signing page and the signed copy so the two can never drift.
     {% if section.show_fee and doc.monthly_fee %}
     <div class="agr-fee">
       <div class="agr-fee-amount">&#8377;{{ doc.monthly_fee|floatformat:"-2" }} / month</div>
-      <div class="agr-fee-note">{{ doc.fee_in_words }} &middot; {{ doc.fee_note }}</div>
+      <div class="agr-fee-note">{{ doc.fee_in_words }} &middot; {{ doc.fee_note }}{% if agreement.fee_due_day %}, by the {{ agreement.due_day_label }} of each month{% endif %}</div>
     </div>
     {% endif %}
 

@@ -334,7 +334,7 @@ def _fee_this_month(employee):
     pending = list(FeePaymentProof.objects.filter(employee=employee, status='pending'))
     waiting = sum((p.amount for p in pending), Decimal('0'))
     return {'current': schedule['current'], 'overdue': schedule['overdue_months'],
-            'outstanding': schedule['outstanding'], 'fee': schedule['fee'],
+            'outstanding': schedule['outstanding'], 'fee': schedule['fee'], 'due_date': schedule['due_date'],
             'pay_url': agreement.payment_path() if agreement and schedule['outstanding'] else '',
             # Screenshots sent but not checked yet: once they cover what is owed the
             # banner says "waiting for verification" instead of asking to pay.

@@ -132,7 +132,12 @@ class ProjectStudentPortalTests(TestCase):
     def test_money_label_and_welcome_speak_of_project_guidance(self):
         self.assertEqual(self.agreement.money_label, '₹2,500 / month project guidance fee, paid by the student')
         self.assertEqual(self.agreement.money_label_for_person, '₹2,500 / month project guidance fee')
-        self.assertIn('project guidance fee', self.agreement.welcome_message())
+        msg = self.agreement.welcome_message()
+        self.assertIn('project guidance fee (₹2,500/month)', msg)
+        self.assertIn('My project', msg)
+        self.assertNotIn('Check in on time every working day', msg)
+        self.agreement.fee_due_day = 10
+        self.assertIn('₹2,500/month, by the 10th of each month', self.agreement.welcome_message())
 
     def test_staff_home_shows_project_card_and_fee(self):
         self.client.force_login(self.emp.user)
@@ -221,3 +226,57 @@ class ProjectStudentPortalTests(TestCase):
         self.client.force_login(self.emp.user)
         page = self.client.get(reverse('staff:my_project'))
         self.assertContains(page, f'/v/{cert.verification_id}/certificate.pdf')
+
+
+class FeeDueDayTests(TestCase):
+    """HR picks the day of the month the fee is due by; after it the month is Overdue."""
+
+    def setUp(self):
+        from unittest import mock
+        self.hr = User.objects.create_superuser('boss', 'boss@example.com', 'pw-123456')
+        user = User.objects.create_user('anjali', first_name='Anjali', password='pw-123456')
+        self.emp = Employee.objects.create(user=user, employee_id='EMP960', employment_type='project',
+                                           role='intern', status='active', joining_date=date(2026, 11, 1))
+        self.template = AgreementTemplate.objects.get(name=AGREEMENT_NAME)
+        self.agreement = AgreementRequest.objects.create(
+            employee=self.emp, template=self.template, snapshot_json=self.template.build_snapshot(),
+            snapshot_fee=Decimal('2500'), snapshot_money_mode='fee', status='accepted', decision='continue',
+            full_name='Anjali', responded_at=timezone.make_aware(datetime(2026, 12, 1, 11, 0)), fee_due_day=10)
+
+    def schedule(self, day):
+        from employees.fee_models import fee_schedule
+        return fee_schedule(self.emp, today=date(2026, 12, day))
+
+    def test_due_until_the_day_then_overdue(self):
+        self.assertEqual(self.schedule(10)['current']['status'], 'due')
+        late = self.schedule(11)
+        self.assertEqual((late['current']['status'], late['overdue_months']), ('overdue', 1))
+        self.assertEqual(late['due_date'], date(2026, 12, 10))
+
+    def test_no_due_day_keeps_month_end_rule(self):
+        self.agreement.fee_due_day = None
+        self.agreement.save()
+        self.assertEqual(self.schedule(28)['current']['status'], 'due')
+
+    def test_send_page_sets_due_day_and_agreement_shows_it(self):
+        self.client.force_login(self.hr)
+        self.client.post(reverse('agreement_send'), {
+            'employees': [self.emp.pk], 'template': self.template.pk, 'default_fee': '2500',
+            'default_money_mode': 'fee', 'fee_due_day': '5', 'expiry_days': '14'})
+        sent = AgreementRequest.objects.filter(employee=self.emp, status='pending').get()
+        self.assertEqual(sent.fee_due_day, 5)
+        page = self.client.get(f'/agreement/{sent.token}/')
+        self.assertContains(page, 'by the 5th of each month')
+
+    def test_hr_changes_due_day(self):
+        self.client.force_login(self.hr)
+        url = reverse('agreement_due_day', args=[self.agreement.pk])
+        self.client.post(url, {'fee_due_day': '15'})
+        self.agreement.refresh_from_db()
+        self.assertEqual(self.agreement.fee_due_day, 15)
+        self.client.post(url, {'fee_due_day': '31'})
+        self.agreement.refresh_from_db()
+        self.assertEqual(self.agreement.fee_due_day, 15)
+        self.client.post(url, {'fee_due_day': ''})
+        self.agreement.refresh_from_db()
+        self.assertIsNone(self.agreement.fee_due_day)

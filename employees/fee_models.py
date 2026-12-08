@@ -144,6 +144,10 @@ def fee_schedule(employee, today=None):
 
     rows, paid_total, outstanding, overdue = [], Decimal('0'), Decimal('0'), 0
     this_month = month_start(today)
+    # With a due day set (e.g. the 10th), this month's fee is overdue once that
+    # day has passed; without one it stays Due until the month ends.
+    due_day = agreement.fee_due_day if on_fee else None
+    past_due_day = bool(due_day and today.day > due_day)
     for m in sorted(months, reverse=True):
         got = by_month.get(m, [])
         amount = sum((p.amount for p in got if not p.is_waived), Decimal('0'))
@@ -157,16 +161,18 @@ def fee_schedule(employee, today=None):
         elif amount > 0:
             key = 'part'
         else:
-            key = 'due' if m >= this_month else 'overdue'
+            key = 'due' if m > this_month or (m == this_month and not past_due_day) else 'overdue'
         if fee is not None and key in ('part', 'due', 'overdue'):
             outstanding += fee - amount
-            overdue += m < this_month
+            overdue += m < this_month or (m == this_month and past_due_day)
         label, colour = STATUS_LOOK[key]
         rows.append({'month': m, 'status': key, 'label': label, 'colour': colour, 'paid': amount,
                      'balance': (fee - amount) if fee is not None and key in ('part', 'due', 'overdue') else None,
                      'payments': got, 'is_current': m == this_month})
     current = next((r for r in rows if r['is_current']), None)
     return {'fee': fee, 'agreement': agreement if on_fee else None, 'rows': rows, 'paid_total': paid_total,
+            'due_day': due_day,
+            'due_date': this_month.replace(day=due_day) if due_day else None,
             'outstanding': outstanding, 'overdue_months': overdue, 'current': current}
 
 

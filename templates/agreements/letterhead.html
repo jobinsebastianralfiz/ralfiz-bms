@@ -116,7 +116,7 @@
         {% if section.show_fee and doc.monthly_fee %}
         <div class="fee-line">
           <span class="fee-amount">&#8377;{{ doc.monthly_fee|floatformat:"-2" }} / month</span>
-          <span class="fee-words">{{ doc.fee_in_words }}{% if doc.fee_note %} &middot; {{ doc.fee_note }}{% endif %}</span>
+          <span class="fee-words">{{ doc.fee_in_words }}{% if doc.fee_note %} &middot; {{ doc.fee_note }}{% endif %}{% if agreement.fee_due_day %}, by the {{ agreement.due_day_label }} of each month{% endif %}</span>
         </div>
         {% endif %}
         {% if section.body %}<p>{{ section.body }}</p>{% endif %}

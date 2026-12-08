@@ -8,9 +8,11 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
-from employees.agreement_models import MONEY_MODE_CHOICES
+from employees.agreement_models import MONEY_FEE, MONEY_MODE_CHOICES, clean_due_day
 from employees.models import AgreementRequest, AgreementTemplate, Employee
 
 
@@ -101,6 +103,7 @@ def agreement_send(request):
         template = get_object_or_404(AgreementTemplate, pk=template_id)
         employees = Employee.objects.select_related('user').filter(id__in=employee_ids)
 
+        due_day = clean_due_day(request.POST.get('fee_due_day'))
         batch = uuid.uuid4()
         expires_at = timezone.now() + timedelta(days=expiry_days)
         # Snapshots are cached per distinct arrangement: most sends use one or two.
@@ -127,6 +130,7 @@ def agreement_send(request):
                 snapshot_version=template.version,
                 snapshot_fee=fee,
                 snapshot_money_mode=mode,
+                fee_due_day=due_day if mode == MONEY_FEE and fee else None,
                 sent_by=request.user,
                 expires_at=expires_at,
                 batch=batch,
@@ -244,6 +248,7 @@ def agreement_resend(request, pk):
         snapshot_version=template.version,
         snapshot_fee=fee,
         snapshot_money_mode=mode,
+        fee_due_day=old.fee_due_day if mode == MONEY_FEE and fee else None,
         sent_by=request.user,
         batch=uuid.uuid4(),
     )
@@ -255,6 +260,26 @@ def agreement_resend(request, pk):
 
     messages.success(request, f'New link generated for {old.employee.full_name}.')
     return redirect('agreement_batch', batch=new.batch)
+
+
+@login_required
+@require_POST
+def agreement_due_day(request, pk):
+    """Change the day of the month a person's fee is due by (blank clears it)."""
+    from employees.project_student_models import PROJECT_EMPLOYMENT_TYPE
+    agreement = get_object_or_404(AgreementRequest.objects.select_related('employee'), pk=pk)
+    raw = (request.POST.get('fee_due_day') or '').strip()
+    day = clean_due_day(raw)
+    if raw and day is None:
+        messages.error(request, 'Enter a day from 1 to 28, or leave it blank.')
+    else:
+        agreement.fee_due_day = day
+        agreement.save(update_fields=['fee_due_day'])
+        messages.success(request, f'Fee now due by the {agreement.due_day_label} of each month.' if day
+                         else 'Due day cleared: the fee is due by the end of each month.')
+    if agreement.employee.employment_type == PROJECT_EMPLOYMENT_TYPE:
+        return redirect('project_student_detail', pk=agreement.employee_id)
+    return redirect(f"{reverse('emp_employee_detail', args=[agreement.employee_id])}#fees")
 
 
 @login_required

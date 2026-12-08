@@ -36,7 +36,7 @@
           <label class="form-label" for="template">Template</label>
           <select name="template" id="template" class="form-control" required>
             {% for t in templates %}
-            <option value="{{ t.id }}" data-mode="{{ t.money_mode }}" data-fee="{% if t.monthly_fee %}{{ t.monthly_fee|floatformat:'0' }}{% endif %}">{{ t.name }} ({{ t.version }}){% if t.monthly_fee %} &mdash; &#8377;{{ t.monthly_fee|floatformat:"-2" }}/month{% endif %}</option>
+            <option value="{{ t.id }}" data-mode="{{ t.money_mode }}" data-fee="{% if t.monthly_fee %}{{ t.monthly_fee|floatformat:'0' }}{% endif %}" data-due="{{ t.fee_due_day|default_if_none:'' }}">{{ t.name }} ({{ t.version }}){% if t.monthly_fee %} &mdash; &#8377;{{ t.monthly_fee|floatformat:"-2" }}/month{% endif %}</option>
             {% endfor %}
           </select>
         </div>
@@ -64,6 +64,12 @@
             <option value="30">30 days</option>
             <option value="60">60 days</option>
           </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="fee_due_day">Fee due by day</label>
+          <input type="number" name="fee_due_day" id="fee_due_day" class="form-control" min="1" max="28" step="1"
+                 placeholder="e.g. 10" value="{{ templates.0.fee_due_day|default_if_none:'' }}">
+          <div class="text-sm text-muted mt-1">Day of the month (1-28). Blank = by month end. Only for fees.</div>
         </div>
       </div>
     </div>
@@ -192,6 +198,8 @@
       var opt = tpl.options[tpl.selectedIndex];
       if (opt.dataset.mode) mode.value = opt.dataset.mode;
       fee.value = opt.dataset.fee || '';
+      var due = document.getElementById('fee_due_day');
+      if (due) due.value = opt.dataset.due || '';
     });
   }
 })();

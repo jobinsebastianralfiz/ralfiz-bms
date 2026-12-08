@@ -111,10 +111,22 @@
       <div class="card-header"><h3 class="card-title"><i class="fas fa-indian-rupee-sign"></i> Monthly fee</h3></div>
       <div class="card-body">
         {% if fee and fee.fee %}
-        <p class="mb-2"><strong>&#8377;{{ fee.fee|floatformat:"-2" }}</strong> / month</p>
+        <p class="mb-2"><strong>&#8377;{{ fee.fee|floatformat:"-2" }}</strong> / month{% if fee.due_day %} &middot; due by the {{ fee.agreement.due_day_label }}{% endif %}</p>
         {% with c=fee.current %}{% if c %}<p class="mb-2">{{ c.month|date:"F" }}: <span class="badge" style="background: {{ c.colour }}1a; color: {{ c.colour }};">{{ c.label }}</span></p>{% endif %}{% endwith %}
         <p class="mb-3 text-sm">Outstanding <strong{% if fee.outstanding %} style="color: #dc2626;"{% endif %}>&#8377;{{ fee.outstanding|floatformat:"-2" }}</strong>{% if fee.overdue_months %} &middot; {{ fee.overdue_months }} month{{ fee.overdue_months|pluralize }} overdue{% endif %}</p>
         <a href="{% url 'emp_employee_detail' employee.pk %}#fees" class="btn btn-sm btn-ghost"><i class="fas fa-receipt"></i> Record payment / receipts</a>
+        {% endif %}
+        {% if agreement and agreement.snapshot_money_mode == 'fee' and agreement.snapshot_fee %}
+        <form method="post" action="{% url 'agreement_due_day' agreement.pk %}" class="d-flex gap-2 mt-3" style="align-items: flex-end;">
+          {% csrf_token %}
+          <div style="flex: 1;">
+            <label class="form-label text-sm" for="fee_due_day">Fee due by day of month</label>
+            <input type="number" name="fee_due_day" id="fee_due_day" class="form-control" min="1" max="28" value="{{ agreement.fee_due_day|default_if_none:'' }}" placeholder="Month end">
+          </div>
+          <button type="submit" class="btn btn-sm btn-ghost">Save</button>
+        </form>
+        {% endif %}
+        {% if fee and fee.fee %}
         {% elif agreement %}
         <p class="text-sm mb-2">{{ agreement.money_label }}{% if agreement.status != 'accepted' %} &middot; agreement not signed yet{% endif %}</p>
         <p class="text-sm text-muted mb-0">Fees start from the month the agreement is signed.</p>

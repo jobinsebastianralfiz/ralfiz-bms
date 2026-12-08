@@ -50,7 +50,7 @@
   <div class="sd-fee-body">
     <span class="sd-fee-tag"><i class="fas {% if my_fee_month.overdue %}fa-triangle-exclamation{% else %}fa-bell{% endif %}"></i> {% if my_fee_month.overdue %}Fee overdue{% else %}Fee due{% endif %}</span>
     <strong class="sd-fee-amt">&#8377;{{ my_fee_month.outstanding|inr:0 }}</strong>
-    <p>{% if my_fee_month.overdue %}{{ my_fee_month.overdue }} month{{ my_fee_month.overdue|pluralize }} overdue. Please pay the pending amount soon.{% else %}Your {{ my_fee_month.current.month|date:"F" }} fee is not paid yet.{% endif %} Paid already? Upload the screenshot so we can send your receipt.{% if my_fee_month.pending %} &#8377;{{ my_fee_month.pending_total|inr:0 }} is being checked.{% endif %}</p>
+    <p>{% if my_fee_month.overdue %}{{ my_fee_month.overdue }} month{{ my_fee_month.overdue|pluralize }} overdue. Please pay the pending amount soon.{% else %}Your {{ my_fee_month.current.month|date:"F" }} fee is not paid yet{% if my_fee_month.due_date %}. Please pay by <b>{{ my_fee_month.due_date|date:"j F" }}</b>{% endif %}.{% endif %} Paid already? Upload the screenshot so we can send your receipt.{% if my_fee_month.pending %} &#8377;{{ my_fee_month.pending_total|inr:0 }} is being checked.{% endif %}</p>
   </div>
   <div class="sd-fee-act">
     {% if my_fee_month.pay_url %}<a href="{{ my_fee_month.pay_url }}" class="sd-fee-pay"><i class="fas fa-qrcode"></i> Pay with UPI</a>{% endif %}

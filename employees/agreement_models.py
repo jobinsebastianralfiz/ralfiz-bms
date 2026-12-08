@@ -52,6 +52,21 @@ def rupees_in_words(amount):
     return 'Rupees ' + ' '.join(parts) + ' only'
 
 
+def ordinal(n):
+    n = int(n)
+    suffix = 'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')
+    return f'{n}{suffix}'
+
+
+def clean_due_day(value):
+    """A due day HR typed: 1-28 (every month has it), or None for blank / nonsense."""
+    try:
+        day = int(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+    return day if 1 <= day <= 28 else None
+
+
 class _NotSet:
     """Sentinel: lets an explicit None mean 'free', not 'use the default'."""
 
@@ -172,6 +187,9 @@ class AgreementTemplate(models.Model):
     fee_in_words = models.CharField(max_length=200, blank=True)
     fee_note = models.CharField(max_length=300, blank=True,
                                 help_text='Small print under the fee, e.g. applicable for each month')
+    fee_due_day = models.PositiveSmallIntegerField(
+        null=True, blank=True,
+        help_text='Default day of the month the fee is due by (1-28). HR can change it per person.')
 
     confirmation_html = models.TextField(blank=True,
                                          help_text='Final confirmation callout, shown just above the form')
@@ -412,6 +430,10 @@ class AgreementRequest(models.Model):
     snapshot_money_mode = models.CharField(
         max_length=10, choices=MONEY_MODE_CHOICES, default=MONEY_FEE,
         help_text='Which way the money went for this person: fee, stipend, or neither.')
+    fee_due_day = models.PositiveSmallIntegerField(
+        null=True, blank=True,
+        help_text='Day of the month the fee is due by (1-28). Blank: due any time in the month, '
+                  'overdue once the month ends.')
 
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=STATUS_PENDING, db_index=True)
     batch = models.UUIDField(null=True, blank=True, db_index=True,
@@ -542,6 +564,11 @@ class AgreementRequest(models.Model):
         return f'{amount} / month internship fee'
 
     @property
+    def due_day_label(self):
+        """'10th' for a fee due by the 10th; '' when no due day is set."""
+        return ordinal(self.fee_due_day) if self.fee_due_day else ''
+
+    @property
     def is_project_guidance(self):
         return (self.snapshot_json or {}).get('agreement_type') == 'academic_project'
 
@@ -625,7 +652,31 @@ class AgreementRequest(models.Model):
         if self.needs_payment:
             amount = f'{self.snapshot_fee:.2f}'.rstrip('0').rstrip('.')
             what = 'project guidance fee' if self.is_project_guidance else 'internship fee'
-            fee_line = f"💳 *Pay your {what} (₹{amount}/month):* {link(self.payment_path())}\n"
+            from .offer_models import _rupees
+            due = f', by the {self.due_day_label} of each month' if self.fee_due_day else ''
+            fee_line = (f"💳 *Pay your {what} ({_rupees(self.snapshot_fee)}/month{due}):* "
+                        f"{link(self.payment_path())}\n")
+
+        if self.is_project_guidance:
+            portal_note = "_Mark attendance, follow your project, pay fees and get your certificates, right from your phone._\n\n"
+            steps = (
+                "✅ Log in to the staff portal and register your face from Profile\n"
+                "✅ Open *My project* and add your project title and details\n"
+                "✅ Mark attendance whenever you come for a session\n"
+                "✅ Post a short daily update after each session\n"
+                "✅ Ask your mentor anything, we are here to help 🤝\n\n"
+            )
+            closing = "We can't wait to see your project come to life. All the best for your viva! 🎓\n\n"
+        else:
+            portal_note = "_Mark attendance, apply for leave and see your work, right from your phone._\n\n"
+            steps = (
+                "✅ Log in to the staff portal and register your face from Profile\n"
+                "✅ Check in on time every working day\n"
+                "✅ Share your daily update: what you did, learned and where you got stuck\n"
+                "✅ Ask questions freely, we are one team 🤝\n\n"
+            )
+            closing = ("We believe in you and can't wait to see what you create. "
+                       "Here's to a great journey together! 🚀\n\n")
 
         return (
             f"🎉 *Welcome to Ralfiz Technologies, {first}!* 🎉\n\n"
@@ -635,14 +686,10 @@ class AgreementRequest(models.Model):
             f"📄 *Your signed copy:* {link(f'/agreement/{self.token}/copy/')}\n"
             f"{fee_line}"
             f"📱 *Staff portal:* {link('/staff/')}\n"
-            "_Mark attendance, apply for leave and see your work, right from your phone._\n\n"
+            f"{portal_note}"
             "*A few things to get you started:*\n"
-            "✅ Log in to the staff portal and register your face from Profile\n"
-            "✅ Check in on time every working day\n"
-            "✅ Share your daily update: what you did, learned and where you got stuck\n"
-            "✅ Ask questions freely, we are one team 🤝\n\n"
-            "We believe in you and can't wait to see what you create. "
-            "Here's to a great journey together! 🚀\n\n"
+            f"{steps}"
+            f"{closing}"
             "Warm regards,\n"
             "*Team Ralfiz Technologies* 💙"
         )

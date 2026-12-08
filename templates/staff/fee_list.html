@@ -16,7 +16,8 @@
         {% if fee.overdue_months %}<span class="sf-badge sf-badge-danger">{{ fee.overdue_months }} overdue</span>{% elif fee.outstanding %}<span class="sf-badge sf-badge-info">Due</span>{% else %}<span class="sf-badge sf-badge-ok">All paid</span>{% endif %}
       </div>
       <div class="sf-item-meta">
-        <span>Paid so far <b>₹{{ fee.paid_total|floatformat:"-2" }}</b></span>
+{% if fee.due_day %}        <span>Due by the <b>{{ fee.agreement.due_day_label }}</b> of each month</span>
+{% endif %}        <span>Paid so far <b>₹{{ fee.paid_total|floatformat:"-2" }}</b></span>
         {% if fee.outstanding %}<span>To pay <b style="color: var(--sf-danger, #dc2626);">₹{{ fee.outstanding|floatformat:"-2" }}</b></span>{% endif %}
       </div>
       {% if pay_url and fee.outstanding %}<a href="{{ pay_url }}" class="sf-btn sf-btn-sm" style="margin-top: 10px; display: inline-flex; gap: 6px; align-items: center;"><i class="fas fa-qrcode"></i> Pay with UPI</a>{% endif %}
