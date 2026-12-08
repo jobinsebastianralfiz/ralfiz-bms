@@ -203,8 +203,9 @@ def _base_context(request, active_nav=''):
         'photo_url': photo_url(employee),
         'asset_v': ASSET_V,
         'has_projects': staff_projects(employee)[0].exists(),
-        # Interns always see Assessments; employees once HR gives them a test.
-        'has_assessments': is_intern(employee) or InternAssessment.objects.filter(employee=employee).exists(),
+        # Interns always see Assessments; employees and project students once HR gives them a test.
+        'has_assessments': ((is_intern(employee) and not is_project_student(employee))
+                            or InternAssessment.objects.filter(employee=employee).exists()),
         'is_project_student': is_project_student(employee),
     }
 
@@ -306,7 +307,37 @@ def dashboard(request):
     })
     ctx.update(_board_dashboard(employee, today, record, [], list(open_work),
                                 ctx['upcoming_leave'], upcoming_classes, ctx['recent_notifications']))
+    if ctx['academic_project']:
+        ctx.update(_project_home(employee, ctx))
+        return render(request, 'staff/project_home.html', ctx)
     return render(request, 'staff/dashboard.html', ctx)
+
+
+def _project_home(employee, ctx):
+    """Extra context for a project student's own Home: their project first,
+    then attendance, fee and certificates, and a short getting-started list."""
+    project = ctx['academic_project']
+    agreement = ctx['my_agreement']
+    certs = project.certificates_due()
+    enrolment = getattr(employee, 'enrolment', None)
+    signed = bool(agreement and agreement.status == 'accepted')
+    checklist = [
+        {'label': 'Register your face for attendance', 'done': bool(employee.face_photo),
+         'url': reverse('staff:profile')},
+        {'label': 'Add your project title', 'done': bool(project.title), 'url': reverse('staff:my_project')},
+        {'label': 'Sign your project guidance agreement', 'done': signed,
+         'url': agreement.public_path() if agreement and not signed else ''},
+        {'label': "Post today's update", 'done': bool(ctx['todays_report']), 'url': reverse('staff:daily_report')},
+    ]
+    return {
+        'project': project,
+        'certs': certs,
+        'certs_ready': sum(1 for _, _, c in certs if c),
+        'college': getattr(enrolment, 'college_name', ''),
+        'course': getattr(enrolment, 'course', ''),
+        'checklist': checklist,
+        'checklist_left': sum(1 for c in checklist if not c['done']),
+    }
 
 
 def _owes_fee(employee):

@@ -149,6 +149,25 @@ class ProjectStudentPortalTests(TestCase):
         self.assertNotContains(response, 'Your Bootcamp')
         self.assertNotContains(response, reverse('staff:lead_list'))
 
+    def test_project_home_replaces_intern_home(self):
+        self.client.force_login(self.emp.user)
+        response = self.client.get(reverse('staff:dashboard'))
+        self.assertTemplateUsed(response, 'staff/project_home.html')
+        self.assertContains(response, 'Choose your topic with your mentor')
+        self.assertContains(response, 'Getting started')
+        self.assertContains(response, 'Register your face for attendance')
+        for hidden in ('staff:work_list', 'staff:payslip_list', 'staff:resignation'):
+            self.assertNotContains(response, f'href="{reverse(hidden)}"')
+
+    def test_intern_home_unchanged(self):
+        user = User.objects.create_user('ravi2', password='pw-123456')
+        Employee.objects.create(user=user, employee_id='EMP952', employment_type='intern', role='intern',
+                                status='active')
+        self.client.force_login(user)
+        response = self.client.get(reverse('staff:dashboard'))
+        self.assertTemplateNotUsed(response, 'staff/project_home.html')
+        self.assertContains(response, f'href="{reverse("staff:work_list")}"')
+
     def test_student_edits_own_project(self):
         self.client.force_login(self.emp.user)
         page = self.client.get(reverse('staff:my_project'))

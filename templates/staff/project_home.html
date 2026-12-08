@@ -1,0 +1,142 @@
+{% extends 'staff/dashboard.html' %}
+{% comment %}Home for academic project students: the project comes first, then today's attendance, the fee and certificates. The calendar aside comes from dashboard.html.{% endcomment %}
+{% load static money %}
+
+{% block content %}
+<header class="sd-head">
+  <div>
+    <h1>{{ greeting|default:'Hello' }}, {{ first_name }}</h1>
+    <p>Final year project{% if course %} · {{ course }}{% endif %}{% if college %} · {{ college }}{% endif %}</p>
+    {% if my_agreement %}<p class="sd-agreed"><i class="fas fa-file-signature"></i> Agreed: <b>{{ my_agreement.money_label_for_person }}</b>{% if my_agreement.status != 'accepted' %} · not signed yet{% endif %}</p>{% endif %}
+  </div>
+  <div class="sd-head-actions">
+    {% if not record %}<a class="sd-dark-btn" href="{% url 'staff:attendance' %}"><i class="fas fa-fingerprint"></i><span>Mark attendance</span></a>
+    {% elif not todays_report %}<a class="sd-dark-btn" href="{% url 'staff:daily_report' %}"><i class="fas fa-pen"></i><span>Write update</span></a>
+    {% else %}<a class="sd-dark-btn" href="{% url 'staff:my_project' %}"><i class="fas fa-diagram-project"></i><span>My project</span></a>{% endif %}
+  </div>
+</header>
+
+{% include 'staff/_home_alerts.html' %}
+
+<section class="ph-hero" aria-label="My academic project">
+  <div class="ph-hero-top">
+    <span class="ph-eyebrow"><i class="fas fa-graduation-cap"></i> My academic project</span>
+    <span class="ph-stage">{{ project.get_stage_display }}</span>
+  </div>
+  <h2 class="ph-title">{{ project.title_or_placeholder }}</h2>
+  {% if project.technology %}<p class="ph-tech"><i class="fas fa-code"></i> {{ project.technology }}</p>{% endif %}
+  <ol class="ph-steps">
+    {% for st in project.steps %}
+    <li class="{% if st.done %}done{% elif st.current %}now{% endif %}">
+      <span class="ph-dot">{% if st.done %}<i class="fas fa-check"></i>{% else %}{{ forloop.counter }}{% endif %}</span>
+      <span class="ph-step-label">{{ st.label }}</span>
+    </li>
+    {% endfor %}
+  </ol>
+  <p class="ph-tip"><i class="fas fa-lightbulb"></i> {{ project.current_tip }}</p>
+  <div class="ph-facts">
+    {% if project.submission_date %}<span><i class="fas fa-calendar-check"></i> Submission <b>{{ project.submission_date|date:"j M Y" }}</b>{% if project.days_to_submission is not None and project.days_to_submission >= 0 and project.stage != 'completed' %} · {{ project.days_to_submission }} day{{ project.days_to_submission|pluralize }} left{% endif %}</span>{% endif %}
+    {% if project.viva_date %}<span><i class="fas fa-microphone"></i> Viva <b>{{ project.viva_date|date:"j M Y" }}</b></span>{% endif %}
+    {% if project.mentor %}<span><i class="fas fa-user-tie"></i> Mentor <b>{{ project.mentor.get_full_name|default:project.mentor.username }}</b></span>{% endif %}
+  </div>
+  <a href="{% url 'staff:my_project' %}" class="sd-dark-btn ph-open"><i class="fas fa-arrow-right"></i> {% if project.title %}Open my project{% else %}Add project details{% endif %}</a>
+</section>
+
+<section class="sd-cards" aria-label="Today">
+  <a class="sd-card plum" href="{% url 'staff:attendance' %}">
+    <div class="sd-card-top"><span class="sd-card-ico"><i class="fas fa-fingerprint"></i></span>
+      <span class="sd-card-status">{% if record %}{{ record.get_status_display }}{% else %}Today{% endif %}</span></div>
+    <h3>{% if record and record.check_out %}Checked out{% elif record %}Checked in{% else %}Not checked in{% endif %}</h3>
+    <div class="sd-card-meta">
+      <span>{% if record and record.check_out %}{{ record.check_in|time:"h:i A" }} – {{ record.check_out|time:"h:i A" }}{% elif record %}Since {{ record.check_in|time:"h:i A" }}{% else %}Mark it when you come for a session{% endif %}</span>
+      <span>{{ days_present }} day{{ days_present|pluralize }} in {{ today|date:"M" }}</span>
+    </div>
+  </a>
+
+  <a class="sd-card teal" href="{% url 'staff:fee_list' %}">
+    <div class="sd-card-top"><span class="sd-card-ico"><i class="fas fa-indian-rupee-sign"></i></span>
+      <span class="sd-card-status">{% if my_fee_month.overdue %}Overdue{% elif my_fee_month.outstanding %}Due{% elif my_fee_month %}Paid{% else %}Fees{% endif %}</span></div>
+    <h3>{% if my_fee_month.outstanding %}&#8377;{{ my_fee_month.outstanding|inr:0 }} to pay{% elif my_fee_month %}{{ today|date:"F" }} paid{% else %}My fees{% endif %}</h3>
+    <div class="sd-card-meta">
+      <span>{% if my_fee_month.due_date and my_fee_month.outstanding and not my_fee_month.overdue %}Pay by {{ my_fee_month.due_date|date:"j M" }}{% elif my_fee_month.fee %}&#8377;{{ my_fee_month.fee|inr:0 }} / month{% else %}Starts when you sign the agreement{% endif %}</span>
+      <span>Receipts</span>
+    </div>
+  </a>
+
+  <a class="sd-card coral" href="{% url 'staff:my_project' %}">
+    <div class="sd-card-top"><span class="sd-card-ico"><i class="fas fa-award"></i></span>
+      <span class="sd-card-status">{{ certs_ready }} of {{ certs|length }}</span></div>
+    <h3>Certificates</h3>
+    <div class="sd-card-meta">
+      <span>{% for kind, label, cert in certs %}{% if not forloop.first %} + {% endif %}{% if kind == 'inter' %}Internship{% else %}Project{% endif %}{% endfor %}</span>
+      <span>{% if certs_ready %}Download{% else %}On completion{% endif %}</span>
+    </div>
+  </a>
+</section>
+
+{% if checklist_left %}
+<section class="ph-check" aria-label="Getting started">
+  <h3>Getting started <span>{{ checklist_left }} left</span></h3>
+  <ul>
+    {% for c in checklist %}
+    <li class="{% if c.done %}done{% endif %}">
+      {% if c.url and not c.done %}<a href="{{ c.url }}">{% endif %}
+      <i class="fas {% if c.done %}fa-circle-check{% else %}fa-circle{% endif %}"></i> {{ c.label }}
+      {% if c.url and not c.done %}<i class="fas fa-chevron-right ph-go"></i></a>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if upcoming_classes %}
+<section class="ph-check" aria-label="Sessions">
+  <h3>Upcoming sessions</h3>
+  <ul>
+    {% for c in upcoming_classes %}
+    <li><a href="{% url 'staff:class_detail' c.pk %}"><i class="fas fa-chalkboard-user"></i> {{ c.title }} · {{ c.date|date:"D j M" }}{% if c.start_time %}, {{ c.start_time|time:"g:i A" }}{% endif %}<i class="fas fa-chevron-right ph-go"></i></a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block extra_css %}{{ block.super }}
+<style>
+  .ph-hero { position: relative; margin: 18px 0; padding: 22px 22px 20px; border-radius: 20px; color: #fff; overflow: hidden;
+    background: radial-gradient(120% 140% at 100% 0%, #8b5cf6 0%, #6B3A8C 45%, #3b1d57 100%);
+    box-shadow: 0 18px 36px -18px rgba(59, 29, 87, .7); }
+  .ph-hero-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .ph-eyebrow { font-size: 11px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; opacity: .85; }
+  .ph-stage { font-size: 12px; font-weight: 700; background: rgba(255,255,255,.16); padding: 5px 11px; border-radius: 999px; white-space: nowrap; }
+  .ph-title { font-size: 22px; font-weight: 800; line-height: 1.25; margin: 10px 0 4px; }
+  .ph-tech { margin: 0; font-size: 13px; opacity: .85; }
+  .ph-steps { list-style: none; padding: 0; margin: 18px 0 14px; display: flex; gap: 4px; }
+  .ph-steps li { flex: 1; text-align: center; font-size: 11px; line-height: 1.25; opacity: .7; position: relative; }
+  .ph-steps li:not(:last-child)::after { content: ''; position: absolute; top: 14px; left: calc(50% + 18px); right: calc(-50% + 18px);
+    height: 2px; background: rgba(255,255,255,.25); }
+  .ph-steps li.done:not(:last-child)::after { background: #4ade80; }
+  .ph-dot { width: 28px; height: 28px; margin: 0 auto 6px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 12px; background: rgba(255,255,255,.18); }
+  .ph-steps li.done, .ph-steps li.now { opacity: 1; }
+  .ph-steps li.done .ph-dot { background: #22c55e; }
+  .ph-steps li.now .ph-dot { background: #fff; color: #6B3A8C; box-shadow: 0 0 0 4px rgba(255,255,255,.25); }
+  .ph-steps li.now .ph-step-label { font-weight: 800; }
+  .ph-tip { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.12); font-size: 13.5px; line-height: 1.45; }
+  .ph-tip i { color: #fde68a; margin-right: 4px; }
+  .ph-facts { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; opacity: .92; margin-bottom: 14px; }
+  .ph-open { background: #fff !important; color: #3b1d57 !important; }
+  .ph-check { background: var(--sf-card-solid); border: 1px solid var(--sf-line-soft); border-radius: 16px; padding: 16px 18px; margin-top: 18px; }
+  .ph-check h3 { font-size: 15px; font-weight: 800; margin: 0 0 8px; display: flex; justify-content: space-between; align-items: center; }
+  .ph-check h3 span { font-size: 11px; font-weight: 700; color: var(--sf-text-3); }
+  .ph-check ul { list-style: none; margin: 0; padding: 0; }
+  .ph-check li { padding: 10px 0; border-top: 1px solid var(--sf-line-soft); font-size: 14px; }
+  .ph-check li:first-child { border-top: 0; }
+  .ph-check li a { display: flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; }
+  .ph-check li > i { margin-right: 6px; }
+  .ph-check li i.fa-circle { color: var(--sf-line); }
+  .ph-check li.done { color: var(--sf-text-3); text-decoration: line-through; }
+  .ph-check li.done i { color: #16a34a; }
+  .ph-go { margin-left: auto; font-size: 11px; color: var(--sf-text-3); }
+</style>
+{% endblock %}

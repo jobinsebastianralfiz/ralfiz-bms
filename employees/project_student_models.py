@@ -31,6 +31,14 @@ class AcademicProject(models.Model):
         (STAGE_COMPLETED, 'Completed'),
     ]
     STAGE_KEYS = [k for k, _ in STAGE_CHOICES]
+    #: What the student should be doing now, shown on their Home.
+    STAGE_TIPS = {
+        STAGE_SYNOPSIS: 'Choose your topic with your mentor and write the synopsis for your college.',
+        STAGE_DEVELOPMENT: 'Build your project one module at a time and show your mentor at every session.',
+        STAGE_REPORT: 'Write your project report chapter by chapter, in your university format.',
+        STAGE_VIVA: 'Practise explaining your project and answering the likely viva questions.',
+        STAGE_COMPLETED: 'Your project is complete. Well done! Your certificates are below.',
+    }
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     employee = models.OneToOneField('employees.Employee', on_delete=models.CASCADE,
@@ -84,6 +92,10 @@ class AcademicProject(models.Model):
         return [{'key': k, 'label': label, 'done': i < at or self.stage == self.STAGE_COMPLETED,
                  'current': i == at and self.stage != self.STAGE_COMPLETED}
                 for i, (k, label) in enumerate(self.STAGE_CHOICES)]
+
+    @property
+    def current_tip(self):
+        return self.STAGE_TIPS.get(self.stage, '')
 
     @property
     def team_list(self):
