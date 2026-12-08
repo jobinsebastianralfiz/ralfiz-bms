@@ -3,89 +3,195 @@
 {% block title %}My project{% endblock %}
 {% block heading %}My project{% endblock %}
 
-{% block page_hero %}
-{% include 'staff/_hero.html' with title='My academic project' subtitle='Project, report and viva: one step at a time.' tagline='Final year project' art='check' %}
-{% endblock %}
-
 {% block content %}
-<div class="sf-list" style="margin-bottom: 14px;">
-  <div class="sf-item">
-    <div class="sf-item-head">
-      <span class="sf-item-title">{{ project.title_or_placeholder }}</span>
-      <span class="sf-badge {% if project.stage == 'completed' %}sf-badge-ok{% else %}sf-badge-info{% endif %}">{{ project.get_stage_display }}</span>
-    </div>
-    <ol class="mp-steps">
-      {% for st in project.steps %}
-      <li class="{% if st.done %}done{% elif st.current %}now{% endif %}">
-        <span class="mp-dot">{% if st.done %}<i class="fas fa-check"></i>{% else %}{{ forloop.counter }}{% endif %}</span>
-        <span class="mp-label">{{ st.label }}</span>
-      </li>
-      {% endfor %}
-    </ol>
-    <div class="sf-item-meta" style="flex-wrap: wrap; gap: 6px 16px;">
-      {% if project.technology %}<span><i class="fas fa-code"></i> {{ project.technology }}</span>{% endif %}
-      {% if project.mentor %}<span><i class="fas fa-user-tie"></i> Mentor: <b>{{ project.mentor.get_full_name|default:project.mentor.username }}</b></span>{% endif %}
-      {% if project.college_guide %}<span><i class="fas fa-school"></i> College guide: {{ project.college_guide }}</span>{% endif %}
-      {% if project.submission_date %}<span><i class="fas fa-calendar-check"></i> Submission <b>{{ project.submission_date|date:"j M Y" }}</b>{% if project.days_to_submission is not None and project.days_to_submission >= 0 and project.stage != 'completed' %} ({{ project.days_to_submission }} day{{ project.days_to_submission|pluralize }} left){% endif %}</span>{% endif %}
-      {% if project.viva_date %}<span><i class="fas fa-microphone"></i> Viva <b>{{ project.viva_date|date:"j M Y" }}</b></span>{% endif %}
-    </div>
+{% if messages %}{% endif %}
+<section class="mp-hero">
+  <div class="mp-hero-top">
+    <span class="mp-eyebrow"><i class="fas fa-graduation-cap"></i> Final year project</span>
+    <span class="mp-chip">{{ project.get_stage_display }}</span>
   </div>
-</div>
-
-<div class="sf-list" style="margin-bottom: 14px;">
-  <div class="sf-item">
-    <div class="sf-item-head"><span class="sf-item-title"><i class="fas fa-award"></i> Your certificates</span></div>
-    {% for kind, label, cert in project.certificates_due %}
-    <div class="mp-cert">
-      <span><i class="fas {% if cert %}fa-circle-check{% else %}fa-hourglass-half{% endif %}" style="color: {% if cert %}#16a34a{% else %}#94a3b8{% endif %};"></i> {{ label }}</span>
-      {% if cert %}<a href="/v/{{ cert.verification_id }}/certificate.pdf" target="_blank" rel="noopener" class="sf-btn sf-btn-sm"><i class="fas fa-download"></i> Download</a>
-      {% else %}<span class="mp-muted">On completion</span>{% endif %}
-    </div>
+  <h1 class="mp-title">{{ project.title_or_placeholder }}</h1>
+  {% if project.technology %}<p class="mp-tech"><i class="fas fa-code"></i> {{ project.technology }}</p>{% endif %}
+  <ol class="mp-steps">
+    {% for st in project.steps %}
+    <li class="{% if st.done %}done{% elif st.current %}now{% endif %}">
+      <span class="mp-dot">{% if st.done %}<i class="fas fa-check"></i>{% else %}{{ forloop.counter }}{% endif %}</span>
+      <span>{{ st.label }}</span>
+    </li>
     {% endfor %}
-    {% if not project.wants_internship_certificate %}<p class="mp-muted" style="margin: 8px 0 0;">You did not opt for an internship certificate. Ask your mentor if you would like one.</p>{% endif %}
+  </ol>
+  <p class="mp-tip"><i class="fas fa-lightbulb"></i> {{ project.current_tip }}</p>
+  <div class="mp-actions">
+    <a href="{% url 'staff:my_project_chat' %}" class="mp-btn mp-btn-light"><i class="fas fa-comments"></i> Chat with mentor{% if unread_chat %} <b class="mp-badge">{{ unread_chat }}</b>{% endif %}</a>
+    {% if board %}<a href="{% url 'staff:project_board' board.board.pk %}" class="mp-btn mp-btn-ghost"><i class="fas fa-table-columns"></i> Task board</a>{% endif %}
+    {% if project.github_repo %}<a href="{{ project.github_repo }}" target="_blank" rel="noopener" class="mp-btn mp-btn-ghost"><i class="fab fa-github"></i> Repository</a>{% endif %}
   </div>
+</section>
+
+<div class="mp-facts">
+  <div><span>Mentor</span><b>{% if project.mentor %}{{ project.mentor.get_full_name|default:project.mentor.username }}{% else %}Being assigned{% endif %}</b></div>
+  <div><span>College guide</span><b>{{ project.college_guide|default:"-" }}</b></div>
+  <div><span>Submission</span><b>{% if project.submission_date %}{{ project.submission_date|date:"j M Y" }}{% else %}Not set{% endif %}</b>{% if project.days_to_submission is not None and project.days_to_submission >= 0 and project.stage != 'completed' %}<em>{{ project.days_to_submission }} day{{ project.days_to_submission|pluralize }} left</em>{% endif %}</div>
+  <div><span>Viva</span><b>{% if project.viva_date %}{{ project.viva_date|date:"j M Y" }}{% else %}Not set{% endif %}</b></div>
 </div>
 
-<div class="sf-list">
-  <div class="sf-item">
-    <div class="sf-item-head"><span class="sf-item-title"><i class="fas fa-pen"></i> Project details</span></div>
-    {% if project.stage == 'completed' %}
-      {% if project.abstract %}<p style="white-space: pre-line; font-size: 14px;">{{ project.abstract }}</p>{% endif %}
-      {% if project.team_list %}<p class="mp-muted">Team: {{ project.team_list|join:", " }}</p>{% endif %}
-    {% else %}
-    <form method="post" class="mp-form">
-      {% csrf_token %}
-      <label for="mpTitle">Project title</label>
-      <input id="mpTitle" type="text" name="title" value="{{ project.title }}" placeholder="Not decided yet" maxlength="300">
-      <label for="mpTech">Technology</label>
-      <input id="mpTech" type="text" name="technology" value="{{ project.technology }}" placeholder="e.g. Python Django, PHP MySQL" maxlength="200">
-      <label for="mpAbstract">Abstract</label>
-      <textarea id="mpAbstract" name="abstract" rows="4" placeholder="A few lines on what your project does">{{ project.abstract }}</textarea>
-      <label for="mpTeam">Team members <span class="mp-muted">(one per line, if any)</span></label>
-      <textarea id="mpTeam" name="team_members" rows="2">{{ project.team_members }}</textarea>
-      <button type="submit" class="sf-btn"><i class="fas fa-save"></i> Save</button>
-    </form>
+<section class="mp-card">
+  <header><h2><i class="fas fa-list-check"></i> This week</h2>{% if board %}<a href="{% url 'staff:project_board' board.board.pk %}">Full board <i class="fas fa-arrow-right"></i></a>{% endif %}</header>
+  {% if board and board.total %}
+    {% if board.sprint %}
+    <div class="mp-sprint">
+      <div><b>{{ board.sprint.name }}</b><span>{{ board.sprint.start_date|date:"j M" }} – {{ board.sprint.end_date|date:"j M" }}</span></div>
+      {% if board.sprint.goal %}<p>{{ board.sprint.goal }}</p>{% endif %}
+    </div>
     {% endif %}
+    <div class="mp-progress"><i style="width: {{ board.percent }}%"></i></div>
+    <p class="mp-muted">{{ board.done }} of {{ board.total }} tasks done</p>
+    <ul class="mp-tasks">
+      {% for t in board.tasks %}
+      <li><a href="{% url 'staff:board_task_detail' t.pk %}">
+        <span class="mp-status s-{{ t.status }}">{{ t.get_status_display }}</span>
+        <span class="mp-task-title">{{ t.title }}</span>
+        {% if t.category %}<span class="mp-label">{{ t.category }}</span>{% endif %}
+      </a></li>
+      {% empty %}
+      <li class="mp-muted">All tasks for now are done. Well done!</li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="mp-muted">Your mentor will plan your weeks and tasks from your abstract. Add your abstract below to get started.</p>
+  {% endif %}
+</section>
+
+<section class="mp-card" id="abstract">
+  <header><h2><i class="fas fa-file-lines"></i> Project details &amp; abstract</h2></header>
+  {% if project.stage == 'completed' %}
+    {% if project.abstract %}<p class="mp-abstract">{{ project.abstract }}</p>{% endif %}
+    {% if project.abstract_file %}<a class="mp-file" href="{% url 'staff:my_project_abstract' %}"><i class="fas fa-file-arrow-down"></i> {{ project.abstract_file_name|default:"Abstract" }}</a>{% endif %}
+    {% if project.team_list %}<p class="mp-muted">Team: {{ project.team_list|join:", " }}</p>{% endif %}
+  {% else %}
+  <form method="post" enctype="multipart/form-data" class="mp-form">
+    {% csrf_token %}
+    <label for="mpTitle">Project title</label>
+    <input id="mpTitle" type="text" name="title" value="{{ project.title }}" placeholder="Not decided yet" maxlength="300">
+    <label for="mpTech">Technology</label>
+    <input id="mpTech" type="text" name="technology" value="{{ project.technology }}" placeholder="e.g. Python Django, PHP MySQL" maxlength="200">
+    <label for="mpAbstract">Abstract</label>
+    <textarea id="mpAbstract" name="abstract" rows="5" placeholder="What your project does, who uses it and its main modules. Or upload your abstract as a file below.">{{ project.abstract }}</textarea>
+    <label>Abstract file <span class="mp-muted">(PDF or Word, up to 10 MB)</span></label>
+    {% if project.abstract_file %}
+    <div class="mp-file-row">
+      <a class="mp-file" href="{% url 'staff:my_project_abstract' %}"><i class="fas fa-file-arrow-down"></i> {{ project.abstract_file_name|default:"Abstract" }}</a>
+      <button type="submit" name="remove_file" value="1" class="mp-link-danger" onclick="return confirm('Remove this file?')">Remove</button>
+    </div>
+    {% endif %}
+    <input type="file" name="abstract_file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+    <label for="mpTeam">Team members <span class="mp-muted">(one per line, if any)</span></label>
+    <textarea id="mpTeam" name="team_members" rows="2">{{ project.team_members }}</textarea>
+    <button type="submit" class="mp-btn mp-btn-dark"><i class="fas fa-save"></i> Save details</button>
+  </form>
+  {% endif %}
+</section>
+
+<section class="mp-card" id="github">
+  <header><h2><i class="fab fa-github"></i> GitHub</h2></header>
+  <form method="post" action="{% url 'staff:github_save' %}" class="mp-form mp-inline">
+    {% csrf_token %}
+    <input type="hidden" name="back" value="{% url 'staff:my_project' %}#github">
+    <label for="mpGh">Your GitHub username</label>
+    <div class="mp-row">
+      <input id="mpGh" type="text" name="github_username" value="{{ employee.github_username }}" placeholder="e.g. anjali-dev" autocapitalize="off" autocomplete="off">
+      <button type="submit" class="mp-btn mp-btn-dark">Save</button>
+    </div>
+  </form>
+  {% if project.github_repo %}
+  <p class="mp-muted" style="margin-top: 10px;"><i class="fas fa-code-branch"></i> Repository: <a href="{{ project.github_repo }}" target="_blank" rel="noopener">{{ project.github_repo|cut:"https://github.com/" }}</a>
+    {% if project.github_invited_at %}· invite sent {{ project.github_invited_at|date:"j M" }}. Accept it from your GitHub email or notifications.{% endif %}</p>
+  {% elif not employee.github_username %}
+  <p class="mp-muted" style="margin-top: 10px;">No GitHub account? Create one free at github.com, then save your username here so we can add you to your project repository.</p>
+  {% else %}
+  <p class="mp-muted" style="margin-top: 10px;">Your mentor will add you to your project repository.</p>
+  {% endif %}
+</section>
+
+<section class="mp-card">
+  <header><h2><i class="fas fa-award"></i> Certificates</h2></header>
+  {% for kind, label, cert in project.certificates_due %}
+  <div class="mp-cert">
+    <span><i class="fas {% if cert %}fa-circle-check{% else %}fa-hourglass-half{% endif %}" style="color: {% if cert %}#16a34a{% else %}#94a3b8{% endif %};"></i> {{ label }}</span>
+    {% if cert %}<a href="/v/{{ cert.verification_id }}/certificate.pdf" target="_blank" rel="noopener" class="mp-btn mp-btn-dark mp-btn-sm"><i class="fas fa-download"></i> Download</a>
+    {% else %}<span class="mp-muted">On completion</span>{% endif %}
   </div>
-</div>
+  {% endfor %}
+  {% if not project.wants_internship_certificate %}<p class="mp-muted" style="margin: 8px 0 0;">You did not opt for an internship certificate. Ask your mentor if you would like one.</p>{% endif %}
+</section>
 {% endblock %}
 
 {% block extra_css %}
 <style>
-  .mp-steps { list-style: none; padding: 0; margin: 14px 0 12px; display: flex; gap: 4px; }
-  .mp-steps li { flex: 1; text-align: center; font-size: 11px; color: var(--sf-text-3, #64748b); }
-  .mp-dot { width: 28px; height: 28px; margin: 0 auto 4px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-            font-weight: 700; font-size: 12px; background: var(--sf-line, #ECE7EF); color: var(--sf-text-3, #64748b); }
-  .mp-steps li.done .mp-dot { background: #16a34a; color: #fff; }
-  .mp-steps li.now .mp-dot { background: var(--sf-primary, #6B3A8C); color: #fff; }
-  .mp-steps li.now .mp-label { color: var(--sf-text, #1e1b2e); font-weight: 700; }
+  .mp-hero { position: relative; padding: 22px; border-radius: 20px; color: #fff; overflow: hidden; margin-bottom: 14px;
+    background: radial-gradient(120% 140% at 100% 0%, #8b5cf6 0%, #6B3A8C 45%, #3b1d57 100%);
+    box-shadow: 0 18px 36px -18px rgba(59, 29, 87, .7); }
+  .mp-hero-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .mp-eyebrow { font-size: 11px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; opacity: .85; }
+  .mp-chip { font-size: 12px; font-weight: 700; background: rgba(255,255,255,.16); padding: 5px 11px; border-radius: 999px; white-space: nowrap; }
+  .mp-title { font-size: 23px; font-weight: 800; line-height: 1.25; margin: 10px 0 4px; color: #fff; }
+  .mp-tech { margin: 0; font-size: 13px; opacity: .85; }
+  .mp-steps { list-style: none; padding: 0; margin: 18px 0 14px; display: flex; gap: 4px; }
+  .mp-steps li { flex: 1; text-align: center; font-size: 11px; line-height: 1.25; opacity: .7; position: relative; }
+  .mp-steps li:not(:last-child)::after { content: ''; position: absolute; top: 14px; left: calc(50% + 18px); right: calc(-50% + 18px); height: 2px; background: rgba(255,255,255,.25); }
+  .mp-steps li.done:not(:last-child)::after { background: #4ade80; }
+  .mp-dot { width: 28px; height: 28px; margin: 0 auto 6px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 12px; background: rgba(255,255,255,.18); }
+  .mp-steps li.done, .mp-steps li.now { opacity: 1; }
+  .mp-steps li.done .mp-dot { background: #22c55e; }
+  .mp-steps li.now .mp-dot { background: #fff; color: #6B3A8C; box-shadow: 0 0 0 4px rgba(255,255,255,.25); }
+  .mp-steps li.now span:last-child { font-weight: 800; }
+  .mp-tip { margin: 0 0 14px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.12); font-size: 13.5px; line-height: 1.45; }
+  .mp-tip i { color: #fde68a; margin-right: 4px; }
+  .mp-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .mp-btn { display: inline-flex; align-items: center; gap: 7px; padding: 10px 14px; border-radius: 12px; font-weight: 700; font-size: 13.5px; text-decoration: none; border: 0; cursor: pointer; font-family: inherit; }
+  .mp-btn-light { background: #fff; color: #3b1d57; }
+  .mp-btn-ghost { background: rgba(255,255,255,.14); color: #fff; }
+  .mp-btn-dark { background: var(--sf-text, #1e1b2e); color: #fff; }
+  .mp-btn-sm { padding: 7px 11px; font-size: 12.5px; }
+  .mp-badge { background: #ef4444; color: #fff; border-radius: 999px; font-size: 11px; padding: 1px 7px; }
+  .mp-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .mp-facts > div { background: var(--sf-card-solid, #fff); border: 1px solid var(--sf-line-soft, #F1EDF3); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+  .mp-facts span { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--sf-text-3, #64748b); }
+  .mp-facts b { font-size: 14.5px; }
+  .mp-facts em { font-style: normal; font-size: 12px; color: #b45309; font-weight: 600; }
+  .mp-card { background: var(--sf-card-solid, #fff); border: 1px solid var(--sf-line-soft, #F1EDF3); border-radius: 16px; padding: 16px 18px; margin-bottom: 14px; }
+  .mp-card header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .mp-card h2 { font-size: 15.5px; font-weight: 800; margin: 0; display: flex; gap: 8px; align-items: center; }
+  .mp-card header a { font-size: 12.5px; font-weight: 700; text-decoration: none; color: var(--sf-primary, #6B3A8C); }
+  .mp-sprint { background: var(--sf-primary-dim, rgba(107,58,140,.08)); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+  .mp-sprint div { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+  .mp-sprint span { font-size: 12px; color: var(--sf-text-3, #64748b); }
+  .mp-sprint p { margin: 4px 0 0; font-size: 13px; }
+  .mp-progress { height: 6px; border-radius: 6px; background: var(--sf-line, #ECE7EF); overflow: hidden; }
+  .mp-progress i { display: block; height: 100%; background: #16a34a; }
+  .mp-tasks { list-style: none; margin: 6px 0 0; padding: 0; }
+  .mp-tasks li { border-top: 1px solid var(--sf-line-soft, #F1EDF3); }
+  .mp-tasks li:first-child { border-top: 0; }
+  .mp-tasks a { display: flex; align-items: center; gap: 10px; padding: 10px 0; color: inherit; text-decoration: none; font-size: 14px; }
+  .mp-task-title { flex: 1; min-width: 0; }
+  .mp-status { font-size: 10.5px; font-weight: 800; padding: 3px 8px; border-radius: 999px; white-space: nowrap; background: #e0e7ff; color: #3730a3; }
+  .mp-status.s-in_progress { background: #fef3c7; color: #92400e; }
+  .mp-status.s-review { background: #ede9fe; color: #5b21b6; }
+  .mp-label { font-size: 11px; color: var(--sf-text-3, #64748b); white-space: nowrap; }
+  .mp-muted { font-size: 12.5px; color: var(--sf-text-3, #64748b); }
+  .mp-abstract { white-space: pre-line; font-size: 14px; line-height: 1.55; }
+  .mp-form { display: grid; gap: 6px; }
+  .mp-form label { font-size: 12.5px; font-weight: 700; margin-top: 6px; }
+  .mp-form input[type=text], .mp-form textarea { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--sf-line, #ECE7EF);
+    background: var(--sf-card-solid, #fff); color: inherit; font: inherit; font-size: 14px; box-sizing: border-box; }
+  .mp-form input[type=file] { font-size: 13px; }
+  .mp-form > .mp-btn { margin-top: 10px; justify-self: start; }
+  .mp-row { display: flex; gap: 8px; }
+  .mp-row input { flex: 1; }
+  .mp-file-row { display: flex; align-items: center; gap: 12px; }
+  .mp-file { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; color: var(--sf-primary, #6B3A8C); text-decoration: none; }
+  .mp-link-danger { background: none; border: 0; color: #dc2626; font-size: 12.5px; font-weight: 600; cursor: pointer; padding: 0; }
   .mp-cert { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--sf-line-soft, #F1EDF3); font-size: 14px; }
   .mp-cert:first-of-type { border-top: 0; }
-  .mp-muted { font-size: 12.5px; color: var(--sf-text-3, #64748b); }
-  .mp-form { display: grid; gap: 6px; }
-  .mp-form label { font-size: 12.5px; font-weight: 600; margin-top: 6px; }
-  .mp-form input, .mp-form textarea { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--sf-line, #ECE7EF);
-            background: var(--sf-card-solid, #fff); color: inherit; font: inherit; font-size: 14px; box-sizing: border-box; }
-  .mp-form .sf-btn { margin-top: 10px; justify-self: start; }
 </style>
 {% endblock %}

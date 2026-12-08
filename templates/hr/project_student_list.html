@@ -48,7 +48,7 @@
       <tbody>
       {% for r in rows %}
       <tr>
-        <td><a href="{% url 'project_student_detail' r.employee.pk %}" class="fw-medium">{{ r.employee.full_name }}</a>
+        <td><a href="{% url 'project_student_detail' r.employee.pk %}" class="fw-medium">{{ r.employee.full_name }}</a>{% if r.unread %} <a href="{% url 'project_student_detail' r.employee.pk %}#chat" class="badge badge-danger" title="Unread messages"><i class="fas fa-comment"></i> {{ r.unread }}</a>{% endif %}
           <div class="text-sm text-muted">{{ r.employee.employee_id }}{% if r.college %} &middot; {{ r.college|truncatechars:32 }}{% endif %}</div></td>
         <td class="text-sm">{% if r.project.title %}{{ r.project.title|truncatechars:48 }}{% else %}<span class="text-muted">Topic not decided</span>{% endif %}
           {% if r.project.technology %}<div class="text-muted">{{ r.project.technology }}</div>{% endif %}</td>

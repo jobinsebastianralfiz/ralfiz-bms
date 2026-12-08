@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% block title %}Sprint plan - {{ employee.full_name }} - Ralfiz BMS{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Review the sprint plan</h1>
+    <p class="page-subtitle mb-0">{{ employee.full_name }} &middot; {{ project.title_or_placeholder }} &middot; {{ sprints|length }} week{{ sprints|length|pluralize }}, {{ task_total }} task{{ task_total|pluralize }}</p>
+  </div>
+  <div class="page-actions d-flex gap-2">
+    <a href="{% url 'project_student_detail' employee.pk %}" class="btn btn-ghost"><i class="fas fa-arrow-left"></i> Back</a>
+  </div>
+</div>
+
+<div class="psp-note mb-4"><i class="fas fa-wand-magic-sparkles"></i> Claude drafted this from the abstract. Edit any title, untick what you don't want, then add it to the student's board. The first week starts straight away; later weeks wait in the backlog until you start them on the board.</div>
+
+<form method="post">
+  {% csrf_token %}
+  {% for sp in sprints %}
+  {% with i=forloop.counter0 %}
+  <div class="card mb-3 psp-week">
+    <div class="card-header psp-head">
+      <label class="psp-tick"><input type="checkbox" name="sprint_{{ i }}" value="1" checked> </label>
+      <div style="flex: 1; min-width: 0;">
+        <input type="text" name="name_{{ i }}" value="{{ sp.name }}" maxlength="60" class="form-control psp-name">
+        <input type="text" name="goal_{{ i }}" value="{{ sp.goal }}" maxlength="255" class="form-control form-control-sm mt-1" placeholder="Goal for the week">
+      </div>
+      <span class="psp-dates">{{ sp.start_date|date:"j M" }} – {{ sp.end_date|date:"j M" }}</span>
+    </div>
+    <div class="card-body" style="padding-top: .5rem;">
+      {% for t in sp.tasks %}
+      <div class="psp-task">
+        <input type="checkbox" name="task_{{ i }}_{{ forloop.counter0 }}" value="1" checked aria-label="Include task">
+        <div style="flex: 1; min-width: 0;">
+          <input type="text" name="title_{{ i }}_{{ forloop.counter0 }}" value="{{ t.title }}" maxlength="255" class="form-control form-control-sm psp-title">
+          <textarea name="desc_{{ i }}_{{ forloop.counter0 }}" rows="1" class="form-control form-control-sm mt-1 psp-desc">{{ t.description }}</textarea>
+        </div>
+        <span class="psp-meta">{% if t.label %}<span class="badge badge-secondary">{{ t.label }}</span>{% endif %} <span class="badge badge-{% if t.priority == 'high' or t.priority == 'urgent' %}warning{% else %}light{% endif %}">{{ t.priority|title }}</span></span>
+      </div>
+      {% empty %}
+      <p class="text-muted text-sm mb-0">No tasks this week.</p>
+      {% endfor %}
+    </div>
+  </div>
+  {% endwith %}
+  {% endfor %}
+
+  <div class="psp-bar">
+    <button type="submit" class="btn btn-primary"><i class="fas fa-check"></i> Add to {{ employee.first_name|default:employee.full_name }}'s board</button>
+    <button type="submit" name="discard" value="1" class="btn btn-ghost" onclick="return confirm('Discard this draft plan?')">Discard draft</button>
+  </div>
+</form>
+
+<style>
+  .psp-note { padding: .8rem 1rem; border-radius: 12px; background: #f5f3ff; border: 1px solid #ddd6fe; font-size: .92rem; }
+  .psp-note i { color: #7c3aed; margin-right: .35rem; }
+  .psp-head { display: flex; gap: .75rem; align-items: flex-start; }
+  .psp-tick input, .psp-task > input { width: 18px; height: 18px; margin-top: .55rem; flex: none; }
+  .psp-name { font-weight: 700; }
+  .psp-dates { white-space: nowrap; font-size: .85rem; color: var(--gray-500, #6b7280); padding-top: .55rem; }
+  .psp-task { display: flex; gap: .75rem; align-items: flex-start; padding: .6rem 0; border-top: 1px solid var(--gray-100, #f3f4f6); }
+  .psp-task:first-child { border-top: 0; }
+  .psp-desc { font-size: .82rem; color: var(--gray-600, #4b5563); resize: vertical; }
+  .psp-meta { white-space: nowrap; padding-top: .4rem; }
+  .psp-week:has(.psp-tick input:not(:checked)) .card-body { opacity: .4; }
+  .psp-bar { position: sticky; bottom: 0; display: flex; gap: .5rem; padding: .9rem 0; background: linear-gradient(transparent, var(--gray-50, #f9fafb) 30%); }
+</style>
+{% endblock content %}

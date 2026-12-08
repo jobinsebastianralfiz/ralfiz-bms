@@ -1,0 +1,76 @@
+{% extends 'staff/base.html' %}
+
+{% block title %}Project chat{% endblock %}
+{% block heading %}Project chat{% endblock %}
+
+{% block content %}
+<div class="pc-wrap">
+  <div class="pc-head">
+    <a href="{% url 'staff:my_project' %}" class="pc-back" aria-label="Back to My project"><i class="fas fa-arrow-left"></i></a>
+    <div>
+      <b>{% if project.mentor %}{{ project.mentor.get_full_name|default:project.mentor.username }}{% else %}Ralfiz mentors{% endif %}</b>
+      <small>Your mentor and the Ralfiz office</small>
+    </div>
+  </div>
+
+  <div class="pc-list" id="pcList">
+    {% for m in chat %}
+    {% ifchanged m.created_at.date %}<div class="pc-day">{{ m.created_at|date:"D, j M" }}</div>{% endifchanged %}
+    <div class="pc-msg{% if m.from_student %} mine{% endif %}">
+      <div class="pc-bubble">{{ m.body|linebreaksbr|urlize }}</div>
+      <small>{% if not m.from_student %}{{ m.sender_name }} · {% endif %}{{ m.created_at|date:"g:i A" }}</small>
+    </div>
+    {% empty %}
+    <div class="pc-empty">
+      <i class="fas fa-comments"></i>
+      <p>Ask your mentor anything about your project: a doubt in your code, your report, or your viva.</p>
+    </div>
+    {% endfor %}
+    <span id="end"></span>
+  </div>
+
+  <form method="post" class="pc-form">
+    {% csrf_token %}
+    <textarea name="body" rows="1" placeholder="Type a message" required maxlength="4000" aria-label="Message"></textarea>
+    <button type="submit" aria-label="Send"><i class="fas fa-paper-plane"></i></button>
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+  .pc-wrap { display: flex; flex-direction: column; min-height: calc(100vh - 190px); }
+  .pc-head { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--sf-card-solid, #fff); border: 1px solid var(--sf-line-soft, #F1EDF3); }
+  .pc-head b { display: block; font-size: 15px; }
+  .pc-head small { font-size: 12px; color: var(--sf-text-3, #64748b); }
+  .pc-back { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--sf-primary-dim, rgba(107,58,140,.08)); color: var(--sf-primary, #6B3A8C); text-decoration: none; }
+  .pc-list { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 14px 2px; }
+  .pc-day { align-self: center; font-size: 11px; font-weight: 700; color: var(--sf-text-3, #64748b); background: var(--sf-line-soft, #F1EDF3); padding: 3px 10px; border-radius: 999px; margin: 6px 0; }
+  .pc-msg { max-width: 82%; align-self: flex-start; }
+  .pc-msg.mine { align-self: flex-end; text-align: right; }
+  .pc-bubble { display: inline-block; text-align: left; padding: 9px 13px; border-radius: 16px 16px 16px 4px; background: var(--sf-card-solid, #fff); border: 1px solid var(--sf-line-soft, #F1EDF3); font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; }
+  .pc-msg.mine .pc-bubble { border-radius: 16px 16px 4px 16px; background: var(--sf-primary, #6B3A8C); border-color: transparent; color: #fff; }
+  .pc-msg.mine .pc-bubble a { color: #fff; }
+  .pc-msg small { display: block; font-size: 11px; color: var(--sf-text-3, #64748b); margin-top: 3px; }
+  .pc-empty { text-align: center; color: var(--sf-text-3, #64748b); padding: 40px 20px; }
+  .pc-empty i { font-size: 34px; color: var(--sf-primary, #6B3A8C); opacity: .5; }
+  .pc-empty p { font-size: 14px; margin: 10px auto 0; max-width: 300px; }
+  .pc-form { position: sticky; bottom: 76px; display: flex; gap: 8px; align-items: flex-end; padding: 8px; border-radius: 22px; background: var(--sf-card-solid, #fff); border: 1px solid var(--sf-line, #ECE7EF); box-shadow: 0 8px 24px -12px rgba(0,0,0,.2); }
+  .pc-form textarea { flex: 1; border: 0; resize: none; font: inherit; font-size: 15px; padding: 8px 10px; background: transparent; color: inherit; max-height: 140px; outline: none; }
+  .pc-form button { width: 42px; height: 42px; flex: none; border-radius: 50%; border: 0; background: var(--sf-primary, #6B3A8C); color: #fff; font-size: 15px; cursor: pointer; }
+  @media (min-width: 900px) { .pc-form { bottom: 16px; } }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  window.scrollTo(0, document.body.scrollHeight);
+  var t = document.querySelector('.pc-form textarea');
+  t.addEventListener('input', function () { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 140) + 'px'; });
+  t.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey && window.matchMedia('(min-width: 900px)').matches) { e.preventDefault(); t.form.requestSubmit(); }
+  });
+})();
+</script>
+{% endblock %}

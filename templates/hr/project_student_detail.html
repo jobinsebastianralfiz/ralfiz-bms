@@ -30,8 +30,81 @@
   </div>
 </div>
 
+{% with has_abstract=project.abstract|default:project.abstract_file_name %}
+<div class="psd-guide mb-4">
+  <div class="psd-step{% if has_abstract %} done{% endif %}">
+    <span class="psd-num">{% if has_abstract %}<i class="fas fa-check"></i>{% else %}1{% endif %}</span>
+    <div><b>Abstract</b><small>{% if project.abstract_file %}<a href="{% url 'project_student_abstract' employee.pk %}">{{ project.abstract_file_name|default:"File" }}</a>{% elif project.abstract %}Typed by the student{% else %}Student adds it in My project{% endif %}</small></div>
+  </div>
+  <div class="psd-step{% if project.plan_created_at %} done{% elif project.plan_draft %} now{% endif %}">
+    <span class="psd-num">{% if project.plan_created_at %}<i class="fas fa-check"></i>{% else %}2{% endif %}</span>
+    <div><b>AI sprint plan</b><small>{% if project.plan_created_at %}On the board {{ project.plan_created_at|date:"j M" }}{% elif project.plan_draft %}<a href="{% url 'project_student_plan' employee.pk %}">Draft waiting for review</a>{% else %}Weekly sprints from the abstract{% endif %}</small></div>
+  </div>
+  <div class="psd-step{% if board and board.total %} done{% endif %}">
+    <span class="psd-num">{% if board and board.total %}<i class="fas fa-check"></i>{% else %}3{% endif %}</span>
+    <div><b>Task board</b><small>{% if board and board.total %}{{ board.done }} of {{ board.total }} tasks done{% else %}Tasks the student ticks off{% endif %}</small></div>
+  </div>
+  <div class="psd-step{% if project.github_invited_at %} done{% endif %}">
+    <span class="psd-num">{% if project.github_invited_at %}<i class="fas fa-check"></i>{% else %}4{% endif %}</span>
+    <div><b>GitHub</b><small>{% if project.github_invited_at %}@{{ project.github_invited_as }} invited{% elif employee.github_username %}@{{ employee.github_username }} ready to invite{% else %}Waiting for username{% endif %}</small></div>
+  </div>
+</div>
+{% endwith %}
+
 <div class="row">
   <div class="col-8 col-md-12" style="padding: 0.75rem;">
+    <div class="card mb-4" id="plan">
+      <div class="card-header d-flex" style="justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap;">
+        <h3 class="card-title"><i class="fas fa-list-check"></i> Plan &amp; tasks</h3>
+        <div class="d-flex gap-2" style="flex-wrap: wrap;">
+          <form method="post" action="{% url 'project_student_plan_draft' employee.pk %}" class="js-ai-plan">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-primary btn-sm"{% if not project.abstract and not project.abstract_file %} disabled title="Add the abstract first"{% endif %}><i class="fas fa-wand-magic-sparkles"></i> {% if project.plan_created_at %}Plan more weeks with AI{% else %}Make sprint plan with AI{% endif %}</button>
+          </form>
+          <form method="post" action="{% url 'project_student_board' employee.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-ghost btn-sm"><i class="fas fa-table-columns"></i> Open board</button>
+          </form>
+        </div>
+      </div>
+      <div class="card-body">
+        {% if project.plan_draft %}
+        <div class="psd-alert mb-3"><i class="fas fa-hourglass-half"></i> An AI plan is waiting for your review. <a href="{% url 'project_student_plan' employee.pk %}" class="fw-semibold">Review and add to the board &rarr;</a></div>
+        {% endif %}
+        {% if board and board.total %}
+          {% if board.sprint %}<p class="mb-1"><strong>{{ board.sprint.name }}</strong> <span class="text-muted text-sm">{{ board.sprint.start_date|date:"j M" }} – {{ board.sprint.end_date|date:"j M" }}</span></p>{% if board.sprint.goal %}<p class="text-sm text-muted mb-2">{{ board.sprint.goal }}</p>{% endif %}{% endif %}
+          <div class="psd-bar mb-1"><i style="width: {{ board.percent }}%"></i></div>
+          <p class="text-sm text-muted mb-3">{{ board.done }} of {{ board.total }} tasks done &middot; {{ board.sprints|length }} week{{ board.sprints|length|pluralize }} planned</p>
+          {% for t in board.tasks|slice:":6" %}
+          <div class="psd-task"><span class="badge badge-{% if t.status == 'in_progress' %}warning{% elif t.status == 'review' %}info{% else %}secondary{% endif %}">{{ t.get_status_display }}</span> <a href="{% url 'task_detail' t.pk %}">{{ t.title }}</a></div>
+          {% endfor %}
+        {% else %}
+          <p class="text-muted mb-0">No tasks yet. Once the student adds an abstract, press <strong>Make sprint plan with AI</strong>: Claude drafts weekly sprints up to {% if project.submission_date %}the submission date ({{ project.submission_date|date:"j M Y" }}){% else %}12 weeks (set a submission date to plan up to it){% endif %}, you review them, then the tasks go on the student's board.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card mb-4" id="chat">
+      <div class="card-header"><h3 class="card-title"><i class="fas fa-comments"></i> Chat with {{ employee.first_name|default:employee.full_name }}</h3></div>
+      <div class="card-body">
+        <div class="psd-chat" id="psdChat">
+          {% for m in chat %}
+          <div class="psd-msg{% if not m.from_student %} mine{% endif %}">
+            <div class="psd-bubble">{{ m.body|linebreaksbr|urlize }}</div>
+            <small>{{ m.sender_name }} &middot; {{ m.created_at|date:"j M, g:i A" }}</small>
+          </div>
+          {% empty %}
+          <p class="text-muted text-sm mb-0" style="text-align: center;">No messages yet. The student sees your messages in the staff portal and gets a notification.</p>
+          {% endfor %}
+        </div>
+        <form method="post" action="{% url 'project_student_chat' employee.pk %}" class="d-flex gap-2 mt-3">
+          {% csrf_token %}
+          <textarea name="body" rows="2" class="form-control" placeholder="Write a message…" required></textarea>
+          <button type="submit" class="btn btn-primary" style="align-self: flex-end;" aria-label="Send"><i class="fas fa-paper-plane"></i></button>
+        </form>
+      </div>
+    </div>
+
     <form method="post" class="card mb-4">
       {% csrf_token %}
       <div class="card-header"><h3 class="card-title"><i class="fas fa-diagram-project"></i> Project</h3></div>
@@ -74,6 +147,7 @@
         <div class="mb-3 mt-3">
           <label class="form-label" for="abstract">Abstract</label>
           <textarea name="abstract" id="abstract" rows="3" class="form-control">{{ project.abstract }}</textarea>
+          {% if project.abstract_file %}<p class="text-sm mt-1 mb-0"><i class="fas fa-paperclip"></i> <a href="{% url 'project_student_abstract' employee.pk %}">{{ project.abstract_file_name|default:"Abstract file" }}</a> <span class="text-muted">uploaded by the student</span></p>{% endif %}
         </div>
         <div class="mb-3">
           <label class="form-label" for="team_members">Team members <span class="text-muted">(one per line)</span></label>
@@ -107,6 +181,24 @@
   </div>
 
   <div class="col-4 col-md-12" style="padding: 0.75rem;">
+    <div class="card mb-4" id="github">
+      <div class="card-header"><h3 class="card-title"><i class="fab fa-github"></i> GitHub</h3></div>
+      <div class="card-body">
+        <p class="text-sm mb-2">Student: {% if employee.github_username %}<a href="https://github.com/{{ employee.github_username }}" target="_blank" rel="noopener"><strong>@{{ employee.github_username }}</strong></a>{% else %}<span class="text-muted">no username yet (they add it in My project)</span>{% endif %}</p>
+        <form method="post" action="{% url 'project_student_github' employee.pk %}">
+          {% csrf_token %}
+          <label class="form-label" for="github_repo">Project repository</label>
+          <input type="url" name="github_repo" id="github_repo" class="form-control mb-2" value="{{ project.github_repo }}" placeholder="https://github.com/ralfiz/student-project">
+          <div class="d-flex gap-2" style="flex-wrap: wrap;">
+            <button type="submit" class="btn btn-ghost btn-sm">Save</button>
+            <button type="submit" name="invite" value="1" class="btn btn-primary btn-sm"{% if not employee.github_username %} disabled title="The student has not saved a GitHub username"{% endif %}><i class="fas fa-user-plus"></i> Save &amp; invite as collaborator</button>
+          </div>
+        </form>
+        {% if project.github_invited_at %}<p class="text-sm text-muted mt-2 mb-0"><i class="fas fa-check" style="color: var(--success);"></i> @{{ project.github_invited_as }} invited {{ project.github_invited_at|date:"j M Y" }}</p>{% endif %}
+        {% if not github_ready %}<p class="text-sm mt-2 mb-0" style="color: #b45309;"><i class="fas fa-circle-info"></i> To send invites, add a <code>GITHUB_TOKEN</code> (admin access to the repo) in Railway.</p>{% endif %}
+      </div>
+    </div>
+
     <div class="card mb-4">
       <div class="card-header"><h3 class="card-title"><i class="fas fa-indian-rupee-sign"></i> Monthly fee</h3></div>
       <div class="card-body">
@@ -178,4 +270,36 @@
     </div>
   </div>
 </div>
-{% endblock %}
+<style>
+  .psd-guide { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .75rem; }
+  .psd-step { display: flex; gap: .7rem; align-items: flex-start; padding: .85rem 1rem; border-radius: 12px; background: var(--white, #fff); border: 1px solid var(--gray-200, #e5e7eb); }
+  .psd-step b { display: block; font-size: .92rem; }
+  .psd-step small { color: var(--gray-500, #6b7280); font-size: .8rem; }
+  .psd-num { flex: none; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: .8rem; background: var(--gray-100, #f3f4f6); color: var(--gray-500, #6b7280); }
+  .psd-step.done { border-color: #bbf7d0; background: #f0fdf4; }
+  .psd-step.done .psd-num { background: var(--success, #16a34a); color: #fff; }
+  .psd-step.now { border-color: #fde68a; background: #fffbeb; }
+  .psd-step.now .psd-num { background: #f59e0b; color: #fff; }
+  .psd-alert { padding: .65rem .85rem; border-radius: 10px; background: #fffbeb; border: 1px solid #fde68a; font-size: .9rem; }
+  .psd-bar { height: 6px; border-radius: 6px; background: var(--gray-100, #f3f4f6); overflow: hidden; }
+  .psd-bar i { display: block; height: 100%; background: var(--success, #16a34a); }
+  .psd-task { padding: .45rem 0; border-top: 1px solid var(--gray-100, #f3f4f6); font-size: .9rem; }
+  .psd-chat { max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: .6rem; padding: .25rem; }
+  .psd-msg { max-width: 78%; align-self: flex-start; }
+  .psd-msg.mine { align-self: flex-end; text-align: right; }
+  .psd-bubble { display: inline-block; text-align: left; padding: .55rem .8rem; border-radius: 14px; background: var(--gray-100, #f3f4f6); font-size: .9rem; overflow-wrap: anywhere; }
+  .psd-msg.mine .psd-bubble { background: var(--primary, #2563eb); color: #fff; }
+  .psd-msg small { display: block; color: var(--gray-500, #6b7280); font-size: .72rem; margin-top: 2px; }
+</style>
+<script>
+(function () {
+  var c = document.getElementById('psdChat'); if (c) c.scrollTop = c.scrollHeight;
+  document.querySelectorAll('.js-ai-plan').forEach(function (f) {
+    f.addEventListener('submit', function () {
+      var b = f.querySelector('button'); b.disabled = true;
+      b.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Reading the abstract (up to a minute)…';
+    });
+  });
+})();
+</script>
+{% endblock content %}

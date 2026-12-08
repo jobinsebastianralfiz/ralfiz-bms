@@ -71,6 +71,8 @@ urlpatterns = [
     path('payslips/', v.payslip_list, name='payslip_list'),
     path('fees/', v.fee_list, name='fee_list'),
     path('my-project/', v.my_project, name='my_project'),
+    path('my-project/abstract/', v.my_project_abstract, name='my_project_abstract'),
+    path('my-project/chat/', v.my_project_chat, name='my_project_chat'),
     path('fees/paid/', v.fee_proof_upload, name='fee_proof_upload'),
     path('payslips/<uuid:pk>/', v.payslip_detail, name='payslip_detail'),
 

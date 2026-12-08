@@ -9,12 +9,23 @@ certificates they get (the project certificate always, the internship
 certificate only if they opted in).
 """
 import uuid
+from pathlib import Path
 
 from django.contrib.auth.models import User
 from django.db import models
 from django.utils import timezone
 
 PROJECT_EMPLOYMENT_TYPE = 'project'
+ABSTRACT_EXTS = ('.pdf', '.docx')
+
+
+def _private():
+    from .enrolment_models import private_storage
+    return private_storage()
+
+
+def abstract_path(instance, filename):
+    return f'academic_projects/{instance.pk}/abstract{Path(filename).suffix.lower()[:6]}'
 
 
 class AcademicProject(models.Model):
@@ -63,6 +74,22 @@ class AcademicProject(models.Model):
                                             blank=True, related_name='+')
     internship_certificate = models.ForeignKey('employees.Certificate', on_delete=models.SET_NULL, null=True,
                                                blank=True, related_name='+')
+
+    abstract_file = models.FileField(upload_to=abstract_path, storage=_private, blank=True, max_length=200,
+                                     help_text='The abstract or synopsis as a PDF or Word file')
+    abstract_file_name = models.CharField(max_length=200, blank=True)
+
+    #: The student's own board in Projects (tasks + weekly sprints), made on first use.
+    board = models.OneToOneField('core.Project', on_delete=models.SET_NULL, null=True, blank=True,
+                                 related_name='academic_project')
+    #: The AI's sprint plan, waiting for a mentor to review before it goes on the board.
+    plan_draft = models.JSONField(null=True, blank=True)
+    plan_drafted_at = models.DateTimeField(null=True, blank=True)
+    plan_created_at = models.DateTimeField(null=True, blank=True)
+
+    github_repo = models.URLField(blank=True, help_text='https://github.com/owner/repo')
+    github_invited_at = models.DateTimeField(null=True, blank=True)
+    github_invited_as = models.CharField(max_length=39, blank=True)
 
     notes = models.TextField(blank=True, help_text='Internal notes, never shown to the student')
     created_at = models.DateTimeField(auto_now_add=True)
@@ -189,6 +216,31 @@ class AcademicProject(models.Model):
         setattr(self, field, cert)
         self.save(update_fields=[field, 'updated_at'])
         return cert
+
+
+class ProjectChatMessage(models.Model):
+    """One message in a project student's chat with their mentor and the office."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    project = models.ForeignKey(AcademicProject, on_delete=models.CASCADE, related_name='messages')
+    sender = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='+')
+    from_student = models.BooleanField(default=False)
+    body = models.TextField()
+    read_at = models.DateTimeField(null=True, blank=True, help_text='When the other side first saw it')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+
+    def __str__(self):
+        return f'{self.project.employee}: {self.body[:40]}'
+
+    @property
+    def sender_name(self):
+        if self.from_student:
+            return self.project.employee.full_name
+        if self.sender:
+            return self.sender.get_full_name() or self.sender.username
+        return 'Ralfiz Technologies'
 
 
 def is_project_student(employee):

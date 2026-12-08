@@ -10,6 +10,7 @@ leave validation and face matching keep exactly one implementation shared with
 the Flutter app.
 """
 import re
+from pathlib import Path
 from datetime import date, timedelta
 from decimal import Decimal
 from functools import wraps
@@ -1509,20 +1510,79 @@ def my_project(request):
     """A project student's own project: stage, dates, mentor and certificates.
     They can fill in the title, technology, abstract and team themselves
     until the project is completed."""
+    from core.academic_project_services import board_summary
+    from .project_student_models import ABSTRACT_EXTS
     project = project_for(request.employee)
     if project is None:
         return redirect('staff:dashboard')
     if request.method == 'POST' and project.stage != project.STAGE_COMPLETED:
+        if request.POST.get('remove_file') and project.abstract_file:
+            project.abstract_file.delete(save=False)
+            project.abstract_file_name = ''
+            project.save(update_fields=['abstract_file', 'abstract_file_name', 'updated_at'])
+            messages.success(request, 'Abstract file removed.')
+            return redirect(f"{reverse('staff:my_project')}#abstract")
+        upload = request.FILES.get('abstract_file')
+        if upload is not None:
+            suffix = Path(upload.name).suffix.lower()
+            if suffix not in ABSTRACT_EXTS:
+                messages.error(request, 'Upload the abstract as a PDF or Word (.docx) file.')
+                return redirect(f"{reverse('staff:my_project')}#abstract")
+            if upload.size > 10 * 1024 * 1024:
+                messages.error(request, 'The file is larger than 10 MB.')
+                return redirect(f"{reverse('staff:my_project')}#abstract")
+            head = upload.read(4)
+            upload.seek(0)
+            if head[:4] != (b'%PDF' if suffix == '.pdf' else b'PK\x03\x04'):
+                messages.error(request, 'This file could not be read. Save it again as PDF or .docx.')
+                return redirect(f"{reverse('staff:my_project')}#abstract")
+            if project.abstract_file:
+                project.abstract_file.delete(save=False)
+            project.abstract_file.save(upload.name, upload, save=False)
+            project.abstract_file_name = Path(upload.name).name[:200]
         project.title = (request.POST.get('title') or '').strip()[:300]
         project.technology = (request.POST.get('technology') or '').strip()[:200]
         project.abstract = (request.POST.get('abstract') or '').strip()
         project.team_members = (request.POST.get('team_members') or '').strip()
-        project.save(update_fields=['title', 'technology', 'abstract', 'team_members', 'updated_at'])
+        project.save()
         messages.success(request, 'Project details saved.')
         return redirect('staff:my_project')
     ctx = _base_context(request, 'my_project')
-    ctx.update({'project': project, 'enrolment': getattr(request.employee, 'enrolment', None)})
+    ctx.update({'project': project, 'enrolment': getattr(request.employee, 'enrolment', None),
+                'board': board_summary(project),
+                'unread_chat': project.messages.filter(from_student=False, read_at__isnull=True).count(),
+                'last_message': project.messages.order_by('-created_at').first()})
     return render(request, 'staff/my_project.html', ctx)
+
+
+@staff_required
+def my_project_abstract(request):
+    from core.project_student_web_views import serve_abstract
+    project = project_for(request.employee)
+    if project is None:
+        raise Http404
+    return serve_abstract(project)
+
+
+@staff_required
+def my_project_chat(request):
+    """The student's chat with their mentor and the office."""
+    from core.academic_project_services import notify_chat
+    from .project_student_models import ProjectChatMessage
+    project = project_for(request.employee)
+    if project is None:
+        return redirect('staff:dashboard')
+    if request.method == 'POST':
+        body = (request.POST.get('body') or '').strip()[:4000]
+        if body:
+            msg = ProjectChatMessage.objects.create(project=project, sender=request.user, from_student=True,
+                                                    body=body)
+            notify_chat(msg, request)
+        return redirect(f"{reverse('staff:my_project_chat')}#end")
+    project.messages.filter(from_student=False, read_at__isnull=True).update(read_at=timezone.now())
+    ctx = _base_context(request, 'my_project')
+    ctx.update({'project': project, 'chat': list(project.messages.select_related('sender')[:300])})
+    return render(request, 'staff/my_project_chat.html', ctx)
 
 
 @staff_required
