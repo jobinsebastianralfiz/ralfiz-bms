@@ -18,6 +18,7 @@ class Employee(models.Model):
         ('intern', 'Intern'),
         ('fulltime', 'Full-Time'),
         ('parttime', 'Part-Time'),
+        ('project', 'Project Student'),
     ]
 
     ROLE_CHOICES = [
@@ -891,6 +892,7 @@ class CertificateTemplate(models.Model):
         ('course', 'Course Completion'),
         ('merit', 'Merit'),
         ('particip', 'Participation'),
+        ('project', 'Academic Project'),
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -1150,6 +1152,7 @@ class Certificate(models.Model):
 # Agreement e-signing (templates + signable requests)
 from .agreement_models import AgreementTemplate, AgreementRequest  # noqa: E402,F401
 from .enrolment_models import EnrolmentSettings, InternEnrolment  # noqa: E402,F401
+from .project_student_models import AcademicProject  # noqa: E402,F401
 
 
 class DailyReport(models.Model):

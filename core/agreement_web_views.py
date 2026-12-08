@@ -140,9 +140,14 @@ def agreement_send(request):
 
     type_filter = request.GET.get('type', 'intern')
     if type_filter == 'intern':
-        employees = employees.filter(Q(employment_type='intern') | Q(role='intern'))
+        employees = employees.filter(Q(employment_type='intern') | Q(role='intern')).exclude(
+            employment_type='project')
+    elif type_filter == 'project':
+        # Academic project students: their own agreement (₹2,500/month) comes first.
+        employees = employees.filter(employment_type='project')
+        templates = sorted(templates, key=lambda t: t.agreement_type != 'academic_project')
     elif type_filter == 'staff':
-        employees = employees.exclude(Q(employment_type='intern') | Q(role='intern'))
+        employees = employees.exclude(Q(employment_type__in=('intern', 'project')) | Q(role='intern'))
 
     # Show what each person's latest agreement did, so HR doesn't re-send blindly.
     latest = {}

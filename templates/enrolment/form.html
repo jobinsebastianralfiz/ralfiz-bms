@@ -2,12 +2,18 @@
 
 {% block body %}
 <div class="en-intro">
-  <p class="en-eyebrow">Internship</p>
-  <h1 class="en-title">Internship Enrolment</h1>
+  <p class="en-eyebrow">{% if enrolment.is_project %}Academic Project · BCA / BSc CS{% else %}Internship{% endif %}</p>
+  <h1 class="en-title">{{ doc.heading }}</h1>
   <div class="en-rule"></div>
   <p class="en-hi">Hi {{ enrolment.invite_name }},</p>
+  {% if enrolment.is_project %}
+  <p>Welcome! We will guide your final year project from start to finish: the project, the report
+     and your viva. Fill in your details below; it takes about five minutes. Keep a clear photo of
+     your face and your ID proof ready to upload.</p>
+  {% else %}
   <p>Welcome! Fill in your details below. It takes about five minutes. Keep a clear photo of
      your face and your ID proof ready to upload.</p>
+  {% endif %}
 </div>
 
 <form method="post" enctype="multipart/form-data" novalidate>
@@ -25,10 +31,15 @@
         {% if f.type == 'fixed' %}
         <div class="en-fixed-label">{{ f.label }}</div>
         <div class="en-fixed">{{ f.display }}</div>
+        {% elif f.type == 'checkbox' %}
+        <div class="en-confirm en-optin">
+          <input type="checkbox" id="{{ f.name }}" name="{{ f.name }}" value="1"{% if f.value %} checked{% endif %}>
+          <label for="{{ f.name }}">{{ f.label }}</label>
+        </div>
         {% else %}
         <label for="{{ f.name }}">{{ f.label }}{% if not f.required %} <span class="opt">(optional)</span>{% endif %}</label>
         {% endif %}
-        {% if f.type == 'fixed' %}
+        {% if f.type == 'fixed' or f.type == 'checkbox' %}
         {% elif f.type == 'textarea' %}
         <textarea id="{{ f.name }}" name="{{ f.name }}" rows="3" autocomplete="{{ f.autocomplete }}">{{ f.value }}</textarea>
         {% elif f.type == 'select' %}

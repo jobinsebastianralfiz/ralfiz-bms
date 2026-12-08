@@ -70,6 +70,7 @@ urlpatterns = [
     # Payslips
     path('payslips/', v.payslip_list, name='payslip_list'),
     path('fees/', v.fee_list, name='fee_list'),
+    path('my-project/', v.my_project, name='my_project'),
     path('fees/paid/', v.fee_proof_upload, name='fee_proof_upload'),
     path('payslips/<uuid:pk>/', v.payslip_detail, name='payslip_detail'),
 

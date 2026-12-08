@@ -116,6 +116,9 @@ a { color: var(--en-red); }
 }
 .en-confirm input { width: 22px; height: 22px; margin: 1px 0 0; flex: none; accent-color: var(--en-red); }
 .en-confirm label { font-size: 15px; color: var(--en-ink); }
+.en-confirm.en-optin { margin: 2px 0 4px; border-color: #c7d2fe; background: #eef2ff; }
+.en-confirm.en-optin label { font-weight: 600; }
+.en-field .en-confirm input[type=checkbox] { width: 22px; height: 22px; min-height: 0; padding: 0; border: 0; -webkit-appearance: auto; appearance: auto; }
 .en-submit {
   display: block; width: 100%; min-height: 54px; margin: 12px 0 8px; border: 0; border-radius: 12px;
   background: linear-gradient(135deg, var(--en-red), var(--en-red-dark)); color: #fff;

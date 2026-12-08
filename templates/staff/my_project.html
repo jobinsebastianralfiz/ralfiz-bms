@@ -1,0 +1,91 @@
+{% extends 'staff/base.html' %}
+
+{% block title %}My project{% endblock %}
+{% block heading %}My project{% endblock %}
+
+{% block page_hero %}
+{% include 'staff/_hero.html' with title='My academic project' subtitle='Project, report and viva: one step at a time.' tagline='Final year project' art='check' %}
+{% endblock %}
+
+{% block content %}
+<div class="sf-list" style="margin-bottom: 14px;">
+  <div class="sf-item">
+    <div class="sf-item-head">
+      <span class="sf-item-title">{{ project.title_or_placeholder }}</span>
+      <span class="sf-badge {% if project.stage == 'completed' %}sf-badge-ok{% else %}sf-badge-info{% endif %}">{{ project.get_stage_display }}</span>
+    </div>
+    <ol class="mp-steps">
+      {% for st in project.steps %}
+      <li class="{% if st.done %}done{% elif st.current %}now{% endif %}">
+        <span class="mp-dot">{% if st.done %}<i class="fas fa-check"></i>{% else %}{{ forloop.counter }}{% endif %}</span>
+        <span class="mp-label">{{ st.label }}</span>
+      </li>
+      {% endfor %}
+    </ol>
+    <div class="sf-item-meta" style="flex-wrap: wrap; gap: 6px 16px;">
+      {% if project.technology %}<span><i class="fas fa-code"></i> {{ project.technology }}</span>{% endif %}
+      {% if project.mentor %}<span><i class="fas fa-user-tie"></i> Mentor: <b>{{ project.mentor.get_full_name|default:project.mentor.username }}</b></span>{% endif %}
+      {% if project.college_guide %}<span><i class="fas fa-school"></i> College guide: {{ project.college_guide }}</span>{% endif %}
+      {% if project.submission_date %}<span><i class="fas fa-calendar-check"></i> Submission <b>{{ project.submission_date|date:"j M Y" }}</b>{% if project.days_to_submission is not None and project.days_to_submission >= 0 and project.stage != 'completed' %} ({{ project.days_to_submission }} day{{ project.days_to_submission|pluralize }} left){% endif %}</span>{% endif %}
+      {% if project.viva_date %}<span><i class="fas fa-microphone"></i> Viva <b>{{ project.viva_date|date:"j M Y" }}</b></span>{% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="sf-list" style="margin-bottom: 14px;">
+  <div class="sf-item">
+    <div class="sf-item-head"><span class="sf-item-title"><i class="fas fa-award"></i> Your certificates</span></div>
+    {% for kind, label, cert in project.certificates_due %}
+    <div class="mp-cert">
+      <span><i class="fas {% if cert %}fa-circle-check{% else %}fa-hourglass-half{% endif %}" style="color: {% if cert %}#16a34a{% else %}#94a3b8{% endif %};"></i> {{ label }}</span>
+      {% if cert %}<a href="/v/{{ cert.verification_id }}/certificate.pdf" target="_blank" rel="noopener" class="sf-btn sf-btn-sm"><i class="fas fa-download"></i> Download</a>
+      {% else %}<span class="mp-muted">On completion</span>{% endif %}
+    </div>
+    {% endfor %}
+    {% if not project.wants_internship_certificate %}<p class="mp-muted" style="margin: 8px 0 0;">You did not opt for an internship certificate. Ask your mentor if you would like one.</p>{% endif %}
+  </div>
+</div>
+
+<div class="sf-list">
+  <div class="sf-item">
+    <div class="sf-item-head"><span class="sf-item-title"><i class="fas fa-pen"></i> Project details</span></div>
+    {% if project.stage == 'completed' %}
+      {% if project.abstract %}<p style="white-space: pre-line; font-size: 14px;">{{ project.abstract }}</p>{% endif %}
+      {% if project.team_list %}<p class="mp-muted">Team: {{ project.team_list|join:", " }}</p>{% endif %}
+    {% else %}
+    <form method="post" class="mp-form">
+      {% csrf_token %}
+      <label for="mpTitle">Project title</label>
+      <input id="mpTitle" type="text" name="title" value="{{ project.title }}" placeholder="Not decided yet" maxlength="300">
+      <label for="mpTech">Technology</label>
+      <input id="mpTech" type="text" name="technology" value="{{ project.technology }}" placeholder="e.g. Python Django, PHP MySQL" maxlength="200">
+      <label for="mpAbstract">Abstract</label>
+      <textarea id="mpAbstract" name="abstract" rows="4" placeholder="A few lines on what your project does">{{ project.abstract }}</textarea>
+      <label for="mpTeam">Team members <span class="mp-muted">(one per line, if any)</span></label>
+      <textarea id="mpTeam" name="team_members" rows="2">{{ project.team_members }}</textarea>
+      <button type="submit" class="sf-btn"><i class="fas fa-save"></i> Save</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+  .mp-steps { list-style: none; padding: 0; margin: 14px 0 12px; display: flex; gap: 4px; }
+  .mp-steps li { flex: 1; text-align: center; font-size: 11px; color: var(--sf-text-3, #64748b); }
+  .mp-dot { width: 28px; height: 28px; margin: 0 auto 4px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            font-weight: 700; font-size: 12px; background: var(--sf-line, #ECE7EF); color: var(--sf-text-3, #64748b); }
+  .mp-steps li.done .mp-dot { background: #16a34a; color: #fff; }
+  .mp-steps li.now .mp-dot { background: var(--sf-primary, #6B3A8C); color: #fff; }
+  .mp-steps li.now .mp-label { color: var(--sf-text, #1e1b2e); font-weight: 700; }
+  .mp-cert { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--sf-line-soft, #F1EDF3); font-size: 14px; }
+  .mp-cert:first-of-type { border-top: 0; }
+  .mp-muted { font-size: 12.5px; color: var(--sf-text-3, #64748b); }
+  .mp-form { display: grid; gap: 6px; }
+  .mp-form label { font-size: 12.5px; font-weight: 600; margin-top: 6px; }
+  .mp-form input, .mp-form textarea { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--sf-line, #ECE7EF);
+            background: var(--sf-card-solid, #fff); color: inherit; font: inherit; font-size: 14px; box-sizing: border-box; }
+  .mp-form .sf-btn { margin-top: 10px; justify-self: start; }
+</style>
+{% endblock %}

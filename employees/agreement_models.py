@@ -138,6 +138,7 @@ class AgreementTemplate(models.Model):
     AGREEMENT_TYPE_CHOICES = [
         ('internship_continuation', 'Internship Continuation'),
         ('internship_new_joinee', 'Internship - New Joinee'),
+        ('academic_project', 'Academic Project Guidance'),
         ('other', 'Other'),
     ]
 
@@ -522,6 +523,8 @@ class AgreementRequest(models.Model):
         amount = _rupees(self.snapshot_fee)
         if mode == MONEY_STIPEND:
             return f'{amount} / month stipend, paid by Ralfiz'
+        if self.is_project_guidance:
+            return f'{amount} / month project guidance fee, paid by the student'
         return f'{amount} / month fee, paid by the intern'
 
     @property
@@ -534,7 +537,13 @@ class AgreementRequest(models.Model):
         amount = _rupees(self.snapshot_fee)
         if mode == MONEY_STIPEND:
             return f'{amount} / month stipend, paid to you'
+        if self.is_project_guidance:
+            return f'{amount} / month project guidance fee'
         return f'{amount} / month internship fee'
+
+    @property
+    def is_project_guidance(self):
+        return (self.snapshot_json or {}).get('agreement_type') == 'academic_project'
 
     @property
     def asks_college_fields(self):
@@ -567,10 +576,12 @@ class AgreementRequest(models.Model):
         if len(digits) == 10:
             digits = '91' + digits
         heading = self.snapshot_json.get('heading') or 'Internship Continuation Agreement'
+        ask = ('accept it' if self.is_project_guidance
+               else 'whether you wish to continue')
         message = (
             f"Hi {self.employee.full_name},\n\n"
             f"Please read the {heading} from Ralfiz Technologies and confirm "
-            f"whether you wish to continue:\n{self.public_url(request)}\n\n"
+            f"{ask}:\n{self.public_url(request)}\n\n"
             "The link is personal to you. Thank you."
         )
         return f"https://wa.me/{digits}?text={quote(message)}"
@@ -591,7 +602,13 @@ class AgreementRequest(models.Model):
         def link(path):
             return request.build_absolute_uri(path) if request else path
 
-        if is_intern:
+        if self.is_project_guidance:
+            opening = ("Thank you for signing your academic project guidance agreement. "
+                       "We are excited to guide your final year project!")
+            role_line = ''
+            promise = ("Your mentor will guide you through the project, the report and your viva, "
+                       "one step at a time.")
+        elif is_intern:
             opening = ("Thank you for signing your internship agreement. "
                        "You are now officially part of the Ralfiz family!")
             role_line = f"🎯 *Your domain:* {role}\n" if role else ''
@@ -607,7 +624,8 @@ class AgreementRequest(models.Model):
         fee_line = ''
         if self.needs_payment:
             amount = f'{self.snapshot_fee:.2f}'.rstrip('0').rstrip('.')
-            fee_line = f"💳 *Pay your internship fee (₹{amount}/month):* {link(self.payment_path())}\n"
+            what = 'project guidance fee' if self.is_project_guidance else 'internship fee'
+            fee_line = f"💳 *Pay your {what} (₹{amount}/month):* {link(self.payment_path())}\n"
 
         return (
             f"🎉 *Welcome to Ralfiz Technologies, {first}!* 🎉\n\n"

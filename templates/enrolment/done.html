@@ -7,7 +7,7 @@
   {% if enrolment.status == 'approved' %}
   <div class="en-status-icon ok">&#10003;</div>
   <h1>You're enrolled, {{ enrolment.display_name }}</h1>
-  <p>Your internship enrolment has been approved. Our team will share your staff-portal
+  <p>Your {% if enrolment.is_project %}academic project{% else %}internship{% endif %} enrolment has been approved. Our team will share your staff-portal
      login and joining details with you.</p>
   {% elif enrolment.status == 'rejected' %}
   <div class="en-status-icon info">&#8505;</div>

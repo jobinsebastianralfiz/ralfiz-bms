@@ -10,6 +10,7 @@
   <div class="page-actions d-flex gap-2">
     <a href="{% url 'enrolment_settings' %}" class="btn btn-ghost"><i class="fas fa-sliders-h"></i> Form options</a>
     <a href="{% url 'offer_list' %}" class="btn btn-ghost"><i class="fas fa-envelope-open-text"></i> Offer Letters</a>
+    <a href="{% url 'project_student_list' %}" class="btn btn-ghost"><i class="fas fa-diagram-project"></i> Project Students</a>
     <a href="{% url 'enrolment_send' %}" class="btn btn-primary"><i class="fas fa-paper-plane"></i> Send Enrolment Link</a>
   </div>
 </div>
@@ -59,6 +60,12 @@
           <option value="{{ key }}" {% if status_filter == key %}selected{% endif %}>{{ label }}</option>
           {% endfor %}
         </select>
+        <select name="kind" class="form-control" style="width: auto;" onchange="this.form.submit()">
+          <option value="">Internships &amp; projects</option>
+          {% for key, label in kinds %}
+          <option value="{{ key }}" {% if kind_filter == key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
       </form>
     </div>
   </div>
@@ -89,7 +96,7 @@
               </div>
             </td>
             <td class="text-sm">{% if e.college_name %}{{ e.college_name }}<div class="text-muted">{{ e.course }}</div>{% else %}<span class="text-muted">&mdash;</span>{% endif %}</td>
-            <td class="text-sm">{% if e.track %}{{ e.track_label }}{% else %}<span class="text-muted">&mdash;</span>{% endif %}</td>
+            <td class="text-sm">{% if e.is_project %}<span class="badge" style="background: #eef2ff; color: #4338ca;">Academic project</span>{% if e.project_title %}<div class="text-muted">{{ e.project_title|truncatechars:40 }}</div>{% endif %}{% elif e.track %}{{ e.track_label }}{% else %}<span class="text-muted">&mdash;</span>{% endif %}</td>
             <td class="text-sm text-muted">{{ e.sent_at|date:"d M Y" }}</td>
             <td><span class="badge" style="{{ e.status_css }}">{{ e.status_label }}</span></td>
             <td class="text-end"><a href="{% url 'enrolment_detail' e.pk %}" class="btn btn-sm btn-ghost">{% if e.status == 'submitted' %}Review{% else %}View{% endif %}</a></td>
@@ -101,7 +108,7 @@
     {% else %}
     <div class="text-center text-muted" style="padding: 48px;">
       <i class="fas fa-user-plus fa-2x mb-3 d-block"></i>
-      {% if search or status_filter %}No enrolments match this filter.
+      {% if search or status_filter or kind_filter %}No enrolments match this filter.
       {% else %}No enrolment links sent yet. <a href="{% url 'enrolment_send' %}">Send the first one</a>.{% endif %}
     </div>
     {% endif %}

@@ -23,6 +23,12 @@ DATE_FIELDS = ('date_of_birth', 'preferred_start_date')
 REQUIRED = ('full_name', 'phone', 'email', 'date_of_birth', 'gender', 'address', 'guardian_name',
             'guardian_phone', 'college_name', 'course', 'year_of_study', 'track',
             'preferred_start_date', 'duration_months', 'work_mode')
+
+# Academic project enrolments ask about the project instead of an internship
+# area and duration. The register number matters here: it goes on the certificates.
+PROJECT_TEXT_FIELDS = ('project_title', 'project_technology', 'team_members', 'college_guide')
+PROJECT_DATE_FIELDS = ('submission_date',)
+PROJECT_REQUIRED = tuple(f for f in REQUIRED if f not in ('track', 'duration_months')) + ('register_number',)
 #: (field, allowed extensions, required)
 UPLOADS = (('photo', IMAGE_EXTS, True), ('id_proof', DOCUMENT_EXTS, True),
            ('resume', DOCUMENT_EXTS, False), ('college_letter', DOCUMENT_EXTS, False))
@@ -34,17 +40,28 @@ def _digits(value):
     return ''.join(ch for ch in value if ch.isdigit())
 
 
-def _choices(settings):
+def _choices(settings, enrolment=None):
     """Options per choice field. Area, duration and work mode come from
     EnrolmentSettings; a field left with a single option (e.g. onsite only) is
     shown as a fixed line, and that option is filled in for the student."""
-    return {
+    choices = {
         'gender': (('female', 'Female'), ('male', 'Male')),
         'year_of_study': InternEnrolment.YEAR_CHOICES,
         'track': settings.track_choices(),
         'duration_months': settings.duration_choices(),
         'work_mode': settings.work_mode_choices(),
     }
+    if enrolment is not None and enrolment.is_project:
+        del choices['track'], choices['duration_months']
+    return choices
+
+
+def _required(enrolment):
+    return PROJECT_REQUIRED if enrolment.is_project else REQUIRED
+
+
+def _heading(enrolment):
+    return 'Academic Project Enrolment' if enrolment.is_project else 'Internship Enrolment'
 
 
 def _fixed(choices):
@@ -85,6 +102,30 @@ SECTIONS = (
          'Languages, tools or courses you have done. Fine to leave blank if you are just starting.'),
     )),
 )
+PROJECT_SECTION = ('Your academic project', (
+    ('project_title', 'Project title', 'text', 'off', 'Leave blank if you have not decided yet. We will help you choose.'),
+    ('project_technology', 'Technology you would like to use', 'text', 'off',
+     'e.g. Python Django, PHP MySQL, Java, Flutter. Fine to leave blank.'),
+    ('team_members', 'Team members', 'textarea', 'off', 'Only if you do the project as a team: one name per line'),
+    ('college_guide', 'Internal guide at your college', 'text', 'off', ''),
+    ('submission_date', 'Project submission date', 'date', 'off', 'If your college has given one'),
+    ('preferred_start_date', 'When do you want to start?', 'date', 'off', ''),
+    ('work_mode', 'How you want to work', 'select', 'off', ''),
+    ('wants_internship_certificate', 'Yes, I also want an Internship Certificate', 'checkbox', 'off',
+     'You get a Project Certificate on completion. Tick this to receive an Internship Certificate as well.'),
+))
+
+
+def _sections(enrolment):
+    if not enrolment.is_project:
+        return SECTIONS
+    education = (SECTIONS[1][0], tuple(
+        (n, l, t, a, 'e.g. BCA, BSc Computer Science' if n == 'course' else
+         ('Goes on your certificates' if n == 'register_number' else h))
+        for n, l, t, a, h in SECTIONS[1][1]))
+    return (SECTIONS[0], education, PROJECT_SECTION)
+
+
 UPLOAD_LABELS = {
     'photo': ('Photo of your face',
               'A clear, recent photo with your face fully visible, looking at the camera. '
@@ -98,8 +139,9 @@ UPLOAD_LABELS = {
 def _context(enrolment, errors=None, posted=None):
     errors = errors or {}
     settings = EnrolmentSettings.get()
-    choices = _choices(settings)
+    choices = _choices(settings, enrolment)
     fixed = _fixed(choices)
+    required = _required(enrolment)
     if posted is None:
         posted = {
             'full_name': enrolment.full_name or enrolment.invite_name,
@@ -115,9 +157,15 @@ def _context(enrolment, errors=None, posted=None):
             'work_mode': enrolment.work_mode,
             'preferred_start_date': (enrolment.preferred_start_date.isoformat()
                                      if enrolment.preferred_start_date else ''),
+            'project_title': enrolment.project_title,
+            'project_technology': enrolment.project_technology,
+            'team_members': enrolment.team_members,
+            'college_guide': enrolment.college_guide,
+            'submission_date': enrolment.submission_date.isoformat() if enrolment.submission_date else '',
+            'wants_internship_certificate': '1' if enrolment.wants_internship_certificate else '',
         }
     sections = []
-    for title, fields in SECTIONS:
+    for title, fields in _sections(enrolment):
         rows = []
         for name, label, kind, autocomplete, hint in fields:
             if name == 'track_other' and not settings.allow_other_track:
@@ -129,8 +177,8 @@ def _context(enrolment, errors=None, posted=None):
             rows.append({
                 'name': name, 'label': label, 'type': kind, 'autocomplete': autocomplete,
                 'hint': hint, 'value': posted.get(name, ''), 'error': errors.get(name, ''),
-                'required': name in REQUIRED, 'choices': choices.get(name, ()),
-                'wide': kind == 'textarea',
+                'required': name in required, 'choices': choices.get(name, ()),
+                'wide': kind in ('textarea', 'checkbox'),
             })
         sections.append({'title': title, 'fields': rows})
     uploads = [{
@@ -146,7 +194,7 @@ def _context(enrolment, errors=None, posted=None):
         'errors': errors,
         'confirmed': bool(posted.get('confirm')),
         'other_track': OTHER_TRACK,
-        'doc': {'heading': 'Internship Enrolment'},
+        'doc': {'heading': _heading(enrolment)},
     }
 
 
@@ -157,9 +205,9 @@ def enrolment_form(request, token):
                             InternEnrolment.STATUS_REJECTED):
         return redirect('enrolment_done', token=token)
     if enrolment.status == InternEnrolment.STATUS_CANCELLED:
-        return render(request, 'enrolment/closed.html', {'doc': {'heading': 'Internship Enrolment'}})
+        return render(request, 'enrolment/closed.html', {'doc': {'heading': _heading(enrolment)}})
     if enrolment.is_expired:
-        return render(request, 'enrolment/expired.html', {'doc': {'heading': 'Internship Enrolment'}})
+        return render(request, 'enrolment/expired.html', {'doc': {'heading': _heading(enrolment)}})
 
     if request.method == 'POST':
         return _submit(request, enrolment)
@@ -168,19 +216,22 @@ def enrolment_form(request, token):
 
 
 def _submit(request, enrolment):
+    project = enrolment.is_project
+    text_fields = TEXT_FIELDS + (PROJECT_TEXT_FIELDS if project else ())
+    date_fields = DATE_FIELDS + (PROJECT_DATE_FIELDS if project else ())
     posted = {k: (request.POST.get(k) or '').strip() for k in
-              TEXT_FIELDS + CHOICE_FIELDS + DATE_FIELDS + ('confirm',)}
-    choices = _choices(EnrolmentSettings.get())
+              text_fields + CHOICE_FIELDS + date_fields + ('confirm', 'wants_internship_certificate')}
+    choices = _choices(EnrolmentSettings.get(), enrolment)
     posted.update(_fixed(choices))
     errors = {}
 
-    for name in REQUIRED:
+    for name in _required(enrolment):
         if not posted[name]:
             errors[name] = 'This is required.'
     for name, options in choices.items():
         if posted[name] and posted[name] not in dict(options):
             errors[name] = 'Choose one of the options.'
-    if posted['track'] == OTHER_TRACK and not posted['track_other']:
+    if not project and posted['track'] == OTHER_TRACK and not posted['track_other']:
         errors['track_other'] = 'Tell us which area.'
     for name in ('phone', 'whatsapp', 'guardian_phone'):
         if posted[name] and not 10 <= len(_digits(posted[name])) <= 13:
@@ -189,7 +240,7 @@ def _submit(request, enrolment):
         errors['email'] = 'Enter a valid email address.'
 
     dates = {}
-    for name in DATE_FIELDS:
+    for name in date_fields:
         if posted[name] and name not in errors:
             try:
                 dates[name] = date.fromisoformat(posted[name])
@@ -222,9 +273,13 @@ def _submit(request, enrolment):
     if errors:
         return render(request, 'enrolment/form.html', _context(enrolment, errors, posted), status=400)
 
-    for name in TEXT_FIELDS + CHOICE_FIELDS:
+    for name in text_fields + tuple(choices):
         setattr(enrolment, name, posted[name])
-    if posted['track'] == OTHER_TRACK:
+    if project:
+        enrolment.track, enrolment.track_other, enrolment.duration_months = 'Academic Project', '', ''
+        enrolment.submission_date = dates.get('submission_date')
+        enrolment.wants_internship_certificate = bool(posted['wants_internship_certificate'])
+    elif posted['track'] == OTHER_TRACK:
         enrolment.track = 'Other'
     else:
         enrolment.track_other = ''
@@ -263,4 +318,4 @@ def enrolment_done(request, token):
     if enrolment.status in InternEnrolment.OPEN_STATUSES:
         return redirect('enrolment_form', token=token)
     return render(request, 'enrolment/done.html',
-                  {'enrolment': enrolment, 'doc': {'heading': 'Internship Enrolment'}})
+                  {'enrolment': enrolment, 'doc': {'heading': _heading(enrolment)}})

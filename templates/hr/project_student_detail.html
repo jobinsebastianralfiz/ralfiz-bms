@@ -1,0 +1,169 @@
+{% extends 'base.html' %}
+{% block title %}{{ employee.full_name }} - Project Student - Ralfiz BMS{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{{ employee.full_name }}</h1>
+    <p class="page-subtitle mb-0">Project student &middot; {{ employee.employee_id }}{% if enrolment.college_name %} &middot; {{ enrolment.college_name }}{% endif %}{% if enrolment.course %} &middot; {{ enrolment.course }}{% endif %}</p>
+  </div>
+  <div class="page-actions d-flex gap-2">
+    <a href="{% url 'project_student_list' %}" class="btn btn-ghost"><i class="fas fa-arrow-left"></i> Back</a>
+    {% if enrolment %}<a href="{% url 'enrolment_detail' enrolment.pk %}" class="btn btn-ghost"><i class="fas fa-id-card"></i> Enrolment</a>{% endif %}
+    <a href="{% url 'emp_employee_detail' employee.pk %}" class="btn btn-ghost"><i class="fas fa-user"></i> Employee record</a>
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-body">
+    <div class="d-flex" style="gap: 0; align-items: flex-start;">
+      {% for s in project.steps %}
+      <div style="flex: 1; text-align: center; position: relative;">
+        <div style="width: 34px; height: 34px; margin: 0 auto 6px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700;
+          {% if s.done %}background: var(--success); color: #fff;{% elif s.current %}background: var(--primary); color: #fff;{% else %}background: var(--gray-100); color: var(--gray-500);{% endif %}">
+          {% if s.done %}<i class="fas fa-check"></i>{% else %}{{ forloop.counter }}{% endif %}
+        </div>
+        <div class="text-sm{% if s.current %} fw-semibold{% else %} text-muted{% endif %}">{{ s.label }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <div class="col-8 col-md-12" style="padding: 0.75rem;">
+    <form method="post" class="card mb-4">
+      {% csrf_token %}
+      <div class="card-header"><h3 class="card-title"><i class="fas fa-diagram-project"></i> Project</h3></div>
+      <div class="card-body">
+        <div class="mb-3">
+          <label class="form-label" for="title">Project title</label>
+          <input type="text" name="title" id="title" class="form-control" value="{{ project.title }}" placeholder="Not decided yet">
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem;">
+          <div>
+            <label class="form-label" for="stage">Stage</label>
+            <select name="stage" id="stage" class="form-control">
+              {% for key, label in stages %}<option value="{{ key }}"{% if project.stage == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="form-label" for="technology">Technology</label>
+            <input type="text" name="technology" id="technology" class="form-control" value="{{ project.technology }}" placeholder="e.g. Python Django">
+          </div>
+          <div>
+            <label class="form-label" for="mentor">Our mentor</label>
+            <select name="mentor" id="mentor" class="form-control">
+              <option value="">Not assigned</option>
+              {% for u in mentors %}<option value="{{ u.pk }}"{% if project.mentor_id == u.pk %} selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="form-label" for="college_guide">College guide</label>
+            <input type="text" name="college_guide" id="college_guide" class="form-control" value="{{ project.college_guide }}">
+          </div>
+          <div>
+            <label class="form-label" for="submission_date">Report submission</label>
+            <input type="date" name="submission_date" id="submission_date" class="form-control" value="{{ project.submission_date|date:'Y-m-d' }}">
+          </div>
+          <div>
+            <label class="form-label" for="viva_date">Viva date</label>
+            <input type="date" name="viva_date" id="viva_date" class="form-control" value="{{ project.viva_date|date:'Y-m-d' }}">
+          </div>
+        </div>
+        <div class="mb-3 mt-3">
+          <label class="form-label" for="abstract">Abstract</label>
+          <textarea name="abstract" id="abstract" rows="3" class="form-control">{{ project.abstract }}</textarea>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="team_members">Team members <span class="text-muted">(one per line)</span></label>
+          <textarea name="team_members" id="team_members" rows="2" class="form-control">{{ project.team_members }}</textarea>
+        </div>
+        <div class="mb-3">
+          <label class="d-flex gap-2" style="align-items: center; cursor: pointer;">
+            <input type="checkbox" name="wants_internship_certificate" value="1"{% if project.wants_internship_certificate %} checked{% endif %}>
+            <span><strong>Also gets an Internship Certificate</strong> <span class="text-muted text-sm">(the student opted in)</span></span>
+          </label>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="notes">Internal notes <span class="text-muted">(not shown to the student)</span></label>
+          <textarea name="notes" id="notes" rows="2" class="form-control">{{ project.notes }}</textarea>
+        </div>
+        <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Save project</button>
+        {% if project.completed_on %}<span class="text-sm text-muted ms-2">Completed {{ project.completed_on|date:"d M Y" }}</span>{% endif %}
+      </div>
+    </form>
+
+    <div class="card mb-4">
+      <div class="card-header"><h3 class="card-title"><i class="fas fa-pen"></i> Recent daily updates</h3></div>
+      <div class="card-body">
+        {% for r in recent_reports %}
+        <div class="mb-3 text-sm"><strong>{{ r.date|date:"D, d M" }}</strong><div style="white-space: pre-line;">{{ r.work_done }}{% if r.blockers %}<div style="color: #b45309;">Blocked: {{ r.blockers }}</div>{% endif %}</div></div>
+        {% empty %}
+        <p class="text-muted mb-0">No daily updates yet. Students post them from the staff portal.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-4 col-md-12" style="padding: 0.75rem;">
+    <div class="card mb-4">
+      <div class="card-header"><h3 class="card-title"><i class="fas fa-indian-rupee-sign"></i> Monthly fee</h3></div>
+      <div class="card-body">
+        {% if fee and fee.fee %}
+        <p class="mb-2"><strong>&#8377;{{ fee.fee|floatformat:"-2" }}</strong> / month</p>
+        {% with c=fee.current %}{% if c %}<p class="mb-2">{{ c.month|date:"F" }}: <span class="badge" style="background: {{ c.colour }}1a; color: {{ c.colour }};">{{ c.label }}</span></p>{% endif %}{% endwith %}
+        <p class="mb-3 text-sm">Outstanding <strong{% if fee.outstanding %} style="color: #dc2626;"{% endif %}>&#8377;{{ fee.outstanding|floatformat:"-2" }}</strong>{% if fee.overdue_months %} &middot; {{ fee.overdue_months }} month{{ fee.overdue_months|pluralize }} overdue{% endif %}</p>
+        <a href="{% url 'emp_employee_detail' employee.pk %}#fees" class="btn btn-sm btn-ghost"><i class="fas fa-receipt"></i> Record payment / receipts</a>
+        {% elif agreement %}
+        <p class="text-sm mb-2">{{ agreement.money_label }}{% if agreement.status != 'accepted' %} &middot; agreement not signed yet{% endif %}</p>
+        <p class="text-sm text-muted mb-0">Fees start from the month the agreement is signed.</p>
+        {% else %}
+        <p class="text-sm text-muted">No agreement yet. Send the Academic Project Guidance Agreement (&#8377;2,500/month); the fee schedule starts when the student signs.</p>
+        <a href="{% url 'agreement_send' %}?type=project" class="btn btn-sm btn-primary"><i class="fas fa-file-signature"></i> Send agreement</a>
+        {% endif %}
+      </div>
+    </div>
+
+    {% include 'hr/partials/agreement_card.html' with person=employee %}
+
+    <div class="card mb-4">
+      <div class="card-header"><h3 class="card-title"><i class="fas fa-award"></i> Certificates</h3></div>
+      <div class="card-body">
+        {% for c in certificates %}
+        <div class="mb-3 pb-3" style="{% if not forloop.last %}border-bottom: 1px solid var(--gray-100);{% endif %}">
+          <div class="fw-semibold mb-1">{{ c.label }}</div>
+          {% if c.cert %}
+          <p class="text-sm mb-2"><i class="fas fa-circle-check" style="color: var(--success);"></i> {{ c.cert.certificate_number }} &middot; {{ c.cert.date_of_issuance|date:"d M Y" }}</p>
+          <div class="d-flex gap-2 flex-wrap">
+            <a href="/v/{{ c.cert.verification_id }}/certificate.pdf" target="_blank" rel="noopener" class="btn btn-sm btn-primary"><i class="fas fa-file-pdf"></i> PDF</a>
+            <a href="{% url 'certificate_detail' c.cert.pk %}" class="btn btn-sm btn-ghost">Edit</a>
+          </div>
+          {% elif not c.templates %}
+          <p class="text-sm text-muted mb-0">No active {{ c.label|lower }} template. Add one in <a href="{% url 'certificate_template_list' %}">Certificate templates</a>.</p>
+          {% else %}
+          <form method="post" action="{% url 'project_student_certificate' employee.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="kind" value="{{ c.kind }}">
+            <div class="d-flex gap-2 mb-2">
+              <select name="salutation" class="form-control" style="width: 90px;" required>
+                <option value="">Title</option>
+                <option value="Mr."{% if salutation == 'Mr.' %} selected{% endif %}>Mr.</option>
+                <option value="Ms."{% if salutation == 'Ms.' %} selected{% endif %}>Ms.</option>
+              </select>
+              <select name="template" class="form-control">
+                {% for t in c.templates %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endfor %}
+              </select>
+            </div>
+            <input type="text" name="college_name" class="form-control mb-2" value="{{ college }}" placeholder="College">
+            <button type="submit" class="btn btn-sm btn-primary w-100"{% if project.stage != 'completed' %} onclick="return confirm('The project is not marked Completed yet. Issue the certificate anyway?')"{% endif %}><i class="fas fa-award"></i> Issue {{ c.label|lower }}</button>
+          </form>
+          {% endif %}
+        </div>
+        {% endfor %}
+        {% if not project.wants_internship_certificate %}<p class="text-sm text-muted mb-0">No internship certificate: the student did not opt in. Tick it on the left if they ask later.</p>{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

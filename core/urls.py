@@ -12,6 +12,7 @@ from . import agreement_web_views
 from . import client_agreement_views
 from . import signoff_views
 from . import enrolment_web_views
+from . import project_student_web_views
 from . import offer_web_views
 from . import resignation_web_views
 from . import mcq_test_views
@@ -398,6 +399,10 @@ urlpatterns = [
     path('hr/enrolments/<uuid:pk>/cancel/', enrolment_web_views.enrolment_cancel, name='enrolment_cancel'),
     path('hr/enrolments/<uuid:pk>/extend/', enrolment_web_views.enrolment_extend, name='enrolment_extend'),
     path('hr/enrolments/<uuid:pk>/file/<str:field>/', enrolment_web_views.enrolment_file, name='enrolment_file'),
+    path('hr/project-students/', project_student_web_views.project_student_list, name='project_student_list'),
+    path('hr/project-students/<uuid:pk>/', project_student_web_views.project_student_detail, name='project_student_detail'),
+    path('hr/project-students/<uuid:pk>/certificate/', project_student_web_views.project_student_certificate,
+         name='project_student_certificate'),
     path('hr/offers/', offer_web_views.offer_list, name='offer_list'),
     path('hr/offers/terms/', offer_web_views.offer_terms, name='offer_terms'),
     path('hr/offers/<uuid:pk>/email/', offer_web_views.offer_email, name='offer_email'),

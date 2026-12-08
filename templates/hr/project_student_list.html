@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% block title %}Project Students - Ralfiz BMS{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Project Students</h1>
+    <p class="page-subtitle mb-0">Final year BCA / BSc CS students on academic project guidance: project, report and viva</p>
+  </div>
+  <div class="page-actions d-flex gap-2">
+    <a href="{% url 'enrolment_list' %}?kind=project" class="btn btn-ghost"><i class="fas fa-user-plus"></i> Project enrolments{% if waiting %} <span class="badge" style="background: var(--warning-bg); color: var(--warning);">{{ waiting }} to review</span>{% endif %}</a>
+    <a href="{% url 'agreement_send' %}?type=project" class="btn btn-ghost"><i class="fas fa-file-signature"></i> Send agreement</a>
+    <a href="{% url 'enrolment_send' %}?kind=project" class="btn btn-primary"><i class="fas fa-paper-plane"></i> Enrol a project student</a>
+  </div>
+</div>
+
+<div class="row mb-4">
+  {% for key, label in stages %}
+  <div class="col-3 col-md-6" style="padding: 0.5rem; flex: 1 1 0;">
+    <a href="?stage={{ key }}&show={{ show }}" class="card stat-card" style="display: block; text-decoration: none;{% if stage == key %} outline: 2px solid var(--primary);{% endif %}">
+      <div class="stat-card-value">{% for k, n in counts.items %}{% if k == key %}{{ n }}{% endif %}{% endfor %}</div>
+      <div class="stat-card-label">{{ label }}</div>
+    </a>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3 class="card-title"><i class="fas fa-diagram-project"></i> {{ rows|length }} student{{ rows|length|pluralize }}{% if owing %} <span class="text-sm" style="color: #dc2626; font-weight: 600;">&middot; {{ owing }} owing fees</span>{% endif %}</h3>
+    <div class="card-actions">
+      <form method="get" class="d-flex gap-2">
+        <input type="text" name="q" class="form-control" style="width: auto;" placeholder="Name, project or college" value="{{ search }}">
+        <select name="stage" class="form-control" style="width: auto;" onchange="this.form.submit()">
+          <option value="">All stages</option>
+          {% for key, label in stages %}<option value="{{ key }}"{% if stage == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <select name="show" class="form-control" style="width: auto;" onchange="this.form.submit()">
+          <option value="active"{% if show == 'active' %} selected{% endif %}>Active</option>
+          <option value="all"{% if show == 'all' %} selected{% endif %}>Everyone</option>
+        </select>
+      </form>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table">
+      <thead><tr><th>Student</th><th>Project</th><th>Stage</th><th>Submission</th><th>Fee this month</th><th>Certificates</th><th></th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+      <tr>
+        <td><a href="{% url 'project_student_detail' r.employee.pk %}" class="fw-medium">{{ r.employee.full_name }}</a>
+          <div class="text-sm text-muted">{{ r.employee.employee_id }}{% if r.college %} &middot; {{ r.college|truncatechars:32 }}{% endif %}</div></td>
+        <td class="text-sm">{% if r.project.title %}{{ r.project.title|truncatechars:48 }}{% else %}<span class="text-muted">Topic not decided</span>{% endif %}
+          {% if r.project.technology %}<div class="text-muted">{{ r.project.technology }}</div>{% endif %}</td>
+        <td>
+          <span class="badge" style="{% if r.project.stage == 'completed' %}background: var(--success-bg); color: var(--success);{% else %}background: var(--info-bg); color: var(--info);{% endif %}">{{ r.project.get_stage_display }}</span>
+          <div style="height: 4px; background: var(--gray-100); border-radius: 4px; margin-top: 6px; width: 110px;"><div style="height: 4px; border-radius: 4px; background: var(--primary); width: {{ r.project.percent }}%;"></div></div>
+        </td>
+        <td class="text-sm">{% if r.project.submission_date %}{{ r.project.submission_date|date:"d M Y" }}{% if r.project.days_to_submission is not None and r.project.days_to_submission >= 0 and r.project.stage != 'completed' %}<div class="text-muted">in {{ r.project.days_to_submission }} day{{ r.project.days_to_submission|pluralize }}</div>{% endif %}{% else %}<span class="text-muted">-</span>{% endif %}</td>
+        <td class="text-sm">
+          {% if r.fee and r.fee.fee %}
+            {% with c=r.fee.current %}{% if c %}<span class="badge" style="background: {{ c.colour }}1a; color: {{ c.colour }};">{{ c.label }}</span>{% endif %}{% endwith %}
+            {% if r.fee.overdue_months %}<div style="color: #dc2626; font-weight: 600;">{{ r.fee.overdue_months }} overdue</div>{% endif %}
+          {% elif r.agreement %}<span class="text-muted">{{ r.agreement.money_label }}{% if r.agreement.status != 'accepted' %} &middot; not signed{% endif %}</span>
+          {% else %}<a href="{% url 'agreement_send' %}?type=project" class="text-sm">No agreement yet</a>{% endif %}
+        </td>
+        <td class="text-sm">
+          {% for kind, label, cert in r.project.certificates_due %}
+          <div>{% if cert %}<i class="fas fa-circle-check" style="color: var(--success);"></i>{% else %}<i class="far fa-circle text-muted"></i>{% endif %} {% if kind == 'inter' %}Internship{% else %}Project{% endif %}</div>
+          {% endfor %}
+        </td>
+        <td class="text-end"><a href="{% url 'project_student_detail' r.employee.pk %}" class="btn btn-sm btn-ghost">Open</a></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="7" class="text-center text-muted" style="padding: 2rem;">
+        {% if search or stage %}No project students match this filter.{% else %}No project students yet. <a href="{% url 'enrolment_send' %}?kind=project">Send the first enrolment link</a>.{% endif %}
+      </td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -36,7 +36,7 @@
           <label class="form-label" for="template">Template</label>
           <select name="template" id="template" class="form-control" required>
             {% for t in templates %}
-            <option value="{{ t.id }}">{{ t.name }} ({{ t.version }}){% if t.monthly_fee %} &mdash; &#8377;{{ t.monthly_fee|floatformat:"-2" }}/month{% endif %}</option>
+            <option value="{{ t.id }}" data-mode="{{ t.money_mode }}" data-fee="{% if t.monthly_fee %}{{ t.monthly_fee|floatformat:'0' }}{% endif %}">{{ t.name }} ({{ t.version }}){% if t.monthly_fee %} &mdash; &#8377;{{ t.monthly_fee|floatformat:"-2" }}/month{% endif %}</option>
             {% endfor %}
           </select>
         </div>
@@ -76,6 +76,7 @@
         <span class="text-sm text-muted" id="sel-count">0 selected</span>
         <div class="btn-group">
           <a href="?type=intern" class="btn btn-sm {% if type_filter == 'intern' %}btn-primary{% else %}btn-ghost{% endif %}">Interns</a>
+          <a href="?type=project" class="btn btn-sm {% if type_filter == 'project' %}btn-primary{% else %}btn-ghost{% endif %}">Project Students</a>
           <a href="?type=staff" class="btn btn-sm {% if type_filter == 'staff' %}btn-primary{% else %}btn-ghost{% endif %}">Staff</a>
           <a href="?type=all" class="btn btn-sm {% if type_filter == 'all' %}btn-primary{% else %}btn-ghost{% endif %}">All Active</a>
         </div>
@@ -180,6 +181,20 @@
 
 {% block extra_js %}
 <script>
+(function () {
+  // Each template carries its own default arrangement and amount (e.g. the
+  // academic project agreement is a ₹2,500 fee), so picking one fills them in.
+  var tpl = document.getElementById('template');
+  var mode = document.getElementById('default_money_mode');
+  var fee = document.getElementById('default_fee');
+  if (tpl && mode && fee) {
+    tpl.addEventListener('change', function () {
+      var opt = tpl.options[tpl.selectedIndex];
+      if (opt.dataset.mode) mode.value = opt.dataset.mode;
+      fee.value = opt.dataset.fee || '';
+    });
+  }
+})();
 (function () {
   var checkAll = document.getElementById('check-all');
   var boxes = Array.prototype.slice.call(document.querySelectorAll('.js-check'));

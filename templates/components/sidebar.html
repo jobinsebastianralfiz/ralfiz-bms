@@ -122,7 +122,7 @@
         <span>Client Chat</span>
         <span class="nav-badge" id="scStaffCount" hidden></span>
       </a>
-      <a href="{% url 'project_list' %}" class="nav-item {% if 'project' in n and n != 'projects_dashboard' and n != 'project_status_update' and 'project_type' not in n and 'project_feature' not in n and request.resolver_match.app_name != 'bizpartners' %}active{% endif %}">
+      <a href="{% url 'project_list' %}" class="nav-item {% if 'project' in n and n != 'projects_dashboard' and n != 'project_status_update' and 'project_type' not in n and 'project_feature' not in n and 'project_student' not in n and request.resolver_match.app_name != 'bizpartners' %}active{% endif %}">
         <i class="fas fa-folder-open"></i>
         <span>Projects</span>
       </a>
@@ -312,6 +312,10 @@
       <a href="{% url 'enrolment_list' %}" class="nav-item {% if 'enrolment' in n %}active{% endif %}">
         <i class="fas fa-user-plus"></i>
         <span>Intern Enrolments</span>
+      </a>
+      <a href="{% url 'project_student_list' %}" class="nav-item {% if 'project_student' in n %}active{% endif %}">
+        <i class="fas fa-diagram-project"></i>
+        <span>Project Students</span>
       </a>
       <a href="{% url 'emp_class_list' %}" class="nav-item {% if 'emp_class' in n %}active{% endif %}">
         <i class="fas fa-chalkboard-teacher"></i>

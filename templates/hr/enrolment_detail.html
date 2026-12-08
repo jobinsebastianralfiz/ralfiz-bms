@@ -5,7 +5,7 @@
 <div class="page-header">
   <div>
     <h1 class="page-title">{{ enrolment.display_name }}</h1>
-    <p class="page-subtitle mb-0">Internship enrolment &middot; <span class="badge" style="{{ enrolment.status_css }}">{{ enrolment.status_label }}</span></p>
+    <p class="page-subtitle mb-0">{{ enrolment.kind_label }} enrolment &middot; <span class="badge" style="{{ enrolment.status_css }}">{{ enrolment.status_label }}</span></p>
   </div>
   <div class="page-actions d-flex gap-2">
     <a href="{% url 'enrolment_list' %}" class="btn btn-ghost"><i class="fas fa-arrow-left"></i> Back</a>
@@ -31,7 +31,11 @@
     {% if login.whatsapp %}
     <a href="{{ login.whatsapp }}" target="_blank" rel="noopener" class="btn btn-primary"><i class="fab fa-whatsapp"></i> Send login on WhatsApp</a>
     {% endif %}
+    {% if enrolment.is_project %}
+    <a href="{% url 'agreement_send' %}?type=project" class="btn btn-ghost"><i class="fas fa-file-signature"></i> Send project guidance agreement</a>
+    {% else %}
     <a href="{% url 'agreement_send' %}" class="btn btn-ghost"><i class="fas fa-file-signature"></i> Send internship agreement</a>
+    {% endif %}
   </div>
 </div>
 {% endif %}
@@ -76,16 +80,26 @@
       </div>
     </div>
     <div class="card mb-4">
-      <div class="card-header"><h3 class="card-title"><i class="fas fa-graduation-cap"></i> Education &amp; internship</h3></div>
+      <div class="card-header"><h3 class="card-title"><i class="fas fa-graduation-cap"></i> Education &amp; {% if enrolment.is_project %}project{% else %}internship{% endif %}</h3></div>
       <div class="card-body">
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
           <div><label class="text-muted text-sm">College</label><div class="fw-medium">{{ enrolment.college_name }}</div></div>
           <div><label class="text-muted text-sm">Course</label><div>{{ enrolment.course }}</div></div>
           <div><label class="text-muted text-sm">Year</label><div>{{ enrolment.get_year_of_study_display }}</div></div>
           <div><label class="text-muted text-sm">Register number</label><div>{{ enrolment.register_number|default:"-" }}</div></div>
+          {% if enrolment.is_project %}
+          <div style="grid-column: 1 / -1;"><label class="text-muted text-sm">Project title</label><div class="fw-medium">{{ enrolment.project_title|default:"Not decided yet" }}</div></div>
+          <div><label class="text-muted text-sm">Technology</label><div>{{ enrolment.project_technology|default:"-" }}</div></div>
+          <div><label class="text-muted text-sm">College guide</label><div>{{ enrolment.college_guide|default:"-" }}</div></div>
+          <div><label class="text-muted text-sm">Submission date</label><div>{{ enrolment.submission_date|date:"d M Y"|default:"-" }}</div></div>
+          <div><label class="text-muted text-sm">Internship certificate</label><div>{% if enrolment.wants_internship_certificate %}<span class="badge" style="background: var(--success-bg); color: var(--success);"><i class="fas fa-check"></i> Opted in</span>{% else %}<span class="text-muted">Not wanted</span>{% endif %}</div></div>
+          {% if enrolment.team_members %}<div style="grid-column: 1 / -1;"><label class="text-muted text-sm">Team members</label><div style="white-space: pre-line;">{{ enrolment.team_members }}</div></div>{% endif %}
+          <div><label class="text-muted text-sm">Wants to start</label><div>{{ enrolment.preferred_start_date|date:"d M Y" }}</div></div>
+          {% else %}
           <div><label class="text-muted text-sm">Area</label><div class="fw-medium">{{ enrolment.track_label }}</div></div>
           <div><label class="text-muted text-sm">Preferred start</label><div>{{ enrolment.preferred_start_date|date:"d M Y" }}</div></div>
           <div><label class="text-muted text-sm">Duration</label><div>{{ enrolment.duration_label }}</div></div>
+          {% endif %}
           <div><label class="text-muted text-sm">Work mode</label><div>{{ enrolment.get_work_mode_display }}</div></div>
           {% if enrolment.skills %}
           <div style="grid-column: 1 / -1;"><label class="text-muted text-sm">Already knows</label><div style="white-space: pre-line;">{{ enrolment.skills }}</div></div>
@@ -149,8 +163,8 @@
             <label class="form-label" for="designation">Designation</label>
             <input type="text" name="designation" id="designation" class="form-control" value="{{ suggested.designation }}">
           </div>
-          <p class="text-sm text-muted">Creates the intern with a staff-portal login. The password is shown once; change either later on the employee page.</p>
-          <button type="submit" class="btn btn-primary w-100"><i class="fas fa-check"></i> Approve &amp; create intern</button>
+          <p class="text-sm text-muted">Creates the {% if enrolment.is_project %}project student{% else %}intern{% endif %} with a staff-portal login. The password is shown once; change either later on the employee page.</p>
+          <button type="submit" class="btn btn-primary w-100"><i class="fas fa-check"></i> Approve &amp; create {% if enrolment.is_project %}project student{% else %}intern{% endif %}</button>
         </form>
       </div>
     </div>
@@ -167,9 +181,10 @@
     </div>
     {% elif enrolment.status == 'approved' and enrolment.employee %}
     <div class="card mb-4">
-      <div class="card-header"><h3 class="card-title"><i class="fas fa-id-badge"></i> Intern</h3></div>
+      <div class="card-header"><h3 class="card-title"><i class="fas fa-id-badge"></i> {% if enrolment.is_project %}Project student{% else %}Intern{% endif %}</h3></div>
       <div class="card-body">
         <p class="mb-2"><strong>{{ enrolment.employee.employee_id }}</strong> &middot; {{ enrolment.employee.user.username }}</p>
+        {% if enrolment.is_project %}<a href="{% url 'project_student_detail' enrolment.employee.pk %}" class="btn btn-primary w-100 mb-2"><i class="fas fa-diagram-project"></i> Open project</a>{% endif %}
         <a href="{% url 'emp_employee_detail' enrolment.employee.pk %}" class="btn btn-ghost w-100">Open employee record</a>
       </div>
     </div>

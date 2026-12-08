@@ -159,9 +159,20 @@ class InternEnrolment(models.Model):
     ]
     WORK_MODE_CHOICES = WORK_MODE_CHOICES
 
+    KIND_INTERNSHIP = 'internship'
+    KIND_PROJECT = 'project'
+    KIND_CHOICES = [
+        (KIND_INTERNSHIP, 'Internship'),
+        (KIND_PROJECT, 'Academic project'),
+    ]
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     token = models.CharField(max_length=64, unique=True, db_index=True, default=generate_enrolment_token)
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=STATUS_SENT, db_index=True)
+    #: Internship, or academic project guidance (final-year students who pay a
+    #: monthly fee for project, report and viva guidance). Chosen by HR when
+    #: sending; it decides which questions the student is asked.
+    kind = models.CharField(max_length=12, choices=KIND_CHOICES, default=KIND_INTERNSHIP, db_index=True)
 
     # ---- Invite (filled by HR) ----
     invite_name = models.CharField(max_length=200)
@@ -200,6 +211,14 @@ class InternEnrolment(models.Model):
     work_mode = models.CharField(max_length=10, choices=WORK_MODE_CHOICES, blank=True)
     skills = models.TextField(blank=True, help_text='What the student already knows')
 
+    # ---- Academic project (kind=project) ----
+    project_title = models.CharField(max_length=300, blank=True, help_text='Blank if not decided yet')
+    project_technology = models.CharField(max_length=200, blank=True)
+    team_members = models.TextField(blank=True)
+    college_guide = models.CharField(max_length=200, blank=True)
+    submission_date = models.DateField(null=True, blank=True)
+    wants_internship_certificate = models.BooleanField(default=False)
+
     # ---- Documents (private) ----
     photo = models.ImageField(upload_to=enrolment_photo_path, storage=private_storage, blank=True)
     id_proof = models.FileField(upload_to=enrolment_id_proof_path, storage=private_storage, blank=True)
@@ -229,6 +248,14 @@ class InternEnrolment(models.Model):
         return f'{self.display_name} ({self.get_status_display()})'
 
     # ---- State ----
+    @property
+    def is_project(self):
+        return self.kind == self.KIND_PROJECT
+
+    @property
+    def kind_label(self):
+        return 'Academic project' if self.is_project else 'Internship'
+
     @property
     def display_name(self):
         return self.full_name or self.invite_name
@@ -292,9 +319,10 @@ class InternEnrolment(models.Model):
             return ''
         if len(digits) == 10:
             digits = '91' + digits
+        what = 'academic project enrolment' if self.is_project else 'internship enrolment'
         message = (
             f'Hi {self.invite_name},\n\n'
-            'Welcome to Ralfiz Technologies! Please fill in your internship enrolment '
+            f'Welcome to Ralfiz Technologies! Please fill in your {what} '
             f'form here:\n{self.public_url(request)}\n\n'
             'Keep your photo and ID proof ready. The link is personal to you.'
         )
@@ -319,6 +347,7 @@ class InternEnrolment(models.Model):
         from django.db import transaction
 
         from .models import Employee
+        from .project_student_models import PROJECT_EMPLOYMENT_TYPE, AcademicProject
 
         if self.status != self.STATUS_SUBMITTED:
             raise ValueError('Only a submitted enrolment can be approved.')
@@ -331,7 +360,9 @@ class InternEnrolment(models.Model):
             f'College: {self.college_name}',
             f'Course: {self.course} ({self.get_year_of_study_display()})',
             f'Register no: {self.register_number}' if self.register_number else '',
-            f'Track: {self.track_label}, {self.duration_label}',
+            (f'Academic project: {self.project_title or "topic not decided"}'
+             + (f' ({self.project_technology})' if self.project_technology else '')) if self.is_project
+            else f'Track: {self.track_label}, {self.duration_label}',
             f'Guardian: {self.guardian_name} {self.guardian_phone}',
             f'WhatsApp: {self.whatsapp}' if self.whatsapp else '',
             f'Skills: {self.skills}' if self.skills else '',
@@ -343,7 +374,7 @@ class InternEnrolment(models.Model):
             employee = Employee.objects.create(
                 user=user,
                 employee_id=Employee.next_employee_id(),
-                employment_type='intern',
+                employment_type=PROJECT_EMPLOYMENT_TYPE if self.is_project else 'intern',
                 role='intern',
                 department=department,
                 designation=designation,
@@ -361,6 +392,16 @@ class InternEnrolment(models.Model):
                 with self.photo.open('rb') as fh:
                     employee.profile_photo.save(f'{employee.employee_id}{Path(self.photo.name).suffix}',
                                                 ContentFile(fh.read()), save=True)
+            if self.is_project:
+                AcademicProject.objects.create(
+                    employee=employee,
+                    title=self.project_title,
+                    technology=self.project_technology,
+                    team_members=self.team_members,
+                    college_guide=self.college_guide,
+                    submission_date=self.submission_date,
+                    wants_internship_certificate=self.wants_internship_certificate,
+                )
             self.employee = employee
             self.status = self.STATUS_APPROVED
             self.reviewed_by = by

@@ -4,7 +4,7 @@
 {% block heading %}My fees{% endblock %}
 
 {% block page_hero %}
-{% include 'staff/_hero.html' with title='My fees' subtitle='Your monthly internship fee and receipts.' tagline='All in one place' art='check' %}
+{% if is_project_student %}{% include 'staff/_hero.html' with title='My fees' subtitle='Your monthly project guidance fee and receipts.' tagline='All in one place' art='check' %}{% else %}{% include 'staff/_hero.html' with title='My fees' subtitle='Your monthly internship fee and receipts.' tagline='All in one place' art='check' %}{% endif %}
 {% endblock %}
 
 {% block content %}

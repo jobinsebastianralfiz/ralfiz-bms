@@ -153,7 +153,16 @@
       {% else %}<a class="sd-stat link" href="tel:{{ office_tel }}"><i class="fas fa-phone"></i><span>Call Office</span></a>{% endif %}
     </div>
 
-    {% if bootcamp %}
+    {% if academic_project %}
+    <div class="sd-promo sd-project">
+      <div class="label">My academic project</div>
+      <div class="big">{{ academic_project.title_or_placeholder }}</div>
+      <p>{% if academic_project.stage == 'completed' %}Completed · well done!{% else %}Now: {{ academic_project.get_stage_display }}{% if academic_project.submission_date %} · submission {{ academic_project.submission_date|date:"j M" }}{% endif %}{% endif %}</p>
+      <ol class="sd-project-steps">{% for st in academic_project.steps %}<li class="{% if st.done %}done{% elif st.current %}now{% endif %}" title="{{ st.label }}"></li>{% endfor %}</ol>
+      <a href="{% url 'staff:my_project' %}" class="sd-dark-btn"><i class="fas fa-diagram-project"></i> {% if academic_project.title %}Open project{% else %}Add project details{% endif %}</a>
+      {% include 'staff/_board_art.html' %}
+    </div>
+    {% elif bootcamp %}
     <div class="sd-promo">
       <div class="label">Your Bootcamp</div>
       <div class="big">{{ bootcamp.track.name }}</div>

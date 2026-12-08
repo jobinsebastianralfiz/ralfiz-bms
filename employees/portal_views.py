@@ -32,12 +32,13 @@ from .models import (
     Attendance, DailyReport, Employee, InternAssessment, LeaveRequest, LeaveType,
     Notification, OfficeConfig, Payroll, ScheduledClass, WorkAssignment,
 )
+from .project_student_models import is_project_student, project_for
 
 # Bump this whenever a file under static/css, static/js or static/staff
 # changes. Whitenoise serves these unhashed, and the service worker is
 # cache-first for static assets, so an unversioned URL is served from the old
 # cache forever -- which is exactly how the app icon got stuck.
-ASSET_V = '31'
+ASSET_V = '32'
 
 MONTHS = [
     '', 'January', 'February', 'March', 'April', 'May', 'June',
@@ -204,6 +205,7 @@ def _base_context(request, active_nav=''):
         'has_projects': staff_projects(employee)[0].exists(),
         # Interns always see Assessments; employees once HR gives them a test.
         'has_assessments': is_intern(employee) or InternAssessment.objects.filter(employee=employee).exists(),
+        'is_project_student': is_project_student(employee),
     }
 
 
@@ -288,7 +290,9 @@ def dashboard(request):
         'tests_to_take': list(InternAssessment.objects.filter(
             employee=employee, mcq_test__isnull=False, submitted_at__isnull=True)
             .select_related('mcq_test').order_by('due_date', 'created_at')[:5]),
-        'bootcamp': bootcamp.dashboard_summary(employee) if is_intern(employee) else None,
+        'bootcamp': (bootcamp.dashboard_summary(employee)
+                     if is_intern(employee) and not is_project_student(employee) else None),
+        'academic_project': project_for(employee),
         'wallet': _wallet_card(employee),
         'days_present': month_attendance.exclude(status='absent').count(),
         'todays_report': DailyReport.objects.filter(employee=employee, date=today).first(),
@@ -1467,6 +1471,27 @@ def payslip_list(request):
         'payslips': [(p, MONTHS[p.month]) for p in payslips],
     })
     return render(request, 'staff/payslip_list.html', ctx)
+
+
+@staff_required
+def my_project(request):
+    """A project student's own project: stage, dates, mentor and certificates.
+    They can fill in the title, technology, abstract and team themselves
+    until the project is completed."""
+    project = project_for(request.employee)
+    if project is None:
+        return redirect('staff:dashboard')
+    if request.method == 'POST' and project.stage != project.STAGE_COMPLETED:
+        project.title = (request.POST.get('title') or '').strip()[:300]
+        project.technology = (request.POST.get('technology') or '').strip()[:200]
+        project.abstract = (request.POST.get('abstract') or '').strip()
+        project.team_members = (request.POST.get('team_members') or '').strip()
+        project.save(update_fields=['title', 'technology', 'abstract', 'team_members', 'updated_at'])
+        messages.success(request, 'Project details saved.')
+        return redirect('staff:my_project')
+    ctx = _base_context(request, 'my_project')
+    ctx.update({'project': project, 'enrolment': getattr(request.employee, 'enrolment', None)})
+    return render(request, 'staff/my_project.html', ctx)
 
 
 @staff_required

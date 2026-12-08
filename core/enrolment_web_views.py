@@ -46,8 +46,11 @@ def enrolment_admin(view):
 def enrolment_list(request):
     qs = InternEnrolment.objects.select_related('employee')
     status_filter = request.GET.get('status', '')
+    kind_filter = request.GET.get('kind', '')
     search = request.GET.get('q', '').strip()
     now = timezone.now()
+    if kind_filter in dict(InternEnrolment.KIND_CHOICES):
+        qs = qs.filter(kind=kind_filter)
 
     if status_filter == 'expired':
         qs = qs.filter(status__in=InternEnrolment.OPEN_STATUSES, expires_at__lt=now)
@@ -72,6 +75,8 @@ def enrolment_list(request):
         'enrolments': qs[:300],
         'counters': counters,
         'status_filter': status_filter,
+        'kind_filter': kind_filter,
+        'kinds': InternEnrolment.KIND_CHOICES,
         'search': search,
         'statuses': InternEnrolment.STATUS_CHOICES,
     })
@@ -79,9 +84,11 @@ def enrolment_list(request):
 
 @enrolment_admin
 def enrolment_send(request):
-    posted = {}
+    posted = {'kind': request.GET.get('kind') or InternEnrolment.KIND_INTERNSHIP}
     if request.method == 'POST':
-        posted = {k: (request.POST.get(k) or '').strip() for k in ('name', 'phone', 'email')}
+        posted = {k: (request.POST.get(k) or '').strip() for k in ('name', 'phone', 'email', 'kind')}
+        if posted['kind'] not in dict(InternEnrolment.KIND_CHOICES):
+            posted['kind'] = InternEnrolment.KIND_INTERNSHIP
         if not posted['name']:
             messages.error(request, "Enter the student's name.")
         elif not posted['phone'] and not posted['email']:
@@ -89,12 +96,12 @@ def enrolment_send(request):
         else:
             enrolment = InternEnrolment.objects.create(
                 invite_name=posted['name'], invite_phone=posted['phone'],
-                invite_email=posted['email'], created_by=request.user,
+                invite_email=posted['email'], created_by=request.user, kind=posted['kind'],
             )
             messages.success(request, f'Enrolment link created for {enrolment.invite_name}. '
                                       'Send it on WhatsApp or copy it below.')
             return redirect('enrolment_detail', pk=enrolment.pk)
-    return render(request, 'hr/enrolment_send.html', {'posted': posted})
+    return render(request, 'hr/enrolment_send.html', {'posted': posted, 'kinds': InternEnrolment.KIND_CHOICES})
 
 
 @enrolment_admin
@@ -113,8 +120,10 @@ def enrolment_detail(request, pk):
         'suggested': {
             'username': enrolment.suggested_username() if enrolment.status == 'submitted' else '',
             'joining_date': (enrolment.preferred_start_date or timezone.localdate()).isoformat(),
-            'department': EnrolmentSettings.get().department_for(enrolment.track),
-            'designation': f'{enrolment.track_label} Intern' if enrolment.track else 'Intern',
+            'department': ('software' if enrolment.is_project
+                           else EnrolmentSettings.get().department_for(enrolment.track)),
+            'designation': ('Academic Project Student' if enrolment.is_project
+                            else f'{enrolment.track_label} Intern' if enrolment.track else 'Intern'),
         },
     })
 
@@ -127,7 +136,8 @@ def _login_whatsapp(request, enrolment, login):
     if len(digits) == 10:
         digits = '91' + digits
     message = (
-        f'Hi {enrolment.full_name},\n\nYour internship at Ralfiz Technologies is confirmed. '
+        f'Hi {enrolment.full_name},\n\nYour {"academic project guidance" if enrolment.is_project else "internship"} '
+        'at Ralfiz Technologies is confirmed. '
         f'Sign in to the staff portal here:\n{request.build_absolute_uri("/staff/")}\n\n'
         f'Username: {login["username"]}\nPassword: {login["password"]}\n\n'
         'Please change your password after you sign in.'
@@ -168,7 +178,8 @@ def enrolment_approve(request, pk):
 
     # Shown once on the next page load, then gone -- like the employee form's message.
     request.session[f'enrolment_login_{enrolment.pk}'] = {'username': username, 'password': password}
-    messages.success(request, f'{employee.full_name} is now intern {employee.employee_id}.')
+    what = 'project student' if enrolment.is_project else 'intern'
+    messages.success(request, f'{employee.full_name} is now {what} {employee.employee_id}.')
     return redirect('enrolment_detail', pk=pk)
 
 
