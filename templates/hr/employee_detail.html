@@ -256,6 +256,86 @@
           </div>
         </div>
         {% endif %}
+        {% for pr in fee_proofs_pending %}
+        <div class="mb-3 p-3" style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px;" id="proof-{{ pr.pk }}">
+          <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+            <div>
+              <div class="fw-semibold text-sm"><i class="fas fa-hourglass-half me-1" style="color: #1d4ed8;"></i> Payment screenshot to verify</div>
+              <div class="text-sm">&#8377;{{ pr.amount|floatformat:"-2" }} for <b>{{ pr.month|date:"F Y" }}</b> · paid {{ pr.paid_on|date:"j M" }}{% if pr.reference %} · ref <b>{{ pr.reference }}</b>{% endif %}</div>
+              <div class="text-muted" style="font-size: .75rem;">Sent {{ pr.created_at|date:"j M, g:i a" }}{% if pr.note %} · {{ pr.note }}{% endif %}</div>
+            </div>
+            <a href="{% url 'fee_proof_file' pr.pk %}" target="_blank" rel="noopener" title="Open the screenshot">
+              {% if pr.is_pdf %}<span class="btn btn-sm btn-ghost"><i class="fas fa-file-pdf"></i> Open PDF</span>{% else %}<img src="{% url 'fee_proof_file' pr.pk %}" alt="Payment screenshot" style="width: 72px; height: 96px; object-fit: cover; border-radius: 8px; border: 1px solid #cbd5e1;">{% endif %}
+            </a>
+          </div>
+          <div class="d-flex gap-2 flex-wrap align-items-end mt-2">
+            <form method="post" action="{% url 'fee_proof_verify' pr.pk %}" class="d-flex gap-2 align-items-end flex-wrap" data-proof-form>{% csrf_token %}
+              <div><label class="form-label text-muted" style="font-size: .72rem; margin: 0;">Amount received (&#8377;)</label>
+                <input type="number" name="amount" step="0.01" min="0.01" value="{{ pr.amount|floatformat:'-2' }}" class="form-control form-control-sm" style="width: 110px;"></div>
+              <div><label class="form-label text-muted" style="font-size: .72rem; margin: 0;">Paid on</label>
+                <input type="date" name="paid_on" value="{{ pr.paid_on|date:'Y-m-d' }}" class="form-control form-control-sm" style="width: 140px;"></div>
+              <div><label class="form-label text-muted" style="font-size: .72rem; margin: 0;">UPI / UTR ref</label>
+                <input type="text" name="reference" maxlength="100" value="{{ pr.reference }}" class="form-control form-control-sm" style="width: 160px;"></div>
+              <button type="submit" class="btn btn-sm btn-success"><i class="fas fa-check"></i> Verify + make receipt</button>
+            </form>
+            <button type="button" class="btn btn-sm btn-ghost" data-proof-read="{% url 'fee_proof_read' pr.pk %}"><i class="fas fa-wand-magic-sparkles"></i> Read with Claude</button>
+            <details>
+              <summary class="btn btn-sm btn-ghost" style="list-style: none;"><i class="fas fa-xmark"></i> Reject</summary>
+              <form method="post" action="{% url 'fee_proof_reject' pr.pk %}" class="d-flex gap-2 mt-2">{% csrf_token %}
+                <input type="text" name="reason" maxlength="300" class="form-control form-control-sm" placeholder="Why? e.g. not in the bank yet" style="min-width: 220px;">
+                <button type="submit" class="btn btn-sm btn-outline-danger">Reject + tell them</button>
+              </form>
+            </details>
+          </div>
+          <div data-proof-result class="mt-2 text-sm" style="display: none;"></div>
+        </div>
+        {% endfor %}
+        {% if fee_proofs_pending %}
+        <script>
+        document.querySelectorAll('[data-proof-read]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var card = btn.closest('[id^="proof-"]');
+            var form = card.querySelector('[data-proof-form]');
+            var out = card.querySelector('[data-proof-result]');
+            var label = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Reading…';
+            out.style.display = 'none';
+            fetch(btn.dataset.proofRead, {method: 'POST', headers: {'X-CSRFToken': form.querySelector('[name=csrfmiddlewaretoken]').value}})
+              .then(function (r) { return r.json(); })
+              .then(function (d) {
+                out.style.display = '';
+                out.textContent = '';
+                if (d.error) { out.style.color = '#b91c1c'; out.textContent = d.error; return; }
+                out.style.color = '';
+                ['amount', 'paid_on', 'reference'].forEach(function (k) {
+                  var el = form.querySelector('[name=' + k + ']');
+                  if (d.fill[k] && el.value !== d.fill[k]) { el.value = d.fill[k]; el.style.background = '#fef9c3'; }
+                });
+                var f = d.found, head = document.createElement('div');
+                head.style.fontWeight = '600';
+                head.style.color = d.ok ? '#15803d' : '#b45309';
+                head.textContent = (d.ok ? '✓ Matches. ' : '⚠ Check before verifying. ')
+                  + [f.app, f.status, f.payer_name && ('from ' + f.payer_name), (f.payee_upi || f.payee_name) && ('to ' + (f.payee_upi || f.payee_name))]
+                    .filter(Boolean).join(' · ');
+                out.appendChild(head);
+                if (d.warnings.length) {
+                  var ul = document.createElement('ul');
+                  ul.style.margin = '4px 0 0'; ul.style.paddingLeft = '18px'; ul.style.color = '#92400e';
+                  d.warnings.forEach(function (w) { var li = document.createElement('li'); li.textContent = w; ul.appendChild(li); });
+                  out.appendChild(ul);
+                }
+                var note = document.createElement('div');
+                note.className = 'text-muted'; note.style.fontSize = '.72rem';
+                note.textContent = 'Filled from the screenshot (yellow). Still check the bank before you verify.';
+                out.appendChild(note);
+              })
+              .catch(function () { out.style.display = ''; out.style.color = '#b91c1c'; out.textContent = 'Could not reach the server. Try again.'; })
+              .finally(function () { btn.disabled = false; btn.innerHTML = label; });
+          });
+        });
+        </script>
+        {% endif %}
         <div class="d-flex gap-3 flex-wrap text-sm mb-3">
           <div><div class="text-muted">Paid so far</div><div class="fw-semibold">&#8377;{{ fee.paid_total|floatformat:"-2" }}</div></div>
           <div><div class="text-muted">Outstanding</div><div class="fw-semibold" {% if fee.outstanding %}style="color: #dc2626;"{% endif %}>&#8377;{{ fee.outstanding|floatformat:"-2" }}</div></div>

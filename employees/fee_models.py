@@ -168,3 +168,57 @@ def fee_schedule(employee, today=None):
     current = next((r for r in rows if r['is_current']), None)
     return {'fee': fee, 'agreement': agreement if on_fee else None, 'rows': rows, 'paid_total': paid_total,
             'outstanding': outstanding, 'overdue_months': overdue, 'current': current}
+
+
+def fee_proof_path(instance, filename):
+    import os
+    ext = os.path.splitext(filename)[1].lower()
+    if ext not in ('.png', '.jpg', '.jpeg', '.webp', '.heic', '.pdf'):
+        ext = '.jpg'
+    return f'fee_proofs/{timezone.now():%Y/%m}/{uuid.uuid4().hex}{ext}'
+
+
+def _private():
+    from .enrolment_models import private_storage
+    return private_storage()
+
+
+class FeePaymentProof(models.Model):
+    """An intern says "I paid": a payment screenshot from the staff portal.
+    Staff check it against the bank, then Verify (which makes the numbered
+    receipt) or Reject with a reason. The intern is told either way."""
+    STATUS_CHOICES = [('pending', 'Waiting for verification'), ('verified', 'Verified'), ('rejected', 'Rejected')]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    employee = models.ForeignKey('employees.Employee', on_delete=models.CASCADE, related_name='fee_proofs')
+    month = models.DateField(help_text='The fee month it pays for (first day of the month)')
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    paid_on = models.DateField(default=timezone.localdate)
+    reference = models.CharField(max_length=100, blank=True, help_text='UPI / UTR number')
+    screenshot = models.FileField(upload_to=fee_proof_path, storage=_private, max_length=200)
+    note = models.CharField(max_length=300, blank=True)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='pending')
+    reject_reason = models.CharField(max_length=300, blank=True)
+    payment = models.OneToOneField(InternFeePayment, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='proof')
+    reviewed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.employee} {self.month:%b %Y} ₹{self.amount} ({self.status})'
+
+    def save(self, *args, **kwargs):
+        self.month = month_start(self.month)
+        return super().save(*args, **kwargs)
+
+    @property
+    def is_pdf(self):
+        return self.screenshot.name.lower().endswith('.pdf')
+
+
+def pending_proofs():
+    return FeePaymentProof.objects.filter(status='pending').select_related('employee__user')

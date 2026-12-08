@@ -40,6 +40,34 @@
   </div>
 </div>
 
+{% if proofs %}
+<div class="card mb-4" style="border: 1.5px solid #bfdbfe;">
+  <div class="card-header">
+    <h3 class="card-title"><i class="fas fa-hourglass-half" style="color: #1d4ed8;"></i> Payment screenshots to verify <span class="nav-badge">{{ proofs|length }}</span></h3>
+  </div>
+  <div class="table-responsive">
+    <table class="table" style="margin: 0;">
+      <thead><tr><th>Intern</th><th>For</th><th class="text-end">Amount</th><th>Reference</th><th>Sent</th><th></th></tr></thead>
+      <tbody>
+      {% for pr in proofs %}
+      <tr>
+        <td><a href="{% url 'emp_employee_detail' pr.employee.pk %}#fees" class="fw-semibold">{{ pr.employee.full_name }}</a></td>
+        <td>{{ pr.month|date:"M Y" }}</td>
+        <td class="text-end">&#8377;{{ pr.amount|floatformat:"-2" }}</td>
+        <td>{{ pr.reference|default:"-" }}</td>
+        <td class="text-muted">{{ pr.created_at|date:"j M, g:i a" }}</td>
+        <td class="text-end" style="white-space: nowrap;">
+          <a href="{% url 'fee_proof_file' pr.pk %}" target="_blank" rel="noopener" class="btn btn-sm btn-ghost"><i class="fas fa-image"></i> Screenshot</a>
+          <a href="{% url 'emp_employee_detail' pr.employee.pk %}#proof-{{ pr.pk }}" class="btn btn-sm btn-primary">Verify</a>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
 <div class="card">
   <div class="card-header">
     <h3 class="card-title"><i class="fas fa-indian-rupee-sign"></i> Interns</h3>

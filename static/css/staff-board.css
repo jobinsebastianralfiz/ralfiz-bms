@@ -384,3 +384,24 @@
 /* "Due" pill on My fees in the menus */
 .sv-fee-due { margin-left: auto; background: #DC2626; color: #fff; border-radius: 99px; font-size: 10.5px; font-weight: 800;
   padding: 1px 8px; text-transform: uppercase; letter-spacing: .04em; }
+
+/* Payment screenshot sent, waiting for staff to check it */
+.sd-fee.is-waiting { background: linear-gradient(120deg, #1D4ED8 0%, #4F46E5 60%, #7C3AED 100%); box-shadow: 0 10px 24px -12px rgba(29, 78, 216, .7); }
+.sd-fee.is-waiting .sd-fee-tag { color: #1D4ED8; }
+.sd-fee.is-waiting .sd-fee-ico { animation: none; }
+.sd-fee-upload { background: rgba(255,255,255,.18); color: #fff; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.8); }
+.sd-msg.is-ok { border-left-color: #16a34a; }
+.sd-msg.is-ok .sd-msg-ico { background: rgba(22, 163, 74, .14); color: #15803d; }
+.sd-msg.is-bad { border-left-color: #dc2626; }
+.sd-msg.is-bad .sd-msg-ico { background: rgba(220, 38, 38, .12); color: #b91c1c; }
+.sd-msg p a { font-weight: 700; }
+
+/* My fees: "I've paid" upload form and sent screenshots */
+.sf-proof-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.sf-proof-form label { display: block; font-size: 12px; font-weight: 600; color: var(--sf-text-3, #64748b); margin-bottom: 4px; }
+.sf-proof-form input, .sf-proof-form select { width: 100%; height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--sf-line-soft, #e2e8f0);
+  background: var(--sf-card-solid, #fff); color: inherit; font: inherit; font-size: 14px; }
+.sf-proof-form input[type=file] { height: auto; padding: 10px; }
+.sf-proof-form .wide { grid-column: 1 / -1; }
+.sf-proof-drop { border: 2px dashed var(--sf-line-soft, #cbd5e1); border-radius: 12px; padding: 12px; text-align: center; }
+@media (max-width: 560px) { .sf-proof-form { grid-template-columns: minmax(0, 1fr); } }

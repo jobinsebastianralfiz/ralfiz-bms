@@ -23,6 +23,49 @@
     </div>
   </div>
 
+  {% if fee.fee and proof_months %}
+  <div class="sf-list" style="margin-bottom: 14px;" id="upload">
+    <div class="sf-item">
+      <div class="sf-item-head">
+        <span class="sf-item-title"><i class="fas fa-upload"></i> I've paid: send the screenshot</span>
+      </div>
+      <p style="margin: 4px 0 12px; font-size: 13px; color: var(--sf-text-3, #64748b);">Pay with UPI, then upload the payment screenshot here. We check it with the bank and send your receipt to this portal (and your phone).</p>
+      <form method="post" action="{% url 'staff:fee_proof_upload' %}" enctype="multipart/form-data" class="sf-proof-form">
+        {% csrf_token %}
+        <div><label for="pfMonth">Fee for</label>
+          <select id="pfMonth" name="month" required>{% for m in proof_months %}<option value="{{ m|date:'Y-m' }}"{% if m == proof_month %} selected{% endif %}>{{ m|date:"F Y" }}</option>{% endfor %}</select></div>
+        <div><label for="pfAmount">Amount paid (&#8377;)</label>
+          <input id="pfAmount" type="number" name="amount" min="1" step="0.01" required value="{{ proof_amount|floatformat:'-2' }}"></div>
+        <div><label for="pfDate">Paid on</label>
+          <input id="pfDate" type="date" name="paid_on" value="{% now 'Y-m-d' %}" max="{% now 'Y-m-d' %}"></div>
+        <div><label for="pfRef">UPI reference / UTR (optional)</label>
+          <input id="pfRef" type="text" name="reference" maxlength="100" placeholder="e.g. 4352 1234 5678"></div>
+        <div class="wide sf-proof-drop"><label for="pfShot">Payment screenshot *</label>
+          <input id="pfShot" type="file" name="screenshot" accept="image/*,.pdf" required></div>
+        <div class="wide"><button type="submit" class="sf-btn" style="width: 100%;"><i class="fas fa-paper-plane"></i> Send for verification</button></div>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if proofs %}
+  <div class="sf-list" style="margin-bottom: 14px;">
+    {% for p in proofs %}
+    <div class="sf-item">
+      <div class="sf-item-head">
+        <span class="sf-item-title">&#8377;{{ p.amount|floatformat:"-2" }} for {{ p.month|date:"F Y" }}</span>
+        {% if p.status == 'pending' %}<span class="sf-badge sf-badge-info">Being checked</span>{% elif p.status == 'verified' %}<span class="sf-badge sf-badge-ok">Verified</span>{% else %}<span class="sf-badge sf-badge-danger">Not accepted</span>{% endif %}
+      </div>
+      <div class="sf-item-meta">
+        <span>Sent {{ p.created_at|date:"j M, g:i a" }}</span>{% if p.reference %}<span>Ref {{ p.reference }}</span>{% endif %}
+      </div>
+      {% if p.status == 'verified' and p.payment %}<a href="{% url 'fee_receipt_pdf' p.payment.token %}" target="_blank" rel="noopener" style="display: inline-flex; gap: 6px; align-items: center; margin-top: 8px; font-size: 13px; font-weight: 600;"><i class="fas fa-file-invoice"></i> Receipt {{ p.payment.receipt_number }}</a>{% endif %}
+      {% if p.status == 'rejected' %}<p style="margin: 8px 0 0; font-size: 13px; color: #b91c1c;">{{ p.reject_reason }} Please check and upload it again.</p>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
   <div class="sf-list">
     {% for r in fee.rows %}
       <div class="sf-item">

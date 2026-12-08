@@ -11,6 +11,7 @@ the Flutter app.
 """
 import re
 from datetime import date, timedelta
+from decimal import Decimal
 from functools import wraps
 
 from django.contrib import messages
@@ -36,7 +37,7 @@ from .models import (
 # changes. Whitenoise serves these unhashed, and the service worker is
 # cache-first for static assets, so an unversioned URL is served from the old
 # cache forever -- which is exactly how the app icon got stuck.
-ASSET_V = '30'
+ASSET_V = '31'
 
 MONTHS = [
     '', 'January', 'February', 'March', 'April', 'May', 'June',
@@ -294,7 +295,7 @@ def dashboard(request):
         'recent_notifications': Notification.objects.filter(
             Q(employee=employee) | Q(employee__isnull=True))[:5],
         'hr_messages': list(Notification.objects.filter(
-            employee=employee, is_read=False, data__kind='hr_message').order_by('-created_at')[:3]),
+            employee=employee, is_read=False, data__kind__in=HOME_MESSAGE_KINDS).order_by('-created_at')[:3]),
         'my_agreement': employee.agreed_agreement,
         'my_fee_month': _fee_this_month(employee),
         'season_greeting': _season_greeting(),
@@ -324,10 +325,21 @@ def _fee_this_month(employee):
     schedule = fee_schedule(employee)
     if not schedule or schedule['fee'] is None:
         return None
+    from .fee_models import FeePaymentProof
     agreement = schedule['agreement']
+    pending = list(FeePaymentProof.objects.filter(employee=employee, status='pending'))
+    waiting = sum((p.amount for p in pending), Decimal('0'))
     return {'current': schedule['current'], 'overdue': schedule['overdue_months'],
             'outstanding': schedule['outstanding'], 'fee': schedule['fee'],
-            'pay_url': agreement.payment_path() if agreement and schedule['outstanding'] else ''}
+            'pay_url': agreement.payment_path() if agreement and schedule['outstanding'] else '',
+            # Screenshots sent but not checked yet: once they cover what is owed the
+            # banner says "waiting for verification" instead of asking to pay.
+            'pending': pending, 'pending_total': waiting,
+            'covered': bool(pending) and waiting >= schedule['outstanding']}
+
+
+# Notifications that show as a card on Home until "Got it".
+HOME_MESSAGE_KINDS = ('hr_message', 'fee_receipt', 'fee_rejected')
 
 
 TONES = ('plum', 'teal', 'coral')
@@ -1467,7 +1479,77 @@ def fee_list(request):
     agreement = request.employee.agreed_agreement
     if agreement and agreement.needs_payment:
         ctx['pay_url'] = agreement.payment_path()
+    ctx.update(_proof_form_context(request.employee, ctx['fee']))
     return render(request, 'staff/fee_list.html', ctx)
+
+
+def _proof_form_context(employee, schedule):
+    """Month choices and defaults for "I've paid: upload the screenshot"."""
+    from .fee_models import FeePaymentProof
+    proofs = list(FeePaymentProof.objects.filter(employee=employee).select_related('payment')[:12])
+    if not schedule or schedule['fee'] is None:
+        return {'proofs': proofs, 'proof_months': []}
+    open_rows = [r for r in schedule['rows'] if r['status'] in ('overdue', 'part', 'due')]
+    months = [r['month'] for r in open_rows] or [schedule['rows'][0]['month']] if schedule['rows'] else []
+    oldest = open_rows[-1] if open_rows else None
+    return {'proofs': proofs, 'proof_months': sorted(set(months)),
+            'proof_month': oldest['month'] if oldest else (months[0] if months else None),
+            'proof_amount': (oldest['balance'] if oldest else schedule['fee'])}
+
+
+PROOF_TYPES = ('.png', '.jpg', '.jpeg', '.webp', '.heic', '.pdf')
+PROOF_MAX = 8 * 1024 * 1024
+
+
+@staff_required
+@require_POST
+def fee_proof_upload(request):
+    """The intern sends a payment screenshot. Staff verify it and the receipt follows."""
+    from decimal import InvalidOperation
+    from .fee_models import FeePaymentProof, fee_schedule
+    from .fee_notify import notify_proof_uploaded
+    employee = request.employee
+    schedule = fee_schedule(employee)
+    back = reverse('staff:fee_list') + '#upload'
+    if not schedule or schedule['fee'] is None:
+        messages.error(request, 'You have no monthly fee to pay.')
+        return redirect('staff:fee_list')
+    post = request.POST
+    try:
+        year, month = (int(x) for x in (post.get('month') or '').split('-')[:2])
+        month = date(year, month, 1)
+    except (TypeError, ValueError):
+        messages.error(request, 'Choose the month you paid for.')
+        return redirect(back)
+    try:
+        amount = Decimal(post.get('amount') or '0')
+    except InvalidOperation:
+        amount = Decimal('0')
+    if amount <= 0:
+        messages.error(request, 'Enter the amount you paid.')
+        return redirect(back)
+    shot = request.FILES.get('screenshot')
+    if not shot:
+        messages.error(request, 'Attach the payment screenshot.')
+        return redirect(back)
+    if not shot.name.lower().endswith(PROOF_TYPES):
+        messages.error(request, 'Attach a photo or screenshot (JPG, PNG) or a PDF.')
+        return redirect(back)
+    if shot.size > PROOF_MAX:
+        messages.error(request, 'That file is over 8 MB. Send a smaller screenshot.')
+        return redirect(back)
+    try:
+        paid_on = date.fromisoformat(post.get('paid_on') or '')
+    except ValueError:
+        paid_on = timezone.localdate()
+    proof = FeePaymentProof.objects.create(
+        employee=employee, month=month, amount=amount, paid_on=min(paid_on, timezone.localdate()),
+        reference=(post.get('reference') or '').strip()[:100], note=(post.get('note') or '').strip()[:300],
+        screenshot=shot)
+    notify_proof_uploaded(proof)
+    messages.success(request, f'Thank you! We will check your payment of ₹{amount:.0f} for {month:%B %Y} '
+                              'and send your receipt here.')
+    return redirect('staff:fee_list')
 
 
 @staff_required

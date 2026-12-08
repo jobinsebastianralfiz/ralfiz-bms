@@ -156,7 +156,8 @@ def home_dashboard(request):
 
     from employees.fee_views import fee_rows
     owing = fee_rows('due')
-    fees_due = {'rows': owing[:6], 'count': len(owing),
+    from employees.fee_models import pending_proofs
+    fees_due = {'proofs': list(pending_proofs()[:6]), 'rows': owing[:6], 'count': len(owing),
                 'total': sum((r['s']['outstanding'] for r in owing), 0),
                 'overdue_people': sum(1 for r in owing if r['s']['overdue_months'])}
 
@@ -8501,6 +8502,8 @@ def emp_employee_detail(request, pk):
             if context['fee_new']:
                 context['fee_new_whatsapp'] = context['fee_new'].whatsapp_url(request)
         context['fee_methods'] = InternFeePayment.METHOD_CHOICES
+        context['fee_proofs'] = list(employee.fee_proofs.select_related('payment', 'reviewed_by')[:8])
+        context['fee_proofs_pending'] = [p for p in context['fee_proofs'] if p.status == 'pending']
         for r in context['fee']['rows']:
             for p in r['payments']:
                 p.wa = p.whatsapp_url(request)

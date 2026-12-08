@@ -171,3 +171,201 @@ class DashboardFeeCardTests(Base):
             self.pay(m)
         r = self.client.get(reverse('dashboard'))
         self.assertContains(r, 'Nobody owes a fee right now.')
+
+
+def _shot(name='paid.png'):
+    import io
+    from PIL import Image
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    buf = io.BytesIO()
+    Image.new('RGB', (30, 60), (0, 120, 0)).save(buf, 'PNG')
+    return SimpleUploadedFile(name, buf.getvalue(), content_type='image/png')
+
+
+class PaymentProofTests(Base):
+    """The intern uploads a payment screenshot; staff verify (receipt) or reject; both sides are told."""
+
+    def setUp(self):
+        import tempfile
+        from django.test import override_settings
+        super().setUp()
+        self._media = override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+        self._media.enable()
+        self.addCleanup(self._media.disable)
+        owner_user = User.objects.create_user('owner1', password='pw-123456')
+        self.owner = Employee.objects.create(user=owner_user, employee_id='OWN9', role='owner', status='active',
+                                             phone='9000000009')
+        self.push = mock.patch('employees.utils.send_push_notification').start()
+        self.addCleanup(mock.patch.stopall)
+
+    def upload(self, **kw):
+        data = {'month': '2026-10', 'amount': '750', 'paid_on': '2026-12-01', 'reference': 'UTR123',
+                'screenshot': _shot()}
+        data.update(kw)
+        self.client.force_login(self.emp.user)
+        return self.client.post(reverse('staff:fee_proof_upload'), data)
+
+    @mock.patch('django.utils.timezone.localdate', return_value=TODAY)
+    def test_upload_tells_owners_and_home_waits(self, _today):
+        from employees.fee_models import FeePaymentProof
+        from employees.models import Notification
+        self.client.force_login(self.emp.user)
+        page = self.client.get(reverse('staff:fee_list'))
+        self.assertContains(page, 'Send for verification')
+        self.assertContains(page, 'value="2026-10" selected')            # oldest unpaid month first
+        self.assertEqual(self.upload(screenshot='').status_code, 302)
+        self.assertFalse(FeePaymentProof.objects.exists())               # no screenshot, nothing saved
+        self.upload()
+        proof = FeePaymentProof.objects.get()
+        self.assertEqual((proof.month, proof.amount, proof.status), (date(2026, 10, 1), Decimal('750'), 'pending'))
+        n = Notification.objects.get(employee=self.owner)
+        self.assertEqual(n.data['kind'], 'fee_proof')
+        self.assertIn('Asha Nair paid', n.title)
+        self.push.assert_called()
+        # Only part of what is owed (2,250) is covered: still asked to pay, with a note.
+        home = self.client.get(reverse('staff:dashboard'))
+        self.assertContains(home, 'is being checked')
+        self.assertContains(home, "I've paid: upload")
+        # Screenshots covering everything: the banner switches to "checking".
+        self.upload(month='2026-11', amount='1500')
+        home = self.client.get(reverse('staff:dashboard'))
+        self.assertContains(home, 'Checking your payment')
+        self.assertNotContains(home, 'Fee overdue')
+
+    @mock.patch('django.utils.timezone.localdate', return_value=TODAY)
+    def test_staff_verify_makes_receipt_and_tells_intern(self, _today):
+        from employees.fee_models import FeePaymentProof
+        from employees.models import Notification
+        self.upload()
+        proof = FeePaymentProof.objects.get()
+        self.client.force_login(self.hr)
+        page = self.client.get(reverse('emp_employee_detail', args=[self.emp.pk]))
+        self.assertContains(page, 'Payment screenshot to verify')
+        self.assertContains(page, 'ref <b>UTR123</b>')
+        self.assertContains(self.client.get(reverse('fee_overview')), 'Payment screenshots to verify')
+        self.assertContains(self.client.get(reverse('dashboard')), '1 payment screenshot to verify')
+        shot = self.client.get(reverse('fee_proof_file', args=[proof.pk]))
+        self.assertEqual(b''.join(shot.streaming_content)[:4], b'\x89PNG')
+
+        r = self.client.post(reverse('fee_proof_verify', args=[proof.pk]), {'amount': '750'})
+        payment = InternFeePayment.objects.get()
+        self.assertIn(f'receipt={payment.pk}', r['Location'])
+        self.assertEqual((payment.month, payment.amount, payment.reference, payment.recorded_by),
+                         (date(2026, 10, 1), Decimal('750'), 'UTR123', self.hr))
+        proof.refresh_from_db()
+        self.assertEqual((proof.status, proof.payment), ('verified', payment))
+        n = Notification.objects.get(employee=self.emp, data__kind='fee_receipt')
+        self.assertIn(payment.receipt_number, n.body)
+        # The intern sees it on Home and in My fees.
+        self.client.force_login(self.emp.user)
+        home = self.client.get(reverse('staff:dashboard'))
+        self.assertContains(home, 'Payment verified')
+        self.assertContains(home, f'Download receipt {payment.receipt_number}')
+        self.assertContains(self.client.get(reverse('staff:fee_list')), f'Receipt {payment.receipt_number}')
+        # Verifying twice does nothing more.
+        self.client.force_login(self.hr)
+        self.client.post(reverse('fee_proof_verify', args=[proof.pk]))
+        self.assertEqual(InternFeePayment.objects.count(), 1)
+
+    @mock.patch('django.utils.timezone.localdate', return_value=TODAY)
+    def test_reject_tells_intern_why(self, _today):
+        from employees.fee_models import FeePaymentProof
+        self.upload()
+        proof = FeePaymentProof.objects.get()
+        self.client.force_login(self.hr)
+        self.client.post(reverse('fee_proof_reject', args=[proof.pk]), {'reason': 'Not in the bank yet.'})
+        proof.refresh_from_db()
+        self.assertEqual((proof.status, proof.reject_reason), ('rejected', 'Not in the bank yet.'))
+        self.assertFalse(InternFeePayment.objects.exists())
+        self.client.force_login(self.emp.user)
+        home = self.client.get(reverse('staff:dashboard'))
+        self.assertContains(home, 'Payment not verified')
+        self.assertContains(home, 'Not in the bank yet.')
+        self.assertContains(home, 'Upload again')
+
+    def test_interns_cannot_open_the_hr_side(self):
+        from employees.fee_models import FeePaymentProof
+        self.upload()
+        proof = FeePaymentProof.objects.get()
+        self.client.force_login(self.emp.user)
+        r = self.client.post(reverse('fee_proof_verify', args=[proof.pk]))
+        self.assertNotEqual(r.status_code, 200)
+        proof.refresh_from_db()
+        self.assertEqual(proof.status, 'pending')
+
+
+class ProofReadByClaudeTests(PaymentProofTests):
+    """Staff press "Read with Claude": the screenshot goes to the API, the reply fills the form + flags mismatches."""
+
+    def fake_claude(self, **found):
+        import json
+        reply = {'amount': '750', 'paid_on': '2026-12-01', 'paid_time': '10:15', 'reference': 'UTR123',
+                 'status': 'success', 'payee_name': 'Ralfiz', 'payee_upi': '', 'payer_name': 'Asha Nair',
+                 'payer_upi': 'asha@okaxis', 'app': 'Google Pay', 'doubts': []}
+        reply.update(found)
+        resp = mock.Mock(stop_reason='end_turn', content=[mock.Mock(type='text', text=json.dumps(reply))])
+        client = mock.Mock()
+        client.beta.messages.create.return_value = resp
+        p = mock.patch('employees.fee_proof_ai.anthropic.Anthropic', return_value=client)
+        p.start()
+        mock.patch('core.ai_keys.anthropic_api_key', return_value='sk-test').start()
+        return client
+
+    def read(self):
+        from employees.fee_models import FeePaymentProof
+        proof = FeePaymentProof.objects.get()
+        self.client.force_login(self.hr)
+        return self.client.post(reverse('fee_proof_read', args=[proof.pk])).json()
+
+    @mock.patch('django.utils.timezone.localdate', return_value=TODAY)
+    def test_matching_screenshot_is_ok(self, _today):
+        self.upload()
+        client = self.fake_claude()
+        d = self.read()
+        self.assertTrue(d['ok'], d['warnings'])
+        self.assertEqual(d['fill'], {'amount': '750', 'paid_on': '2026-12-01', 'reference': 'UTR123'})
+        content = client.beta.messages.create.call_args.kwargs['messages'][0]['content']
+        self.assertEqual(content[0]['type'], 'image')
+        self.assertEqual(content[0]['source']['media_type'], 'image/png')
+
+    @mock.patch('django.utils.timezone.localdate', return_value=TODAY)
+    def test_mismatches_are_flagged(self, _today):
+        self.upload(reference='')
+        self.pay(date(2026, 9, 1), reference='999888777666')
+        self.fake_claude(amount='500', paid_on='2026-11-28', reference='999888777666', status='pending',
+                         doubts=['The amount font looks different.'])
+        d = self.read()
+        self.assertFalse(d['ok'])
+        text = ' '.join(d['warnings'])
+        for bit in ('pending', '₹750 but the screenshot shows ₹500', 'Less than the monthly fee',
+                    'says 28 Nov 2026', 'already used', 'Claude: The amount font'):
+            self.assertIn(bit, text)
+        self.assertEqual(d['fill']['reference'], '999888777666')
+
+    def test_no_key_is_a_plain_error(self):
+        self.upload()
+        mock.patch('core.ai_keys.anthropic_api_key', return_value='').start()
+        d = self.read()
+        self.assertIn('Settings > AI', d['error'])
+
+    @mock.patch('django.utils.timezone.localdate', return_value=TODAY)
+    def test_verify_uses_the_corrected_date_and_reference(self, _today):
+        from employees.fee_models import FeePaymentProof
+        self.upload(reference='')
+        proof = FeePaymentProof.objects.get()
+        self.client.force_login(self.hr)
+        page = self.client.get(reverse('emp_employee_detail', args=[self.emp.pk]))
+        self.assertContains(page, 'Read with Claude')
+        self.client.post(reverse('fee_proof_verify', args=[proof.pk]),
+                         {'amount': '750', 'paid_on': '2026-11-30', 'reference': '412345678901'})
+        p = InternFeePayment.objects.get()
+        self.assertEqual((p.paid_on, p.reference), (date(2026, 11, 30), '412345678901'))
+
+    def test_interns_cannot_read(self):
+        from employees.fee_models import FeePaymentProof
+        self.upload()
+        client = self.fake_claude()
+        self.client.force_login(self.emp.user)
+        r = self.client.post(reverse('fee_proof_read', args=[FeePaymentProof.objects.get().pk]))
+        self.assertNotEqual(r.status_code, 200)
+        client.beta.messages.create.assert_not_called()

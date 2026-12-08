@@ -253,6 +253,7 @@
 <section class="bx home-dues home-fees" id="homeFees">
   <div class="bx__head"><h2 class="bx__title"><span class="bx-ico"><i class="fas fa-indian-rupee-sign"></i></span>Intern fees due{% if fees_due.overdue_people %} <span class="nav-badge">{{ fees_due.overdue_people }} overdue</span>{% endif %}</h2>
     <a href="{% url 'fee_overview' %}?show=due" class="bx-chip">All</a></div>
+  {% if fees_due.proofs %}<a href="{% url 'fee_overview' %}" class="home-fees__verify"><i class="fas fa-hourglass-half"></i> {{ fees_due.proofs|length }} payment screenshot{{ fees_due.proofs|length|pluralize }} to verify</a>{% endif %}
   <p class="bx-sub">{% if fees_due.count %}&#8377;{{ fees_due.total|inr:0 }} owed by {{ fees_due.count }} {% if fees_due.count == 1 %}person{% else %}people{% endif %}{% else %}Interns and employees on a monthly fee{% endif %}</p>
   <div class="bx-scroll">
   <ul class="home-list">
@@ -545,6 +546,9 @@ a.bx-chip:hover { border-color: var(--primary); color: var(--primary); }
 .activity__text { font-size: 13px; color: var(--text-primary); }
 .activity__when { font-size: 12px; color: var(--text-secondary); }
 /* lists */
+.home-fees__verify { display: flex; align-items: center; gap: 8px; margin: 2px 0 8px; padding: 8px 12px; border-radius: 10px;
+  background: #eff6ff; color: #1d4ed8; font-size: .8125rem; font-weight: 700; text-decoration: none; }
+.home-fees__verify:hover { background: #dbeafe; }
 .home-dues__date { font-size: 0.8125rem; font-weight: 600; color: var(--text-primary); white-space: nowrap; }
 .home-dues .is-overdue .home-dues__date, .home-dues .is-overdue .home-list__title { color: var(--danger-strong); }
 .home-chats .nav-badge[hidden], .dash-tabs .nav-badge[hidden] { display: none; }

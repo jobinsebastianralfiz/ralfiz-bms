@@ -23,28 +23,41 @@
 
 {% if season_greeting %}{% include 'bizpartners/portal/_greeting.html' with greeting=season_greeting first_name=first_name company_name='Ralfiz Technologies' %}{% endif %}
 {% for m in hr_messages %}
-<section class="sd-msg" aria-label="Message from Ralfiz">
-  <span class="sd-msg-ico"><i class="fas fa-comment-dots"></i></span>
+<section class="sd-msg{% if m.data.kind == 'fee_receipt' %} is-ok{% elif m.data.kind == 'fee_rejected' %} is-bad{% endif %}" aria-label="{% if m.data.kind == 'hr_message' %}Message from Ralfiz{% else %}{{ m.title }}{% endif %}">
+  <span class="sd-msg-ico"><i class="fas {% if m.data.kind == 'fee_receipt' %}fa-circle-check{% elif m.data.kind == 'fee_rejected' %}fa-circle-exclamation{% else %}fa-comment-dots{% endif %}"></i></span>
   <div class="sd-msg-body">
-    <div class="sd-msg-head"><strong>Message from Ralfiz</strong><span>{{ m.created_at|date:"j M, g:i a" }}{% if m.data.sent_by %} · {{ m.data.sent_by }}{% endif %}</span></div>
+    <div class="sd-msg-head"><strong>{% if m.data.kind == 'hr_message' %}Message from Ralfiz{% else %}{{ m.title }}{% endif %}</strong><span>{{ m.created_at|date:"j M, g:i a" }}{% if m.data.sent_by %} · {{ m.data.sent_by }}{% endif %}</span></div>
     <p>{{ m.body|linebreaksbr }}</p>
+    {% if m.data.pdf_url %}<p><a href="{{ m.data.pdf_url }}" target="_blank" rel="noopener"><i class="fas fa-file-invoice"></i> Download receipt {{ m.data.receipt_number }}</a></p>{% elif m.data.kind == 'fee_rejected' %}<p><a href="{% url 'staff:fee_list' %}#upload"><i class="fas fa-upload"></i> Upload again</a></p>{% endif %}
   </div>
   <form method="post" action="{% url 'staff:message_seen' m.pk %}">{% csrf_token %}<button type="submit" class="sd-msg-ok"><i class="fas fa-check"></i> Got it</button></form>
 </section>
 {% endfor %}
 {% if my_fee_month.outstanding %}
+{% if my_fee_month.covered %}
+<section class="sd-fee is-waiting" aria-label="Payment waiting for verification">
+  <span class="sd-fee-ico" aria-hidden="true"><i class="fas fa-hourglass-half"></i></span>
+  <div class="sd-fee-body">
+    <span class="sd-fee-tag"><i class="fas fa-magnifying-glass"></i> Checking your payment</span>
+    <strong class="sd-fee-amt">&#8377;{{ my_fee_month.pending_total|inr:0 }}</strong>
+    <p>Thanks! We have your screenshot and will check it with the bank. Your receipt will appear here and in <a href="{% url 'staff:fee_list' %}">My fees</a>.</p>
+  </div>
+  <div class="sd-fee-act"><a href="{% url 'staff:fee_list' %}" class="sd-fee-more">View fees <i class="fas fa-arrow-right"></i></a></div>
+</section>
+{% else %}
 <section class="sd-fee{% if my_fee_month.overdue %} is-overdue{% endif %}" aria-label="Fee due">
   <span class="sd-fee-ico" aria-hidden="true"><i class="fas fa-indian-rupee-sign"></i></span>
   <div class="sd-fee-body">
     <span class="sd-fee-tag"><i class="fas {% if my_fee_month.overdue %}fa-triangle-exclamation{% else %}fa-bell{% endif %}"></i> {% if my_fee_month.overdue %}Fee overdue{% else %}Fee due{% endif %}</span>
     <strong class="sd-fee-amt">&#8377;{{ my_fee_month.outstanding|inr:0 }}</strong>
-    <p>{% if my_fee_month.overdue %}{{ my_fee_month.overdue }} month{{ my_fee_month.overdue|pluralize }} overdue. Please pay the pending amount soon.{% else %}Your {{ my_fee_month.current.month|date:"F" }} fee is not paid yet.{% endif %} &#8377;{{ my_fee_month.fee|inr:0 }} a month · receipts in <a href="{% url 'staff:fee_list' %}">My fees</a></p>
+    <p>{% if my_fee_month.overdue %}{{ my_fee_month.overdue }} month{{ my_fee_month.overdue|pluralize }} overdue. Please pay the pending amount soon.{% else %}Your {{ my_fee_month.current.month|date:"F" }} fee is not paid yet.{% endif %} Paid already? Upload the screenshot so we can send your receipt.{% if my_fee_month.pending %} &#8377;{{ my_fee_month.pending_total|inr:0 }} is being checked.{% endif %}</p>
   </div>
   <div class="sd-fee-act">
     {% if my_fee_month.pay_url %}<a href="{{ my_fee_month.pay_url }}" class="sd-fee-pay"><i class="fas fa-qrcode"></i> Pay with UPI</a>{% endif %}
-    <a href="{% url 'staff:fee_list' %}" class="sd-fee-more">View fees <i class="fas fa-arrow-right"></i></a>
+    <a href="{% url 'staff:fee_list' %}#upload" class="sd-fee-pay sd-fee-upload"><i class="fas fa-upload"></i> I've paid: upload</a>
   </div>
 </section>
+{% endif %}
 {% endif %}
 <section class="sd-cards" aria-label="Today">
   <a class="sd-card plum" href="{% url 'staff:attendance' %}">

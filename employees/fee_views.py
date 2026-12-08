@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from .fee_models import InternFeePayment, fee_schedule, month_start
+from .fee_models import FeePaymentProof, InternFeePayment, fee_schedule, month_start, pending_proofs
 from .models import Employee
 
 logger = logging.getLogger(__name__)
@@ -96,6 +96,92 @@ def fee_delete(request, payment_id):
     return redirect(_back(employee))
 
 
+# ---------------------------------------------------------------- payment screenshots from interns
+
+@login_required
+def fee_proof_file(request, proof_id):
+    """The screenshot itself, for staff checking it (kept in private storage)."""
+    from django.http import FileResponse, Http404
+    proof = get_object_or_404(FeePaymentProof, pk=proof_id)
+    try:
+        return FileResponse(proof.screenshot.open('rb'))
+    except (FileNotFoundError, OSError):
+        raise Http404('That screenshot is missing.')
+
+
+@login_required
+@require_POST
+def fee_proof_read(request, proof_id):
+    """Claude reads the screenshot; the JSON fills the Verify form and lists mismatches."""
+    from django.http import JsonResponse
+    from .fee_proof_ai import ProofAIError, compare, read_proof
+    proof = get_object_or_404(FeePaymentProof.objects.select_related('employee'), pk=proof_id)
+    try:
+        found = read_proof(proof)
+    except ProofAIError as exc:
+        return JsonResponse({'error': str(exc)}, status=400)
+    except Exception:  # noqa: BLE001
+        logger.exception('Reading fee proof %s failed', proof.pk)
+        return JsonResponse({'error': 'Something went wrong reading the screenshot. Try again.'}, status=500)
+    agreement = proof.employee.agreed_agreement
+    expected_upi, expected_fee = '', None
+    if agreement and agreement.needs_payment:
+        expected_upi = agreement.payment_account().get('upi') or ''
+        expected_fee = agreement.snapshot_fee
+    return JsonResponse(compare(proof, found, expected_upi=expected_upi, expected_fee=expected_fee))
+
+
+@login_required
+@require_POST
+def fee_proof_verify(request, proof_id):
+    """It is in the bank: record the payment (numbered receipt) and tell the intern."""
+    from .fee_notify import notify_verified
+    proof = get_object_or_404(FeePaymentProof.objects.select_related('employee'), pk=proof_id)
+    employee = proof.employee
+    if proof.status != 'pending':
+        messages.info(request, 'That screenshot was already checked.')
+        return redirect(_back(employee))
+    try:
+        amount = Decimal(request.POST.get('amount') or proof.amount)
+    except InvalidOperation:
+        amount = proof.amount
+    if amount <= 0:
+        messages.error(request, 'Enter the amount that reached the account.')
+        return redirect(_back(employee))
+    try:
+        paid_on = min(date.fromisoformat(request.POST.get('paid_on') or ''), timezone.localdate())
+    except ValueError:
+        paid_on = proof.paid_on
+    reference = (request.POST.get('reference') or '').strip()[:100] or proof.reference
+    agreement = employee.agreed_agreement
+    payment = InternFeePayment.objects.create(
+        employee=employee, agreement=agreement if agreement and agreement.needs_payment else None,
+        month=proof.month, amount=amount, paid_on=paid_on, method='upi',
+        reference=reference, notes='Verified from the intern\'s payment screenshot', recorded_by=request.user)
+    proof.status, proof.payment = 'verified', payment
+    proof.reviewed_by, proof.reviewed_at = request.user, timezone.now()
+    proof.save(update_fields=['status', 'payment', 'reviewed_by', 'reviewed_at'])
+    notify_verified(proof, request)
+    messages.success(request, f'{proof.month:%B %Y}: ₹{amount:.2f}'.replace('.00', '')
+                     + f' verified. Receipt {payment.receipt_number} sent to {employee.full_name} on the portal.')
+    return redirect(reverse('emp_employee_detail', args=[employee.pk]) + f'?receipt={payment.pk}#fees')
+
+
+@login_required
+@require_POST
+def fee_proof_reject(request, proof_id):
+    from .fee_notify import notify_rejected
+    proof = get_object_or_404(FeePaymentProof.objects.select_related('employee'), pk=proof_id)
+    if proof.status == 'pending':
+        proof.status = 'rejected'
+        proof.reject_reason = (request.POST.get('reason') or '').strip()[:300] or 'We could not find this payment.'
+        proof.reviewed_by, proof.reviewed_at = request.user, timezone.now()
+        proof.save(update_fields=['status', 'reject_reason', 'reviewed_by', 'reviewed_at'])
+        notify_rejected(proof)
+        messages.success(request, f'Screenshot rejected. {proof.employee.full_name} has been told why.')
+    return redirect(_back(proof.employee))
+
+
 @login_required
 def fee_overview(request):
     """Every intern on a fee, with this month's status and what is overdue."""
@@ -108,7 +194,8 @@ def fee_overview(request):
         'outstanding': sum((r['s']['outstanding'] for r in rows), Decimal('0')),
         'overdue_people': sum(1 for r in rows if r['s']['overdue_months']),
     }
-    return render(request, 'hr/fee_overview.html', {'rows': rows, 'totals': totals, 'month': month, 'show': show})
+    return render(request, 'hr/fee_overview.html', {'rows': rows, 'totals': totals, 'month': month, 'show': show,
+                                                    'proofs': list(pending_proofs())})
 
 
 # ---------------------------------------------------------------- receipts (public, by token)

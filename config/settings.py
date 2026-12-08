@@ -264,6 +264,7 @@ SOCIAL_AI_MODEL = os.getenv('SOCIAL_AI_MODEL', 'claude-opus-5-5')
 AGREEMENT_AI_MODEL = os.getenv('AGREEMENT_AI_MODEL', 'claude-opus-5-5')
 # HR: drafts the WhatsApp reply to a leave request (HR edits and sends it).
 LEAVE_AI_MODEL = os.getenv('LEAVE_AI_MODEL', 'claude-opus-5-5')
+FEE_PROOF_AI_MODEL = os.getenv('FEE_PROOF_AI_MODEL', 'claude-sonnet-5-5')
 # Staff whose monthly casual leave is used up are shown this number to call instead of applying.
 OFFICE_PHONE = os.getenv('OFFICE_PHONE', '9895663498')
 # Social Hub > Website: ralfiz.com numbers from Google Analytics 4 and Search Console, read by a
