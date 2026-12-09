@@ -1,0 +1,39 @@
+{% extends 'staff/base.html' %}
+
+{% block title %}Courses{% endblock %}
+{% block heading %}Courses{% endblock %}
+
+{% block page_hero %}
+{% include 'staff/_hero.html' with title='Courses' subtitle='Ralfiz Academy courses HR assigned to you. Learn at your own pace.' tagline='Keep learning!' art='check' %}
+{% endblock %}
+
+{% block content %}
+{% if courses %}
+  <div class="sf-list">
+    {% for c in courses %}
+      <a class="sf-item" href="{% if c.started and c.next_lesson and not c.completed %}{% url 'academy:lesson' c.next_lesson.id %}{% else %}{% url 'academy:track' c.track.pk %}{% endif %}">
+        <div class="sf-item-head">
+          <span class="sf-item-title">{{ c.track.name }}</span>
+          {% if c.completed %}<span class="sf-badge sf-badge-ok">Completed</span>{% elif c.started %}<span class="sf-badge sf-badge-info">In progress</span>{% else %}<span class="sf-badge sf-badge-muted">Not started</span>{% endif %}
+        </div>
+        <div class="pp-bar"><span style="width:{{ c.percent }}%"></span></div>
+        <div class="sf-item-meta">
+          {% if c.track.level %}<span>{{ c.track.level }}</span>{% endif %}
+          <span>{{ c.done }} of {{ c.total }} lessons</span>
+          {% if c.best_score is not None %}<span>Best test {{ c.best_score }}</span>{% endif %}
+          {% if c.next_lesson and not c.completed and c.started %}<span>Next: {{ c.next_lesson.num }} {{ c.next_lesson.title }}</span>{% endif %}
+        </div>
+      </a>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="sf-empty">
+    <i class="fas fa-graduation-cap"></i>
+    <p>No courses yet. HR will assign one.</p>
+  </div>
+{% endif %}
+<style>
+.pp-bar{height:6px;border-radius:4px;background:#eef1f6;overflow:hidden;margin:8px 0 6px}
+.pp-bar span{display:block;height:100%;background:var(--sf-teal,#2563eb)}
+</style>
+{% endblock %}

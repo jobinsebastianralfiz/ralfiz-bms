@@ -70,6 +70,7 @@ urlpatterns = [
     path('assessments/<uuid:pk>/autosave/', v.assessment_autosave, name='assessment_autosave'),
     path('assessments/<uuid:pk>/proctor/', v.assessment_proctor, name='assessment_proctor'),
     path('bootcamp/', v.bootcamp_open, name='bootcamp'),
+    path('courses/', v.course_list, name='courses'),
 
     # XP wallet
     path('wallet/', wallet_v.wallet, name='wallet'),

@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+{% block title %}{{ track.name }} - Assign Courses{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{{ track.name }}</h1>
+    <p class="page-subtitle mb-0">{{ track.level }} · {{ lesson_count }} lessons · {{ track.get_category_display }}</p>
+  </div>
+  <div class="page-actions">
+    <a href="{% url 'staff_courses_hr' %}" class="btn btn-ghost"><i class="fas fa-arrow-left"></i> All courses</a>
+    <a href="{% url 'academy:track' track.pk %}" class="btn btn-ghost" target="_blank"><i class="fas fa-eye"></i> Preview course</a>
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header"><h3 class="card-title"><i class="fas fa-user-plus me-2 text-primary"></i> Assign to</h3></div>
+  <div class="card-body">
+    {% if groups %}
+    <form method="post" action="{% url 'staff_course_assign' track.pk %}">
+      {% csrf_token %}
+      {% for key, label, people in groups %}
+      <label class="small d-block mb-2"><input type="checkbox" class="mq-all" data-group="{{ key }}"> <b>All {{ label|lower }}</b> ({{ people|length }})</label>
+      <div class="mq-people mb-3">
+        {% for e in people %}
+        <label class="small"><input type="checkbox" name="employees" value="{{ e.pk }}" class="mq-pick" data-group="{{ key }}"> {{ e.full_name }} <span class="text-muted">{{ e.employee_id }}</span></label>
+        {% endfor %}
+      </div>
+      {% endfor %}
+      <button type="submit" class="btn btn-primary"><i class="fas fa-paper-plane"></i> Assign and notify</button>
+    </form>
+    {% else %}
+    <p class="text-muted mb-0">Everyone active already has this course.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><h3 class="card-title"><i class="fas fa-chart-line"></i> Progress</h3></div>
+  <div class="card-body p-0">
+    {% if enrolled %}
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead><tr><th>Person</th><th>Lessons done</th><th>Best test</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          {% for e, s in enrolled %}
+          <tr>
+            <td>{{ e.full_name }} <span class="small text-muted">{{ e.employee_id }}</span></td>
+            <td>{{ s.done }} / {{ s.total }} <span class="small text-muted">({{ s.percent }}%)</span></td>
+            <td>{% if s.best_score is not None %}{{ s.best_score }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+            <td>{% if s.completed %}<span class="badge bg-success">Completed</span>{% elif s.started %}<span class="badge bg-info">In progress</span>{% else %}<span class="badge bg-light text-dark">Not started</span>{% endif %}</td>
+            <td class="text-end">
+              <form method="post" action="{% url 'staff_course_remove' track.pk e.pk %}" class="d-inline">{% csrf_token %}
+                <button class="btn btn-sm btn-ghost text-danger" title="Remove this course for {{ e.full_name }}"><i class="fas fa-user-minus"></i></button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="text-center text-muted" style="padding:32px">Not assigned to anyone yet.</div>
+    {% endif %}
+  </div>
+</div>
+
+<style>
+.mq-people{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;max-height:220px;overflow:auto}
+</style>
+<script>
+document.querySelectorAll('.mq-all').forEach(function (all) {
+  all.addEventListener('change', function () {
+    document.querySelectorAll('.mq-pick[data-group="' + all.dataset.group + '"]').forEach(function (c) { c.checked = all.checked; });
+  });
+});
+</script>
+{% endblock %}

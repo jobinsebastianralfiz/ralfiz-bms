@@ -27,6 +27,8 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
+from academy import staff_courses
+from academy.models import Enrollment
 from . import bootcamp, work_calendar
 from .leave_rules import year_days_used
 from .models import (
@@ -209,6 +211,8 @@ def _base_context(request, active_nav=''):
                             or InternAssessment.objects.filter(employee=employee).exists()),
         'is_project_student': is_project_student(employee),
         'has_practice': employee.practice_assignments.exists(),
+        'has_courses': Enrollment.objects.filter(student__user=employee.user, student__status='active',
+                                                 track__is_published=True).exists(),
     }
 
 
@@ -300,6 +304,10 @@ def dashboard(request):
         'bootcamp': (bootcamp.dashboard_summary(employee)
                      if is_intern(employee) and not is_project_student(employee) else None),
         'academic_project': project_for(employee),
+        # Academy courses HR assigned; the bootcamp has its own card for interns.
+        'my_courses': [c for c in staff_courses.tracks_for(employee)
+                       if not c['completed'] and not (c['track'].pk == bootcamp.TRACK_ID and is_intern(employee)
+                                                      and not is_project_student(employee))][:3],
         'wallet': _wallet_card(employee),
         'days_present': month_attendance.exclude(status='absent').count(),
         'todays_report': DailyReport.objects.filter(employee=employee, date=today).first(),
@@ -1284,6 +1292,15 @@ def bootcamp_open(request):
     if lesson_id and track.lessons.filter(pk=lesson_id).exists():
         return redirect('academy:lesson', lesson_id=lesson_id)
     return redirect('academy:track', track_id=track.id)
+
+
+# --- Academy courses assigned by HR ----------------------------------------
+
+@staff_required
+def course_list(request):
+    ctx = _base_context(request, 'courses')
+    ctx['courses'] = staff_courses.tracks_for(request.employee)
+    return render(request, 'staff/course_list.html', ctx)
 
 
 # --- Classes & assessments -------------------------------------------------

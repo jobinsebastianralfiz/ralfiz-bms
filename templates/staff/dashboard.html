@@ -68,6 +68,21 @@
       {% endfor %}
     </div>
     {% endif %}
+    {% if my_courses %}
+    <h2 class="sd-h2">Courses <a href="{% url 'staff:courses' %}">All courses</a></h2>
+    <div class="sd-tasks sd-tests">
+      {% for c in my_courses %}
+      <a class="sd-test" href="{% if c.started and c.next_lesson %}{% url 'academy:lesson' c.next_lesson.id %}{% else %}{% url 'academy:track' c.track.pk %}{% endif %}">
+        <span class="sd-test-ico"><i class="fas fa-graduation-cap"></i></span>
+        <span class="sd-task-body">
+          <strong>{{ c.track.name }}</strong>
+          <span>{% if c.started %}{{ c.done }} of {{ c.total }} lessons done{% if c.done == c.total %} · take the test{% endif %}{% else %}{{ c.total }} lessons · not started{% endif %}</span>
+        </span>
+        <span class="sd-test-go">{% if c.started %}Continue{% else %}Start{% endif %} <i class="fas fa-arrow-right"></i></span>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
     {% if practice_open %}
     <h2 class="sd-h2">Practice <a href="{% url 'staff:practice_list' %}">All practice</a></h2>
     <div class="sd-tasks sd-tests">

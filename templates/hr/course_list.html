@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% block title %}Assign Courses - Ralfiz BMS{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Assign Courses</h1>
+    <p class="page-subtitle mb-0">Give Ralfiz Academy courses to interns, project students and employees. They learn at Academy with their staff login and see the course under <b>Courses</b> on their staff portal.</p>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead><tr><th>Course</th><th>Type</th><th>Lessons</th><th>Staff assigned</th><th></th></tr></thead>
+        <tbody>
+          {% for t in tracks %}
+          <tr>
+            <td><a href="{% url 'staff_course' t.pk %}" class="fw-medium">{{ t.name }}</a><div class="small text-muted">{{ t.level }}</div></td>
+            <td class="small">{{ t.get_category_display }}</td>
+            <td>{{ t.lesson_count }}</td>
+            <td>{{ t.staff }}</td>
+            <td class="text-end"><a href="{% url 'staff_course' t.pk %}" class="btn btn-sm btn-primary"><i class="fas fa-user-plus"></i> Assign</a></td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="text-center text-muted" style="padding:32px">No published courses.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
