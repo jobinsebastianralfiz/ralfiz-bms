@@ -540,3 +540,34 @@ class GuideTests(FlowBase):
         self.assertEqual(t['todo'][0]['signature'], 'def total(self, qty: int) -> int')
         self.assertEqual(t['todo'][0]['doc'], 'Sum it.')
         self.assertTrue(t['todo'][1]['signature'].startswith('@app.get'))
+
+
+class SimpleWordsTests(FlowBase):
+    def test_known_slugs_have_text_and_lists_render(self):
+        from . import simple_words
+        for slug in simple_words.SIMPLE:
+            html = services.readme_html(simple_words.for_project(slug, 'm.py'))
+            self.assertIn('<ol>', html, slug)
+            self.assertIn('Start here', html, slug)
+
+    def test_readme_section_wins_and_is_left_out_of_the_brief(self):
+        readme = '# T\n\n## In simple words\nA calculator.\n\n## Scoring\n70%\n'
+        self.assertEqual(services.simple_from_readme(readme), 'A calculator.')
+        from types import SimpleNamespace
+        self.assertNotIn('A calculator', services.brief_md(SimpleNamespace(readme_md=readme, module='m.py')))
+
+    def test_hr_edits_and_intern_sees_it_first(self):
+        self.client.force_login(self.admin)
+        self.client.post(reverse('practice_simple', args=[self.project.pk]), {'simple_md': 'Adds **two** numbers.'})
+        self.project.refresh_from_db()
+        self.assertEqual(self.project.simple_md, 'Adds **two** numbers.')
+        self.client.force_login(self.user)
+        page = self.client.get(reverse('staff:practice_detail', args=[self.a.pk])).content.decode()
+        self.assertIn('Adds <strong>two</strong> numbers.', page)
+        self.assertLess(page.index('In simple words'), page.index('How it works'))
+
+    def test_intern_cannot_edit(self):
+        self.client.force_login(self.user)
+        self.client.post(reverse('practice_simple', args=[self.project.pk]), {'simple_md': 'hacked'})
+        self.project.refresh_from_db()
+        self.assertNotEqual(self.project.simple_md, 'hacked')

@@ -71,6 +71,7 @@ def project_detail(request, pk):
     newer = PracticeProject.objects.filter(slug=p.slug, version__gt=p.version).order_by('-version').first()
     return render(request, 'hr/practice_detail.html', {
         'p': p, 'given': given, 'readme': services.readme_html(p.readme_md), 'newer': newer,
+        'simple': services.readme_html(p.simple_md),
         'available_interns': [e for e in people if e.pk not in have and _is_intern(e)],
         'available_staff': [e for e in people if e.pk not in have and not _is_intern(e)],
         'mentors': [e for e in people if not _is_intern(e)],
@@ -103,6 +104,17 @@ def project_toggle(request, pk):
     p.is_active = not p.is_active
     p.save(update_fields=['is_active', 'updated_at'])
     messages.success(request, f'"{p.title}" is {"shown" if p.is_active else "hidden"} in the upload list.')
+    return redirect('practice_detail', pk=pk)
+
+
+@enrolment_admin
+@require_POST
+def project_simple(request, pk):
+    """Edit the plain-language "In simple words" text interns see first."""
+    p = get_object_or_404(PracticeProject, pk=pk)
+    p.simple_md = (request.POST.get('simple_md') or '').strip()[:20000]
+    p.save(update_fields=['simple_md', 'updated_at'])
+    messages.success(request, 'Saved. Interns with this project see the new text now.')
     return redirect('practice_detail', pk=pk)
 
 

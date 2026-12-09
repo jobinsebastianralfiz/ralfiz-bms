@@ -23,6 +23,8 @@ class PracticeProject(models.Model):
     estimated_hours = models.CharField(max_length=20, blank=True)
     module = models.CharField(max_length=100, help_text='File the intern submits, e.g. invoice.py')
     readme_md = models.TextField()
+    # Plain-language explanation shown at the top of the intern's page (README section or HR-written).
+    simple_md = models.TextField(blank=True)
     manifest = models.JSONField()
     # Full upload, including solution/. HR download only.
     package_zip = models.BinaryField()

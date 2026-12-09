@@ -77,6 +77,7 @@ def practice_detail(request, pk):
         'readme': services.readme_html(services.brief_md(a.project)),
         'steps': _steps(a, subs),
         'task': services.task_spec(a.project),
+        'simple': services.readme_html(a.project.simple_md),
         'checking': bool(latest and latest.status == 'queued'),
         'can_check': a.status != 'approved' and a.attempts_left > 0 and bool(a.starter_sha),
         # Nothing to check until they have repo access: hide the button before then.

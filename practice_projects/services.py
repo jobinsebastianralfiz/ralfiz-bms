@@ -19,6 +19,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from . import github as gh
+from . import simple_words
 from .models import PracticeAssignment, PracticeProject, PracticeSubmission
 
 log = logging.getLogger(__name__)
@@ -146,7 +147,8 @@ def import_package(data, user=None):
     p = PracticeProject(
         slug=m['slug'], title=str(m['title'])[:200], level=str(m.get('level', ''))[:40],
         estimated_hours=str(m.get('estimated_hours', ''))[:20], module=m['module'],
-        readme_md=readme, manifest=m, package_zip=data,
+        readme_md=readme, simple_md=simple_from_readme(readme) or simple_words.for_project(m['slug'], m['module']),
+        manifest=m, package_zip=data,
         starter_zip=starter_zip(zf, m), expected_tests=expected,
         pass_percentage=m['pass_percentage'], max_attempts=m['max_attempts'],
         timeout_seconds=m['timeout_seconds'],
@@ -212,6 +214,15 @@ def task_spec(project):
     return {'todo': todo, 'given': given}
 
 
+SIMPLE_RE = re.compile(r'(?ms)^## In simple words\s*\n(.*?)(?=^## |\Z)')
+
+
+def simple_from_readme(readme):
+    """The README's "## In simple words" section, if it has one."""
+    m = SIMPLE_RE.search(readme or '')
+    return m.group(1).strip() if m else ''
+
+
 def brief_md(project):
     """The README as the intern's practice page shows it.
 
@@ -220,7 +231,7 @@ def brief_md(project):
     kit's old folder layout (starter/<module>) are given as they are in the repo.
     """
     text = (project.readme_md or '').replace(f'starter/{project.module}', project.module)
-    return re.sub(r'(?ms)^## (?:Run the tests|Submit)\b.*?(?=^## |\Z)', '', text)
+    return re.sub(r'(?ms)^## (?:Run the tests|Submit|In simple words)\b.*?(?=^## |\Z)', '', text)
 
 
 # --- Assigning + GitHub repos ---------------------------------------------
