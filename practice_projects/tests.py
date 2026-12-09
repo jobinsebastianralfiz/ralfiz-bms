@@ -510,3 +510,12 @@ class GuideTests(FlowBase):
         self.assertNotIn('apps/01', md)
         self.assertNotIn('push it', md)
         self.assertIn('## Scoring', md)
+
+    def test_check_button_hidden_until_github_username(self):
+        self.client.force_login(self.user)
+        url = reverse('staff:practice_detail', args=[self.a.pk])
+        self.assertContains(self.client.get(url), 'fa-github"></i> Check my latest push')
+        Employee.objects.filter(pk=self.intern.pk).update(github_username='')
+        page = self.client.get(url)
+        self.assertNotContains(page, 'fa-github"></i> Check my latest push')
+        self.assertContains(page, 'Save your GitHub username in step 1 first')

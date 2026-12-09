@@ -95,6 +95,8 @@ git push</pre>
   {% if checking %}
     <div id="ppChecking" data-url="{% url 'staff:practice_status' a.pk %}"><i class="fas fa-spinner fa-spin"></i> GitHub is running the tests on your push… usually about a minute.</div>
     {% if latest.run_url %}<p style="font-size:12.5px;margin:6px 0 0"><a href="{{ latest.run_url }}" target="_blank" rel="noopener" style="color:var(--sf-teal)">Watch it on GitHub</a></p>{% endif %}
+  {% elif needs_github and can_check %}
+    <p style="margin:0;color:var(--sf-muted,#6b7280)"><i class="fas fa-lock"></i> Save your GitHub username in step 1 first. Once you have accepted the invite, written your code and pushed it, the check button appears here.</p>
   {% elif can_check %}
     <form method="post" action="{% url 'staff:practice_check' a.pk %}">
       {% csrf_token %}

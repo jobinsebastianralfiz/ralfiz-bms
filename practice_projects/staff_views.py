@@ -78,6 +78,8 @@ def practice_detail(request, pk):
         'steps': _steps(a, subs),
         'checking': bool(latest and latest.status == 'queued'),
         'can_check': a.status != 'approved' and a.attempts_left > 0 and bool(a.starter_sha),
+        # Nothing to check until they have repo access: hide the button before then.
+        'needs_github': not (a.assignee.github_username and a.github_invited),
         'rejected': bool(latest and any(f.startswith(('The test report does not', 'Push changed'))
                                         for f in latest.flags or [])),
     })
