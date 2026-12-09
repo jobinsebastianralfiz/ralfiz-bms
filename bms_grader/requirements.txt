@@ -1,0 +1,6 @@
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-multipart>=0.0.9
+# libraries the project tests need (keep in sync with manifest "requirements")
+pytest>=8.0
+httpx>=0.27

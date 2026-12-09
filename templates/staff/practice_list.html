@@ -1,0 +1,39 @@
+{% extends 'staff/base.html' %}
+
+{% block title %}Practice{% endblock %}
+{% block heading %}Practice{% endblock %}
+
+{% block page_hero %}
+{% include 'staff/_hero.html' with title='Practice' subtitle='Coding exercises to sharpen your skills. Not client work.' tagline='Keep going!' art='check' %}
+{% endblock %}
+
+{% block content %}
+{% if rows %}
+  <div class="sf-list">
+    {% for a in rows %}
+      <a class="sf-item" href="{% url 'staff:practice_detail' a.pk %}">
+        <div class="sf-item-head">
+          <span class="sf-item-title">{{ a.project.title }}</span>
+          {% include 'staff/_practice_badge.html' %}
+        </div>
+        <div class="pp-bar"><span style="width:{{ a.best_percentage|floatformat:0 }}%"></span></div>
+        <div class="sf-item-meta">
+          {% if a.project.level %}<span>{{ a.project.level }}</span>{% endif %}
+          <span>Best {{ a.best_percentage }}%</span>
+          <span>{{ a.attempts_left }} attempt{{ a.attempts_left|pluralize }} left</span>
+          {% if a.due_date %}<span{% if a.due_date < today and a.status != 'approved' %} class="mq-late"{% endif %}><i class="fas fa-calendar"></i> by {{ a.due_date|date:"d M" }}</span>{% endif %}
+        </div>
+      </a>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="sf-empty">
+    <i class="fas fa-dumbbell"></i>
+    <p>No practice projects yet. Your mentor will give you one.</p>
+  </div>
+{% endif %}
+<style>
+.pp-bar{height:6px;border-radius:4px;background:#eef1f6;overflow:hidden;margin:8px 0 6px}
+.pp-bar span{display:block;height:100%;background:var(--sf-teal,#2563eb)}
+</style>
+{% endblock %}

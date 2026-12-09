@@ -208,6 +208,7 @@ def _base_context(request, active_nav=''):
         'has_assessments': ((is_intern(employee) and not is_project_student(employee))
                             or InternAssessment.objects.filter(employee=employee).exists()),
         'is_project_student': is_project_student(employee),
+        'has_practice': employee.practice_assignments.exists(),
     }
 
 

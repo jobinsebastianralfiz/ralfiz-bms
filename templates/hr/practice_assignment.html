@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+{% block title %}{{ a.assignee.full_name }} · {{ a.project.title }} - Practice Projects{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{{ a.assignee.full_name }} <span class="badge bg-info">Practice</span></h1>
+    <p class="page-subtitle mb-0">{{ a.project.title }} (v{{ a.project.version }}) ·
+      {% include 'hr/_practice_status.html' with status=a.status label=a.get_status_display %} ·
+      best {{ a.best_percentage }}% · {{ a.attempts_used }} of {{ a.max_attempts }} attempts used
+      {% if a.due_date %} · due {{ a.due_date|date:"d M Y" }}{% endif %}
+      {% if a.final_score is not None %} · <b>final {{ a.final_score }}</b>{% endif %}</p>
+  </div>
+  <div class="page-actions">
+    <a href="{% url 'practice_detail' a.project.pk %}" class="btn btn-ghost"><i class="fas fa-arrow-left"></i> {{ a.project.title }}</a>
+  </div>
+</div>
+
+<div class="pp-grid">
+  <div>
+    {% if s %}
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h3 class="card-title mb-0"><i class="fas fa-code"></i> Attempt {{ s.attempt_no }} · <code>{{ a.project.module }}</code></h3>
+        <span class="text-sm text-muted">{{ s.submitted_at|date:"d M Y, H:i" }}</span>
+      </div>
+      {% if s.flags %}
+      <div class="alert alert-warning m-3 mb-0 small">
+        <b><i class="fas fa-triangle-exclamation"></i> Check this code by eye.</b> {% for f in s.flags %}{{ f|capfirst }}{% if not f|slice:"-1:" == "." %}.{% endif %} {% endfor %}
+        The auto-score runs inside the same process as the tests, so code like this can fake a pass.
+      </div>
+      {% endif %}
+      <div class="card-body p-0"><div class="pp-code">{% for line in code_lines %}<div class="pp-ln"><span>{{ forloop.counter }}</span><code>{{ line }}</code></div>{% endfor %}</div></div>
+    </div>
+    {% else %}
+    <div class="card mb-3"><div class="card-body text-muted">Nothing submitted yet.</div></div>
+    {% endif %}
+  </div>
+
+  <div>
+    {% if s %}
+    <div class="card mb-3">
+      <div class="card-header"><h3 class="card-title">Test results</h3></div>
+      <div class="card-body">
+        {% if s.status == 'done' %}
+          <div class="mb-2"><b>{{ s.passed }} of {{ s.total }}</b> passed · {{ s.percentage }}%
+            {% if s.percentage >= a.project.pass_percentage %}<span class="badge bg-success">PASS</span>{% else %}<span class="badge bg-danger">FAIL</span>{% endif %}</div>
+          {% if rejected %}<p class="small text-danger mb-2">The grader's report did not match this project's tests, so it was ignored and scored 0. Read the code.</p>{% else %}
+          <ul class="pp-tests">
+            {% for t in tests %}<li>{% if t.passed %}✅{% else %}❌{% endif %} {{ t.name }}{% if t.message %}<div class="text-muted ms-4">{{ t.message }}</div>{% endif %}</li>{% endfor %}
+          </ul>{% endif %}
+          {% if s.result.log %}<details><summary class="small">Full log</summary><pre class="small pp-log">{{ s.result.log }}</pre></details>{% endif %}
+        {% elif s.status == 'error' %}
+          <div class="text-danger small">Could not be checked: {{ s.error }}</div>
+        {% else %}
+          <div class="text-muted small"><i class="fas fa-spinner fa-spin"></i> Waiting for the grader{% if s.error %} (last try failed: {{ s.error|truncatechars:120 }}){% endif %}.</div>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="card mb-3">
+      <div class="card-header"><h3 class="card-title">Mentor review</h3></div>
+      <div class="card-body">
+        {% if a.reviewed_at %}<p class="small text-muted">Last reviewed {{ a.reviewed_at|date:"d M Y, H:i" }}.</p>{% endif %}
+        <form method="post">
+          {% csrf_token %}
+          <label class="form-label small mb-1">Code quality score (0-10)</label>
+          <input type="number" min="0" max="10" name="mentor_score" value="{{ a.mentor_score|default_if_none:'' }}" class="form-control form-control-sm mb-2">
+          <label class="form-label small mb-1">Feedback for the intern</label>
+          <textarea name="feedback" rows="4" class="form-control form-control-sm mb-2">{{ a.mentor_feedback }}</textarea>
+          <label class="form-label small mb-1">Extra attempts (only with Needs changes)</label>
+          <input type="number" min="0" max="20" name="extra_attempts" value="0" class="form-control form-control-sm mb-3" style="width:110px">
+          <div class="d-flex gap-2">
+            <button name="decision" value="approve" class="btn btn-sm btn-success"{% if not subs %} disabled{% endif %}><i class="fas fa-check"></i> Approve{% if a.xp_reward %} (+{{ a.xp_reward }} XP){% endif %}</button>
+            <button name="decision" value="changes" class="btn btn-sm btn-warning"{% if not subs %} disabled{% endif %}><i class="fas fa-rotate-left"></i> Needs changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    {% if subs %}
+    <div class="card">
+      <div class="card-header"><h3 class="card-title">Attempts</h3></div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0">
+          {% for x in subs %}
+          <tr{% if x.pk == s.pk %} class="table-active"{% endif %}>
+            <td><a href="?attempt={{ x.attempt_no }}">#{{ x.attempt_no }}</a>{% if x.flags %} <i class="fas fa-triangle-exclamation text-warning" title="Check by eye"></i>{% endif %}</td>
+            <td class="text-sm">{{ x.submitted_at|date:"d M, H:i" }}</td>
+            <td class="text-sm">{% if x.status == 'done' %}{{ x.passed }}/{{ x.total }} · {{ x.percentage }}%{% else %}{{ x.get_status_display }}{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </table>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<style>
+.pp-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(300px,1fr);gap:16px;align-items:start}
+@media (max-width:1100px){.pp-grid{grid-template-columns:1fr}}
+.pp-tests{list-style:none;padding:0;margin:0 0 8px;font-size:13px}.pp-tests li{padding:2px 0}
+.pp-code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;background:#fbfcfe;max-height:70vh;overflow:auto;padding:8px 0}
+.pp-ln{display:flex;white-space:pre}.pp-ln span{flex:0 0 44px;text-align:right;padding-right:12px;color:#a0a7b8;user-select:none}
+.pp-ln code{color:#1f2937;background:none;padding:0;font-size:inherit}
+.pp-log{background:#0f172a;color:#e2e8f0;padding:10px;border-radius:6px;max-height:320px;overflow:auto;white-space:pre-wrap}
+</style>
+{% endblock %}

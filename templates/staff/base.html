@@ -65,6 +65,7 @@
     {% endif %}
     {% endif %}
     {% if has_assessments %}<a href="{% url 'staff:assessment_list' %}" class="{% if active_nav == 'assessments' %}active{% endif %}"><i class="fas fa-file-pen"></i> Assessments</a>{% endif %}
+    {% if has_practice %}<a href="{% url 'staff:practice_list' %}" class="{% if active_nav == 'practice' %}active{% endif %}"><i class="fas fa-dumbbell"></i> Practice</a>{% endif %}
     {% if has_wallet and not is_project_student %}<a href="{% url 'staff:wallet' %}" class="{% if active_nav == 'wallet' %}active{% endif %}"><i class="fas fa-wallet"></i> XP Wallet</a>{% endif %}
     <a href="{% url 'staff:notification_list' %}" class="{% if active_nav == 'notifications' %}active{% endif %}"><i class="fas fa-bell"></i> Notifications{% if unread_count %}<span class="sv-count">{{ unread_count }}</span>{% endif %}</a>
     <hr>
@@ -184,6 +185,7 @@
       {% endif %}
     {% endif %}
     {% if has_assessments %}<a href="{% url 'staff:assessment_list' %}"><i class="fas fa-file-pen"></i> Assessments</a>{% endif %}
+    {% if has_practice %}<a href="{% url 'staff:practice_list' %}"><i class="fas fa-dumbbell"></i> Practice</a>{% endif %}
     {% if has_projects and not is_project_student %}<a href="{% url 'staff:project_list' %}"><i class="fas fa-table-columns"></i> Projects</a>{% endif %}
     <a href="{% url 'staff:daily_report' %}"><i class="fas fa-pen-to-square"></i> Daily updates</a>
     <a href="{% url 'notes_home' %}"><i class="fas fa-book-open"></i> Notes</a>

@@ -46,6 +46,7 @@ urlpatterns = [
     path('offer/', include('employees.offer_urls')),
     path('resign/', include('employees.resignation_urls')),
     path('hr/xp/', include('wallet.urls')),
+    path('hr/practice-projects/', include('practice_projects.urls')),
     path('academy/', include('academy.urls')),
     path('notes/', include('notes.site_urls')),
     path('book-demo/', website_book_demo, name='book_demo'),

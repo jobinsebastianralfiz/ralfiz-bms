@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+{% block title %}{{ p.title }} - Practice Projects{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{{ p.title }} <span class="badge bg-light text-dark">v{{ p.version }}</span> <span class="badge bg-info">Practice</span></h1>
+    <p class="page-subtitle mb-0">{{ p.level|default:"" }}{% if p.estimated_hours %} · {{ p.estimated_hours }} hours{% endif %} · submit <code>{{ p.module }}</code> · {{ p.expected_tests|length }} tests · pass at {{ p.pass_percentage }}% · {{ p.max_attempts }} attempts · {{ p.timeout_seconds }} s limit</p>
+  </div>
+  <div class="page-actions">
+    <a href="{% url 'practice_list' %}" class="btn btn-ghost"><i class="fas fa-arrow-left"></i> All practice projects</a>
+    <a href="{% url 'practice_starter' p.pk %}" class="btn btn-ghost"><i class="fas fa-download"></i> Starter</a>
+    <a href="{% url 'practice_package' p.pk %}" class="btn btn-ghost"><i class="fas fa-lock"></i> Full package{% if p.has_solution %} (with solution){% endif %}</a>
+    <form method="post" action="{% url 'practice_toggle' p.pk %}" class="d-inline">{% csrf_token %}
+      <button class="btn btn-ghost">{% if p.is_active %}<i class="fas fa-eye-slash"></i> Hide{% else %}<i class="fas fa-eye"></i> Show{% endif %}</button>
+    </form>
+  </div>
+</div>
+
+{% if newer %}
+<div class="alert alert-warning">A newer version exists: <a href="{% url 'practice_detail' newer.pk %}">v{{ newer.version }}</a>. Give that one to new people.</div>
+{% endif %}
+
+<div class="card mb-4">
+  <div class="card-header"><h3 class="card-title"><i class="fas fa-user-graduate me-2 text-primary"></i> Give to interns</h3></div>
+  <div class="card-body">
+    {% if available_interns or available_staff %}
+    <form method="post" action="{% url 'practice_assign' p.pk %}">
+      {% csrf_token %}
+      {% if available_interns %}
+      <label class="small d-block mb-2"><input type="checkbox" class="mq-all" data-group="intern"> <b>All interns</b> ({{ available_interns|length }})</label>
+      <div class="mq-people mb-3">
+        {% for e in available_interns %}
+        <label class="small"><input type="checkbox" name="employees" value="{{ e.pk }}" class="mq-pick" data-group="intern"> {{ e.full_name }} <span class="text-muted">{{ e.employee_id }}</span></label>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% if available_staff %}
+      <details class="mb-3"><summary class="small">Employees ({{ available_staff|length }})</summary>
+      <div class="mq-people mt-2">
+        {% for e in available_staff %}
+        <label class="small"><input type="checkbox" name="employees" value="{{ e.pk }}" class="mq-pick" data-group="staff"> {{ e.full_name }} <span class="text-muted">{{ e.designation|default:e.employee_id }}</span></label>
+        {% endfor %}
+      </div></details>
+      {% endif %}
+      <div class="d-flex gap-2 align-items-end flex-wrap">
+        <div>
+          <label class="form-label small mb-1">Mentor (reviews the code)</label>
+          <select name="mentor" class="form-select form-select-sm">
+            <option value="">— none —</option>
+            {% for m in mentors %}<option value="{{ m.pk }}">{{ m.full_name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="form-label small mb-1">Due date</label>
+          <input type="date" name="due_date" class="form-control form-control-sm">
+        </div>
+        <div>
+          <label class="form-label small mb-1">XP on approval</label>
+          <input type="number" min="0" name="xp_reward" value="0" class="form-control form-control-sm" style="width:110px">
+        </div>
+        <button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-paper-plane"></i> Give project</button>
+      </div>
+    </form>
+    {% else %}
+    <p class="text-muted mb-0">Everyone active already has this project.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header"><h3 class="card-title"><i class="fas fa-list-check"></i> Progress</h3></div>
+  <div class="card-body p-0">
+    {% if given %}
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead><tr><th>Intern</th><th>Status</th><th>Best</th><th>Attempts</th><th>Mentor</th><th>Due</th><th>Final</th><th></th></tr></thead>
+        <tbody>
+          {% for a in given %}
+          <tr>
+            <td class="fw-medium">{{ a.assignee.full_name }}</td>
+            <td>{% include 'hr/_practice_status.html' with status=a.status label=a.get_status_display %}</td>
+            <td>{{ a.best_percentage }}%</td>
+            <td>{{ a.attempts_used }} / {{ a.max_attempts }}</td>
+            <td class="text-sm">{{ a.mentor.full_name|default:"—" }}</td>
+            <td class="text-sm">{{ a.due_date|date:"d M"|default:"—" }}</td>
+            <td>{% if a.final_score is not None %}{{ a.final_score }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+            <td class="text-end"><a href="{% url 'practice_assignment' a.pk %}" class="btn btn-sm btn-ghost">{% if a.status == 'passed' %}Review{% else %}Open{% endif %}</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="text-center text-muted" style="padding: 32px;">Not given to anyone yet.</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><h3 class="card-title"><i class="fas fa-book-open"></i> Brief (README)</h3></div>
+  <div class="card-body pp-readme">{{ readme|safe }}</div>
+</div>
+
+<style>
+.mq-people{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;max-height:220px;overflow:auto}
+.pp-readme pre{background:var(--bg-secondary,#f6f7fb);padding:12px;border-radius:8px;overflow:auto}
+.pp-readme table{border-collapse:collapse}.pp-readme td,.pp-readme th{border:1px solid #e3e6ef;padding:4px 8px}
+</style>
+<script>
+document.querySelectorAll('.mq-all').forEach(function (all) {
+  all.addEventListener('change', function () {
+    document.querySelectorAll('.mq-pick[data-group="' + all.dataset.group + '"]').forEach(function (c) { c.checked = all.checked; });
+  });
+});
+</script>
+{% endblock %}

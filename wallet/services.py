@@ -146,7 +146,8 @@ def _rs(xp, settings):
 # --- Automatic pending XP from finished work ------------------------------------
 
 SOURCE_KINDS = {'employees.workassignment': 'work', 'uat.uatplan': 'uat',
-                'employees.internassessment': 'assessment', 'crm.lead': 'lead'}
+                'employees.internassessment': 'assessment', 'crm.lead': 'lead',
+                'practice_projects.practiceassignment': 'practice'}
 
 
 def _source_rows(employee, obj):

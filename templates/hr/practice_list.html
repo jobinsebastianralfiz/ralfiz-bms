@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+{% block title %}Practice Projects - Ralfiz BMS{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Practice Projects</h1>
+    <p class="page-subtitle mb-0">Coding exercises for intern training, marked automatically by running the project's tests, then reviewed by a mentor. <b>These are not client projects</b> and never appear with them.</p>
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header"><h3 class="card-title"><i class="fas fa-upload me-2 text-primary"></i> Upload a practice project</h3></div>
+  <div class="card-body">
+    <form method="post" enctype="multipart/form-data" class="row g-2 align-items-end">
+      {% csrf_token %}
+      <div class="col-12 col-md-9">
+        <label class="form-label small mb-1">Package .zip * (5 MB max)</label>
+        <input type="file" name="file" accept=".zip,application/zip" class="form-control form-control-sm" required>
+      </div>
+      <div class="col-12 col-md-3">
+        <button type="submit" class="btn btn-sm btn-primary w-100"><i class="fas fa-upload"></i> Upload</button>
+      </div>
+    </form>
+    <details class="mt-3">
+      <summary class="small fw-medium" style="cursor:pointer">Package format</summary>
+      <pre class="small mt-2 mb-2" style="background:var(--bg-secondary, #f6f7fb);padding:12px;border-radius:8px">manifest.json        required: slug, title, module (+ level, estimated_hours, pass_percentage, timeout_seconds, max_attempts, requirements)
+README.md            required: the brief the intern reads
+starter/&lt;module&gt;     required: what the intern downloads and fills in
+tests/test_*.py      required: the grading tests (interns get these too)
+solution/&lt;module&gt;    optional: only you can download it; never sent to interns or the grader</pre>
+      <p class="small text-muted mb-0">Uploading the same <code>slug</code> again makes a new version. People who already have the old version keep it.
+        If a project needs a library other than pytest/fastapi/httpx, add it to the grader service first.</p>
+    </details>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h3 class="card-title"><i class="fas fa-dumbbell"></i> Practice projects</h3>
+    <a href="?{% if not show_old %}all=1{% endif %}" class="btn btn-sm btn-ghost">{% if show_old %}Hide old versions{% else %}Show old versions{% endif %}</a>
+  </div>
+  <div class="card-body p-0">
+    {% if projects %}
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead><tr><th>Project</th><th>Level</th><th>Tests</th><th>Given</th><th>Passed</th><th>Approved</th><th></th></tr></thead>
+        <tbody>
+          {% for p in projects %}
+          <tr>
+            <td>
+              <a href="{% url 'practice_detail' p.pk %}" class="fw-medium">{{ p.title }}</a>
+              <span class="badge bg-light text-dark ms-1">v{{ p.version }}</span>
+              {% if not p.is_active %}<span class="badge bg-secondary ms-1">Hidden</span>{% endif %}
+              <div class="text-sm text-muted">Submit <code>{{ p.module }}</code>{% if p.estimated_hours %} · {{ p.estimated_hours }} h{% endif %}</div>
+            </td>
+            <td class="text-sm">{{ p.level|default:"—" }}</td>
+            <td>{{ p.expected_tests|length }}</td>
+            <td>{{ p.given }}</td>
+            <td>{{ p.passed }}</td>
+            <td>{{ p.approved }}</td>
+            <td class="text-end"><a href="{% url 'practice_detail' p.pk %}" class="btn btn-sm btn-ghost">{% if p.given %}Progress{% else %}Give to interns{% endif %}</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="text-center text-muted" style="padding: 48px;">
+      <i class="fas fa-dumbbell fa-2x mb-3 d-block"></i>
+      No practice projects yet. Upload a package zip above.
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

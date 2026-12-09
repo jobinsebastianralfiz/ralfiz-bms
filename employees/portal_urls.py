@@ -1,6 +1,7 @@
 """URLs for the staff portal (interns & employees) at /staff/."""
 from django.urls import path
 
+from practice_projects import staff_views as practice_v
 from uat import staff_views as uat_v
 from wallet import staff_views as wallet_v
 
@@ -44,6 +45,12 @@ urlpatterns = [
     path('tasks/<uuid:pk>/checklist/<uuid:item_id>/', v.checklist_toggle, name='checklist_toggle'),
     path('tasks/<uuid:pk>/', v.board_task_detail, name='board_task_detail'),
     path('tasks/<uuid:pk>/update/', v.board_task_update, name='board_task_update'),
+
+    # Practice projects (intern training; NOT the client project boards above)
+    path('practice/', practice_v.practice_list, name='practice_list'),
+    path('practice/<uuid:pk>/', practice_v.practice_detail, name='practice_detail'),
+    path('practice/<uuid:pk>/starter.zip', practice_v.practice_starter, name='practice_starter'),
+    path('practice/<uuid:pk>/status/', practice_v.practice_status, name='practice_status'),
 
     # UAT testing
     path('uat/', uat_v.uat_home, name='uat_home'),

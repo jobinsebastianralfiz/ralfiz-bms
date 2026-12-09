@@ -61,6 +61,7 @@ INSTALLED_APPS = [
     'doc_templates',
     'wallet',
     'bizpartners',
+    'practice_projects',
 ]
 
 MIDDLEWARE = [
@@ -255,6 +256,12 @@ YOUTUBE_API_KEY = os.getenv('YOUTUBE_API_KEY', '')
 
 # PULSE command center
 ANTHROPIC_API_KEY = os.getenv('ANTHROPIC_API_KEY', '')
+
+# Practice projects: the separate grader service that runs intern code
+# (bms_grader/). The worker (manage.py run_practice_grader) calls it.
+GRADER_URL = os.getenv('GRADER_URL', '')
+GRADER_TOKEN = os.getenv('GRADER_TOKEN', '')
+PRACTICE_AUTO_WEIGHT = 0.7  # final score = 70% auto tests + 30% mentor score
 # Optional Fernet key for encrypted credential fields (core/fields.py); a key derived
 # from SECRET_KEY is always tried too, so setting this later does not lose data.
 CREDENTIAL_ENCRYPTION_KEY = os.getenv('CREDENTIAL_ENCRYPTION_KEY', '')

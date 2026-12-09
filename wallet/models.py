@@ -97,7 +97,8 @@ class XPEntry(models.Model):
                     ('reversal', 'Reversal')]
     STATUS_CHOICES = [('pending', 'Pending'), ('approved', 'Approved'), ('rejected', 'Rejected')]
     SOURCE_CHOICES = [('work', 'Work assignment'), ('uat', 'UAT plan'), ('assessment', 'Assessment'),
-                      ('lead', 'CRM lead'), ('manual', 'Manual'), ('payout', 'Payout')]
+                      ('lead', 'CRM lead'), ('practice', 'Practice project'), ('manual', 'Manual'),
+                      ('payout', 'Payout')]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     employee = models.ForeignKey('employees.Employee', on_delete=models.CASCADE, related_name='xp_entries')

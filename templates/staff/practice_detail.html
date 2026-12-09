@@ -1,0 +1,114 @@
+{% extends 'staff/base.html' %}
+
+{% block title %}{{ p.title }}{% endblock %}
+
+{% block appbar %}
+<div class="sf-appbar-main">
+  <a href="{% url 'staff:practice_list' %}" class="sf-back"><i class="fas fa-chevron-left"></i> Practice</a>
+</div>
+{% endblock %}
+
+{% block content %}
+
+<h1 style="font-size:21px;font-weight:640;letter-spacing:-.02em;margin:0 0 10px">{{ p.title }}</h1>
+
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+  {% include 'staff/_practice_badge.html' %}
+  <span class="sf-badge sf-badge-muted">Best {{ a.best_percentage }}%</span>
+  <span class="sf-badge sf-badge-muted">{{ a.attempts_left }} of {{ a.max_attempts }} attempts left</span>
+  {% if a.due_date %}<span class="sf-badge sf-badge-muted"><i class="fas fa-calendar"></i> Due {{ a.due_date|date:"d M Y" }}</span>{% endif %}
+  {% if a.xp_reward and has_wallet %}<span class="sf-badge sf-badge-ok"><i class="fas fa-coins"></i> {{ a.xp_reward }} XP on approval</span>{% endif %}
+</div>
+
+{% if a.status == 'approved' %}
+  <div class="sf-alert sf-alert-success"><strong>Approved. Well done!</strong>{% if a.xp_reward %} {{ a.xp_reward }} XP is on its way to your wallet.{% endif %}</div>
+{% elif a.status == 'passed' %}
+  <div class="sf-alert sf-alert-success"><strong>Great work, you passed.</strong> Your mentor will review your code next.</div>
+{% elif a.status == 'needs_changes' %}
+  <div class="sf-alert sf-alert-warning"><strong>Your mentor asked for changes.</strong></div>
+{% endif %}
+{% if a.mentor_feedback %}
+  <div class="sf-card"><div class="sf-kv-k" style="margin-bottom:4px">Mentor feedback{% if a.mentor_score is not None %} · score {{ a.mentor_score }}/10{% endif %}</div><div style="white-space:pre-wrap">{{ a.mentor_feedback }}</div></div>
+{% endif %}
+
+<div class="sf-section-title">1. Get the starter</div>
+<div class="sf-card">
+  <a class="sf-btn" href="{% url 'staff:practice_starter' a.pk %}"><i class="fas fa-download"></i> Download starter</a>
+  <details style="margin-top:10px">
+    <summary style="cursor:pointer;font-size:13.5px">How to run the tests on your laptop</summary>
+    <pre class="pp-pre">cd {{ p.slug }}
+python -m venv venv
+source venv/bin/activate          # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+PYTHONPATH=starter pytest -q tests  # Windows: set PYTHONPATH=starter &amp;&amp; pytest -q tests</pre>
+    <p style="font-size:13px;margin:6px 0 0">Fill in <code>starter/{{ p.module }}</code> until the tests pass, then submit it below. You need {{ p.pass_percentage }}% to pass.</p>
+  </details>
+</div>
+
+<div class="sf-section-title">2. Submit your {{ p.module }}</div>
+<div class="sf-card">
+  {% if checking %}
+    <div id="ppChecking" data-url="{% url 'staff:practice_status' a.pk %}"><i class="fas fa-spinner fa-spin"></i> Checking your code… usually 5–20 seconds.</div>
+  {% elif can_submit %}
+    <form method="post" enctype="multipart/form-data" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      {% csrf_token %}
+      <input type="file" name="file" accept=".py" required class="sf-input" style="flex:1;min-width:200px">
+      <button type="submit" class="sf-btn"><i class="fas fa-upload"></i> Submit</button>
+    </form>
+    <p style="font-size:12.5px;color:var(--sf-muted,#6b7280);margin:8px 0 0">Upload the file named exactly <code>{{ p.module }}</code>. Each submission uses one attempt.</p>
+  {% elif a.status == 'approved' %}
+    <p style="margin:0">This project is approved. Nothing more to submit.</p>
+  {% else %}
+    <p style="margin:0">You have used all your attempts. Ask your mentor for more.</p>
+  {% endif %}
+</div>
+
+{% if latest %}
+<div class="sf-section-title">Latest result</div>
+<div class="sf-card">
+  {% if latest.status == 'done' %}
+    <div style="font-weight:600;margin-bottom:8px">Attempt {{ latest.attempt_no }} · {{ latest.passed }} of {{ latest.total }} tests passed · {{ latest.percentage }}%
+      {% if latest.percentage >= p.pass_percentage %}<span class="sf-badge sf-badge-ok">PASS</span>{% else %}<span class="sf-badge sf-badge-danger">FAIL</span>{% endif %}
+      <span style="font-weight:400;color:var(--sf-muted,#6b7280)">(needs {{ p.pass_percentage }}%)</span></div>
+    <ul class="pp-tests">
+      {% for t in tests %}<li>{% if t.passed %}✅{% else %}❌{% endif %} <code>{{ t.name }}</code>{% if t.message %}<div class="pp-msg">{{ t.message }}</div>{% endif %}</li>{% endfor %}
+    </ul>
+    {% if latest.result.log %}<details><summary style="cursor:pointer;font-size:13.5px">Show full log</summary><pre class="pp-pre">{{ latest.result.log }}</pre></details>{% endif %}
+  {% elif latest.status == 'error' %}
+    <p style="margin:0">Attempt {{ latest.attempt_no }} could not be checked because of a problem on our side. It was not counted, so please submit again.</p>
+  {% else %}
+    <p style="margin:0">Attempt {{ latest.attempt_no }} is waiting to be checked.</p>
+  {% endif %}
+</div>
+{% if subs|length > 1 %}
+<div class="sf-card">
+  {% for s in subs %}<div class="sf-kv"><span class="sf-kv-k">Attempt {{ s.attempt_no }} · {{ s.submitted_at|date:"d M, H:i" }}</span><span class="sf-kv-v">{% if s.status == 'done' %}{{ s.passed }}/{{ s.total }} · {{ s.percentage }}%{% else %}{{ s.get_status_display }}{% endif %}</span></div>{% endfor %}
+</div>
+{% endif %}
+{% endif %}
+
+<div class="sf-section-title">The brief</div>
+<div class="sf-card pp-readme">{{ readme|safe }}</div>
+
+<style>
+.pp-pre{background:#0f172a;color:#e2e8f0;padding:10px 12px;border-radius:8px;font-size:12.5px;overflow:auto;white-space:pre-wrap;margin:8px 0 0}
+.pp-tests{list-style:none;padding:0;margin:0 0 8px;font-size:13.5px}.pp-tests li{padding:3px 0}
+.pp-msg{color:#b42318;font-size:12.5px;margin-left:24px;word-break:break-word}
+.pp-readme{font-size:14px;line-height:1.55}.pp-readme pre{background:#f6f7fb;padding:10px;border-radius:8px;overflow:auto}
+.pp-readme h1{font-size:18px}.pp-readme h2{font-size:16px}.pp-readme h3{font-size:15px}
+.pp-readme table{border-collapse:collapse;font-size:13px}.pp-readme td,.pp-readme th{border:1px solid #e3e6ef;padding:4px 8px}
+</style>
+{% if checking %}
+<script>
+(function () {
+  var el = document.getElementById('ppChecking');
+  function poll() {
+    fetch(el.dataset.url, {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.status === 'queued' || d.status === 'running') { setTimeout(poll, 3000); } else { location.reload(); }
+    }).catch(function () { setTimeout(poll, 6000); });
+  }
+  setTimeout(poll, 3000);
+})();
+</script>
+{% endif %}
+{% endblock %}

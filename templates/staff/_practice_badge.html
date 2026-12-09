@@ -1,0 +1,1 @@
+<span class="sf-badge {% if a.status == 'approved' %}sf-badge-ok{% elif a.status == 'passed' %}sf-badge-info{% elif a.status == 'needs_changes' %}sf-badge-warn{% else %}sf-badge-muted{% endif %}">{% if a.status == 'passed' %}Passed · in review{% else %}{{ a.get_status_display }}{% endif %}</span>
