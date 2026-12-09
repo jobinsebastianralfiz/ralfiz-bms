@@ -163,6 +163,17 @@ def readme_html(text):
     return nh3.clean(html)
 
 
+def brief_md(project):
+    """The README as the intern's practice page shows it.
+
+    The page gives the clone / test / push / check steps itself, so the README's
+    own "Run the tests" and "Submit" sections are left out, and paths from the
+    kit's old folder layout (starter/<module>) are given as they are in the repo.
+    """
+    text = (project.readme_md or '').replace(f'starter/{project.module}', project.module)
+    return re.sub(r'(?ms)^## (?:Run the tests|Submit)\b.*?(?=^## |\Z)', '', text)
+
+
 # --- Assigning + GitHub repos ---------------------------------------------
 
 def assign(project, employees, by=None, mentor=None, due_date=None, xp_reward=0):

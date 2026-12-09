@@ -485,3 +485,28 @@ class HomeCardTests(FlowBase):
         self.assertContains(home, 'Not started')
         PracticeAssignment.objects.filter(pk=self.a.pk).update(status='approved')
         self.assertNotContains(self.client.get(reverse('staff:dashboard')), 'All practice')
+
+
+class GuideTests(FlowBase):
+    def test_steps_follow_progress(self):
+        self.client.force_login(self.user)
+        page = self.client.get(reverse('staff:practice_detail', args=[self.a.pk]))
+        self.assertContains(page, 'How it works')
+        self.assertContains(page, 'New to Git and GitHub?')
+        states = [s['state'] for s in page.context['steps']]
+        self.assertEqual(states, ['done', 'now', 'later', 'later', 'later'])  # username saved, nothing pushed
+        PracticeAssignment.objects.filter(pk=self.a.pk).update(status='passed')
+        states = [s['state'] for s in self.client.get(
+            reverse('staff:practice_detail', args=[self.a.pk])).context['steps']]
+        self.assertEqual(states, ['done', 'done', 'done', 'done', 'now'])  # pushing implies the invite was accepted
+
+    def test_brief_drops_run_and_submit_and_old_paths(self):
+        from types import SimpleNamespace
+        p = SimpleNamespace(module='invoice.py', readme_md=(
+            '# X\n\nOpen `starter/invoice.py`.\n\n## Run the tests\ncd apps/01\n\n'
+            '## Submit\npush it\n\n## Scoring\n70%\n'))
+        md = services.brief_md(p)
+        self.assertIn('Open `invoice.py`', md)
+        self.assertNotIn('apps/01', md)
+        self.assertNotIn('push it', md)
+        self.assertIn('## Scoring', md)

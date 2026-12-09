@@ -30,6 +30,34 @@ def practice_list(request):
     return render(request, 'staff/practice_list.html', ctx)
 
 
+def _steps(a, subs):
+    """The five steps of a practice project, each done / current / later."""
+    pushed = bool(subs) or a.status in ('passed', 'approved', 'needs_changes')
+    rows = [
+        ('GitHub account', 'Make a free account at github.com and save your username here.',
+         bool(a.assignee.github_username)),
+        ('Accept the invite', 'GitHub emails you an invite to your private repo. Open it and press Accept.',
+         pushed),
+        ('Write the code', f'Clone the repo, fill in {a.project.module} and run the tests on your laptop.',
+         pushed),
+        ('Push and check', f'Push to GitHub, then press "Check my latest push". You need '
+                           f'{a.project.pass_percentage}% of the tests to pass.',
+         a.status in ('passed', 'approved')),
+        ('Mentor review', 'Your mentor reads your code and approves it or asks for changes.',
+         a.status == 'approved'),
+    ]
+    out, current_set = [], False
+    for n, (title, text, done) in enumerate(rows, 1):
+        state = 'done' if done else ('later' if current_set else 'now')
+        current_set = current_set or state == 'now'
+        out.append({'n': n, 'title': title, 'text': text, 'state': state})
+    if a.status == 'needs_changes':
+        for st in out:
+            st['state'] = 'done' if st['n'] < 3 else ('now' if st['n'] == 3 else 'later')
+        out[2]['text'] = 'Your mentor asked for changes (see their feedback). Fix your code and push again.'
+    return out
+
+
 @staff_required
 def practice_detail(request, pk):
     a = _mine(request, pk)
@@ -46,7 +74,8 @@ def practice_detail(request, pk):
     ctx = _base_context(request, 'practice')
     ctx.update({
         'a': a, 'p': a.project, 'subs': subs, 'latest': latest, 'tests': tests,
-        'readme': services.readme_html(a.project.readme_md),
+        'readme': services.readme_html(services.brief_md(a.project)),
+        'steps': _steps(a, subs),
         'checking': bool(latest and latest.status == 'queued'),
         'can_check': a.status != 'approved' and a.attempts_left > 0 and bool(a.starter_sha),
         'rejected': bool(latest and any(f.startswith(('The test report does not', 'Push changed'))

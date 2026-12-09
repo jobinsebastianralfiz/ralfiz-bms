@@ -31,6 +31,29 @@
   <div class="sf-card"><div class="sf-kv-k" style="margin-bottom:4px">Mentor feedback{% if a.mentor_score is not None %} · score {{ a.mentor_score }}/10{% endif %}</div><div style="white-space:pre-wrap">{{ a.mentor_feedback }}</div></div>
 {% endif %}
 
+<div class="sf-section-title">How it works</div>
+<div class="sf-card">
+  <ol class="pp-steps">
+    {% for st in steps %}
+    <li class="pp-step {{ st.state }}">
+      <span class="pp-dot">{% if st.state == 'done' %}<i class="fas fa-check"></i>{% else %}{{ st.n }}{% endif %}</span>
+      <div><strong>{{ st.title }}</strong>{% if st.state == 'now' %} <span class="pp-here">You are here</span>{% endif %}
+        <div class="pp-step-text">{{ st.text }}</div></div>
+    </li>
+    {% endfor %}
+  </ol>
+  <details class="pp-help">
+    <summary>New to Git and GitHub? Read this first</summary>
+    <ul>
+      <li><b>Install:</b> Python 3.11 or newer (python.org) and Git (git-scm.com). On Windows, tick "Add Python to PATH" while installing.</li>
+      <li><b>Words:</b> a <i>repo</i> is your project folder on GitHub. <i>Clone</i> copies it to your laptop. <i>Commit</i> saves a snapshot of your changes. <i>Push</i> sends your commits to GitHub.</li>
+      <li><b>Signing in:</b> GitHub does not accept your password in git. On Windows, a browser window opens the first time: sign in there. On Mac or Linux, install GitHub CLI (cli.github.com) and run <code>gh auth login</code> once, then <code>git clone</code> works.</li>
+      <li><b>Prefer clicking?</b> Use GitHub Desktop (desktop.github.com): File → Clone repository → pick this repo. After editing, write a summary, press <i>Commit</i>, then <i>Push origin</i>. Run the tests from a terminal in the repo folder.</li>
+      <li><b>Stuck?</b> Ask your mentor. Don't edit the <code>tests</code> folder to make tests pass: that scores 0.</li>
+    </ul>
+  </details>
+</div>
+
 <div class="sf-section-title">1. Your GitHub repo</div>
 <div class="sf-card">
   {% if not employee.github_username %}
@@ -50,7 +73,7 @@
     <p style="font-size:13px;margin:8px 0 0">First time? <a href="{{ a.repo_url }}/invitations" target="_blank" rel="noopener" style="color:var(--sf-teal)">Accept the invite on GitHub</a> (also in your email), signed in as <b>{{ a.github_invited }}</b>.</p>
     {% endif %}
     <details style="margin-top:10px" open>
-      <summary style="cursor:pointer;font-size:13.5px">How to work on it</summary>
+      <summary style="cursor:pointer;font-size:13.5px">Commands: clone, test, push</summary>
       <pre class="pp-pre">git clone {{ a.repo_url }}.git
 cd {{ a.repo_short_name }}
 python -m venv venv
@@ -118,6 +141,14 @@ git push</pre>
 
 <style>
 .pp-pre{background:#0f172a;color:#e2e8f0;padding:10px 12px;border-radius:8px;font-size:12.5px;overflow:auto;white-space:pre-wrap;margin:8px 0 0}
+.pp-steps{list-style:none;padding:0;margin:0;display:grid;gap:12px}
+.pp-step{display:flex;gap:12px;align-items:flex-start;font-size:14px}
+.pp-dot{flex:none;width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;background:#eef1f6;color:#64748b}
+.pp-step.done .pp-dot{background:#dcfce7;color:#15803d}.pp-step.now .pp-dot{background:var(--sf-teal,#2563eb);color:#fff}
+.pp-step.later{opacity:.6}.pp-step-text{font-size:13px;color:var(--sf-muted,#6b7280);margin-top:2px}
+.pp-here{font-size:11px;font-weight:700;background:#fef3c7;color:#92400e;border-radius:99px;padding:2px 8px;margin-left:4px}
+.pp-help{margin-top:14px;font-size:13.5px}.pp-help summary{cursor:pointer;font-weight:600}
+.pp-help ul{margin:8px 0 0;padding-left:18px;display:grid;gap:6px}
 .pp-tests{list-style:none;padding:0;margin:0 0 8px;font-size:13.5px}.pp-tests li{padding:3px 0}
 .pp-msg{color:#b42318;font-size:12.5px;margin-left:24px;word-break:break-word}
 .pp-readme{font-size:14px;line-height:1.55}.pp-readme pre{background:#f6f7fb;padding:10px;border-radius:8px;overflow:auto}
