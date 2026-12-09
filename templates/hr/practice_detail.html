@@ -19,6 +19,18 @@
 
 {% if newer %}
 <div class="alert alert-warning">A newer version exists: <a href="{% url 'practice_detail' newer.pk %}">v{{ newer.version }}</a>. Give that one to new people.</div>
+{% else %}
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="post" action="{% url 'practice_list' %}" enctype="multipart/form-data" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+      {% csrf_token %}
+      <span class="fw-medium"><i class="fas fa-upload me-1 text-primary"></i> Upload a new version</span>
+      <input type="file" name="file" accept=".zip,application/zip" class="form-control form-control-sm" style="max-width:340px" required>
+      <button type="submit" class="btn btn-sm btn-primary">Upload</button>
+      <span class="small text-muted">Same slug in manifest.json → becomes v{{ p.version|add:1 }}. People who already have v{{ p.version }} keep it.</span>
+    </form>
+  </div>
+</div>
 {% endif %}
 
 <div class="card mb-4">

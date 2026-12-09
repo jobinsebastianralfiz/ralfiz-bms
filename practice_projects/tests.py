@@ -398,6 +398,7 @@ class PageTests(FlowBase):
         self.assertRedirects(r, reverse('practice_detail', args=[p.pk]))
         self.assertContains(self.client.get(reverse('practice_list')), 'GST Invoice Engine')
         page = self.client.get(reverse('practice_detail', args=[p.pk]))
+        self.assertContains(page, 'Upload a new version')
         self.assertContains(page, 'Give to interns')
         self.assertNotContains(page, '<script>alert')
         self.client.post(reverse('practice_assign', args=[p.pk]),
