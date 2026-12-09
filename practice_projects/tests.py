@@ -473,3 +473,14 @@ class PageTests(FlowBase):
     def test_practice_never_shows_with_client_projects(self):
         self.client.force_login(self.user)
         self.assertNotContains(self.client.get(reverse('staff:project_list')), 'Tiny')
+
+
+class HomeCardTests(FlowBase):
+    def test_home_shows_open_practice_and_hides_approved(self):
+        self.client.force_login(self.user)
+        home = self.client.get(reverse('staff:dashboard'))
+        self.assertContains(home, 'All practice')
+        self.assertContains(home, reverse('staff:practice_detail', args=[self.a.pk]))
+        self.assertContains(home, 'Not started')
+        PracticeAssignment.objects.filter(pk=self.a.pk).update(status='approved')
+        self.assertNotContains(self.client.get(reverse('staff:dashboard')), 'All practice')

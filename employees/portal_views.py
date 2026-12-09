@@ -39,7 +39,7 @@ from .project_student_models import is_project_student, project_for
 # changes. Whitenoise serves these unhashed, and the service worker is
 # cache-first for static assets, so an unversioned URL is served from the old
 # cache forever -- which is exactly how the app icon got stuck.
-ASSET_V = '32'
+ASSET_V = '33'
 
 MONTHS = [
     '', 'January', 'February', 'March', 'April', 'May', 'June',
@@ -293,6 +293,10 @@ def dashboard(request):
         'tests_to_take': list(InternAssessment.objects.filter(
             employee=employee, mcq_test__isnull=False, submitted_at__isnull=True)
             .select_related('mcq_test').order_by('due_date', 'created_at')[:5]),
+        # Practice projects are intern training, never shown with client project boards.
+        'practice_open': list(employee.practice_assignments.exclude(status='approved')
+                              .select_related('project').defer('project__package_zip', 'project__starter_zip')
+                              .order_by('due_date', 'created_at')[:3]),
         'bootcamp': (bootcamp.dashboard_summary(employee)
                      if is_intern(employee) and not is_project_student(employee) else None),
         'academic_project': project_for(employee),

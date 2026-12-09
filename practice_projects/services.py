@@ -294,7 +294,7 @@ def poll(submission, force=False):
         return s
     flags = code_flags(code)
     if problems:
-        flags.append('Push changed protected files: ' + '; '.join(problems[:5]))
+        flags.append('Push changed protected files: ' + '; '.join(problems[:5]) + '.')
         data = {'passed': 0, 'total': 0, 'tests': []}
     elif data is None:
         data = {'passed': 0, 'total': 0, 'tests': [],

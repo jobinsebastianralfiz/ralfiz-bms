@@ -80,6 +80,7 @@
 .sd-card-bar i { display: block; height: 100%; background: #fff; border-radius: 4px; }
 
 .sd-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 30px; }
+.sd-grid > section { min-width: 0; }  /* long card titles ellipsis instead of widening the page */
 .sd-h2 { font-size: 15px; font-weight: 800; margin: 0 0 16px; display: flex; justify-content: space-between; align-items: center; }
 .sd-h2 a, .sd-cal-group a { font-size: 12px; font-weight: 600; color: var(--sf-text-3); text-decoration: none; letter-spacing: 0; text-transform: none; }
 .sd-tasks { display: flex; flex-direction: column; gap: 14px; }
@@ -155,7 +156,7 @@
 @media (max-width: 900px) {
   .sd-cards { grid-template-columns: 1fr; gap: 12px; }
   .sd-card { min-height: 120px; }
-  .sd-grid { grid-template-columns: 1fr; }
+  .sd-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 420px) {
   .sd-stats { gap: 8px; }

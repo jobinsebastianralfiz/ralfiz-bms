@@ -68,6 +68,21 @@
       {% endfor %}
     </div>
     {% endif %}
+    {% if practice_open %}
+    <h2 class="sd-h2">Practice <a href="{% url 'staff:practice_list' %}">All practice</a></h2>
+    <div class="sd-tasks sd-tests">
+      {% for a in practice_open %}
+      <a class="sd-test" href="{% url 'staff:practice_detail' a.pk %}">
+        <span class="sd-test-ico"><i class="fas fa-dumbbell"></i></span>
+        <span class="sd-task-body">
+          <strong>{{ a.project.title }}</strong>
+          <span>{% if a.status == 'passed' %}Passed · in review{% elif a.status == 'needs_changes' %}<b>Mentor asked for changes</b>{% elif a.status == 'in_progress' %}Best {{ a.best_percentage|floatformat:0 }}%{% else %}Not started{% endif %} · {{ a.attempts_left }} check{{ a.attempts_left|pluralize }} left{% if a.due_date %} · {% if a.due_date < today %}<b>due {{ a.due_date|date:"d M" }}</b>{% else %}by {{ a.due_date|date:"d M" }}{% endif %}{% endif %}</span>
+        </span>
+        <span class="sd-test-go">{% if a.status == 'assigned' %}Start{% else %}Open{% endif %} <i class="fas fa-arrow-right"></i></span>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
     <h2 class="sd-h2">Tasks for today <a href="{% url 'staff:work_list' %}">View all</a></h2>
     <div class="sd-tasks">
       {% for t in tasks %}
