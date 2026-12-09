@@ -5,7 +5,7 @@
 <div class="page-header">
   <div>
     <h1 class="page-title">Practice Projects</h1>
-    <p class="page-subtitle mb-0">Coding exercises for intern training, marked automatically by running the project's tests, then reviewed by a mentor. <b>These are not client projects</b> and never appear with them.</p>
+    <p class="page-subtitle mb-0">Coding exercises for intern training. Each intern gets a private GitHub repo in Ralfiz-Technologies; GitHub runs the tests on every push, then a mentor reviews the code. <b>These are not client projects</b> and never appear with them.</p>
   </div>
 </div>
 
@@ -26,11 +26,11 @@
       <summary class="small fw-medium" style="cursor:pointer">Package format</summary>
       <pre class="small mt-2 mb-2" style="background:var(--bg-secondary, #f6f7fb);padding:12px;border-radius:8px">manifest.json        required: slug, title, module (+ level, estimated_hours, pass_percentage, timeout_seconds, max_attempts, requirements)
 README.md            required: the brief the intern reads
-starter/&lt;module&gt;     required: what the intern downloads and fills in
-tests/test_*.py      required: the grading tests (interns get these too)
-solution/&lt;module&gt;    optional: only you can download it; never sent to interns or the grader</pre>
+starter/&lt;module&gt;     required: goes in the intern's repo for them to fill in
+tests/test_*.py      required: the tests GitHub runs (interns see them; editing them scores 0)
+solution/&lt;module&gt;    optional: only you can download it; never put in intern repos</pre>
       <p class="small text-muted mb-0">Uploading the same <code>slug</code> again makes a new version. People who already have the old version keep it.
-        If a project needs a library other than pytest/fastapi/httpx, add it to the grader service first.</p>
+        Libraries listed in <code>requirements</code> are installed by GitHub before the tests run.</p>
     </details>
   </div>
 </div>

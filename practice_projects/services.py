@@ -1,7 +1,8 @@
 """Practice Projects: package import, submissions, grading results, mentor review.
 
-Intern code never runs here. The worker (management command run_practice_grader)
-posts it to the separate grader service and hands the answer to save_result().
+Intern code never runs here: each intern pushes to a private GitHub repo that
+BMS created, GitHub Actions runs the tests, and BMS reads the report
+(github.py). Training only, never mixed with client projects.
 """
 import ast
 import io
@@ -9,6 +10,7 @@ import json
 import logging
 import re
 import zipfile
+from datetime import timedelta
 from decimal import Decimal
 
 import markdown
@@ -16,14 +18,15 @@ import nh3
 from django.db import transaction
 from django.utils import timezone
 
+from . import github as gh
 from .models import PracticeAssignment, PracticeProject, PracticeSubmission
 
 log = logging.getLogger(__name__)
 
 REQUIRED_KEYS = {'slug', 'title', 'module'}
 MAX_PACKAGE = 5 * 1024 * 1024
-MAX_SUBMISSION = 200 * 1024
-MAX_GRADER_TRIES = 3
+GIVE_UP_AFTER = timedelta(minutes=30)   # no result from GitHub by then: attempt given back
+POLL_EVERY = timedelta(seconds=5)
 SLUG_RE = re.compile(r'^[a-z0-9][a-z0-9-]{0,78}$')
 MODULE_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*\.py$')
 
@@ -112,11 +115,6 @@ def _rezip(zf, keep, prefix='', extra=None):
     return buf.getvalue()
 
 
-def grader_zip(zf):
-    """manifest.json + tests/ only. The solution never leaves BMS."""
-    return _rezip(zf, lambda n: n == 'manifest.json' or n.startswith('tests/'))
-
-
 def starter_zip(zf, m):
     """README + starter/ + tests/ + requirements.txt in a folder named after the project."""
     reqs = m.get('requirements') or ['pytest']
@@ -145,16 +143,19 @@ def import_package(data, user=None):
     latest = PracticeProject.objects.select_for_update().filter(slug=m['slug']).order_by('-version').first()
     version = latest.version + 1 if latest else 1
     PracticeProject.objects.filter(slug=m['slug']).update(is_active=False)
-    return PracticeProject.objects.create(
+    p = PracticeProject(
         slug=m['slug'], title=str(m['title'])[:200], level=str(m.get('level', ''))[:40],
         estimated_hours=str(m.get('estimated_hours', ''))[:20], module=m['module'],
-        readme_md=readme, manifest=m, package_zip=data, grader_zip=grader_zip(zf),
+        readme_md=readme, manifest=m, package_zip=data,
         starter_zip=starter_zip(zf, m), expected_tests=expected,
         pass_percentage=m['pass_percentage'], max_attempts=m['max_attempts'],
         timeout_seconds=m['timeout_seconds'],
         has_solution=any(n.startswith('solution/') and not n.endswith('/') for n in zf.namelist()),
         version=version, created_by=user,
     )
+    p.protected_files = gh.protected_files(gh.repo_files(p, zf))
+    p.save()
+    return p
 
 
 def readme_html(text):
@@ -162,10 +163,12 @@ def readme_html(text):
     return nh3.clean(html)
 
 
-# --- Assigning -------------------------------------------------------------
+# --- Assigning + GitHub repos ---------------------------------------------
 
 def assign(project, employees, by=None, mentor=None, due_date=None, xp_reward=0):
-    """Give a practice project to people; anyone who already has it is skipped."""
+    """Give a practice project to people (anyone who already has it is skipped)
+    and make each one a private GitHub repo. A GitHub failure doesn't stop the
+    assignment: it's saved on it and HR can press Retry."""
     have = set(project.assignments.values_list('assignee_id', flat=True))
     made = []
     for e in employees:
@@ -173,10 +176,40 @@ def assign(project, employees, by=None, mentor=None, due_date=None, xp_reward=0)
             continue
         a = PracticeAssignment.objects.create(project=project, assignee=e, mentor=mentor, assigned_by=by,
                                               due_date=due_date, xp_reward=max(int(xp_reward or 0), 0))
-        notify(e, 'New practice project', f'{project.title}. Download the starter and submit {project.module}.',
-               a)
+        setup_repo(a)
+        notify(e, 'New practice project', f'{project.title}. Open it on your staff portal to get your GitHub repo.', a)
         made.append(a)
     return made
+
+
+def setup_repo(a):
+    """Create the repo with the starter (once), then invite the intern if we know
+    their GitHub username. Safe to call again: it only does what's missing."""
+    try:
+        if not a.github_repo:
+            name = gh.create_repo(gh.repo_name(a.project, a.assignee),
+                                  f'Ralfiz practice project (training, not client work): {a.project.title}'
+                                  f' for {a.assignee.full_name}')
+            a.github_repo = name
+            a.save(update_fields=['github_repo'])
+        if not a.starter_sha:
+            zf = zipfile.ZipFile(io.BytesIO(bytes(a.project.package_zip)))
+            a.starter_sha = gh.put_files(a.github_repo, gh.repo_files(a.project, zf))
+            a.save(update_fields=['starter_sha'])
+        user = a.assignee.github_username
+        if user and a.github_invited != user:
+            gh.invite(a.github_repo, user)
+            a.github_invited = user
+            a.save(update_fields=['github_invited'])
+    except gh.GitHubError as e:
+        a.github_error = str(e.args[0] if e.args else e)[:1000]
+        a.save(update_fields=['github_error'])
+        log.warning('Practice repo setup failed for %s: %s', a.pk, a.github_error)
+        return False
+    if a.github_error:
+        a.github_error = ''
+        a.save(update_fields=['github_error'])
+    return True
 
 
 # --- Submitting ------------------------------------------------------------
@@ -198,45 +231,86 @@ def code_flags(code):
     return [label for pat, label in FLAG_PATTERNS if re.search(pat, code)]
 
 
-@transaction.atomic
-def submit(assignment, filename, data):
-    a = PracticeAssignment.objects.select_for_update().select_related('project').get(pk=assignment.pk)
-    p = a.project
-    if a.status == PracticeAssignment.Status.APPROVED:
-        raise SubmissionError('This practice project is already approved.')
-    if a.attempts_used >= a.max_attempts:
-        raise SubmissionError(f'You have used all {a.max_attempts} attempts. Ask your mentor for more.')
-    if (filename or '').rsplit('/', 1)[-1] != p.module:
-        raise SubmissionError(f'Upload the file named {p.module} (you chose {filename or "nothing"}).')
-    if len(data) > MAX_SUBMISSION:
-        raise SubmissionError('The file is larger than 200 KB.')
-    if not data.strip():
-        raise SubmissionError('The file is empty.')
+def check_push(assignment):
+    """The intern pressed "Check my latest push": take the newest commit on the
+    repo as their next attempt, then ask GitHub for its test result."""
+    a = assignment
+    if not a.github_repo or not a.starter_sha:
+        raise SubmissionError('Your GitHub repo is not ready yet. Ask HR to press Retry on your practice project.')
     try:
-        code = data.decode('utf-8')
-    except UnicodeDecodeError:
-        raise SubmissionError('The file must be UTF-8 text (a normal .py file).')
-    if '\x00' in code:
-        raise SubmissionError('The file must be UTF-8 text (a normal .py file).')
-    if a.submissions.filter(status__in=['queued', 'running']).exists():
-        raise SubmissionError('Your previous attempt is still being checked. Wait for its result.')
-    a.attempts_used += 1
-    if a.status == PracticeAssignment.Status.ASSIGNED:
-        a.status = PracticeAssignment.Status.IN_PROGRESS
-    a.save(update_fields=['attempts_used', 'status'])
-    return PracticeSubmission.objects.create(assignment=a, attempt_no=a.attempts_used, code=code,
-                                             flags=code_flags(code))
+        sha, message = gh.head_commit(a.github_repo)
+    except gh.GitHubError as e:
+        raise SubmissionError(str(e.args[0] if e.args else e))
+    with transaction.atomic():
+        a = PracticeAssignment.objects.select_for_update().select_related('project').get(pk=a.pk)
+        if a.status == PracticeAssignment.Status.APPROVED:
+            raise SubmissionError('This practice project is already approved.')
+        if sha == a.starter_sha:
+            raise SubmissionError('Your repo still has only the starter. Commit and push your work first.')
+        if a.submissions.filter(commit_sha=sha).exists():
+            raise SubmissionError('This push was already checked. Push a new commit, then check again.')
+        if a.submissions.filter(status='queued').exists():
+            raise SubmissionError('Your previous check is still waiting for GitHub. Wait for its result.')
+        if a.attempts_used >= a.max_attempts:
+            raise SubmissionError(f'You have used all {a.max_attempts} checks. Ask your mentor for more.')
+        a.attempts_used += 1
+        if a.status == PracticeAssignment.Status.ASSIGNED:
+            a.status = PracticeAssignment.Status.IN_PROGRESS
+        a.save(update_fields=['attempts_used', 'status'])
+        s = PracticeSubmission.objects.create(assignment=a, attempt_no=a.attempts_used, commit_sha=sha,
+                                              commit_message=message)
+    return poll(s, force=True)
 
 
-# --- Grading results (called by the worker) -------------------------------
+def poll(submission, force=False):
+    """Ask GitHub whether this commit's test run has finished; score it if so.
+    Called from the intern's page while it waits (no background worker)."""
+    s = submission
+    if s.status != PracticeSubmission.Status.QUEUED:
+        return s
+    now = timezone.now()
+    if not force and s.checked_at and now - s.checked_at < POLL_EVERY:
+        return s
+    PracticeSubmission.objects.filter(pk=s.pk).update(checked_at=now)
+    s.checked_at = now
+    a = s.assignment
+    p = a.project
+    try:
+        run = gh.find_run(a.github_repo, s.commit_sha)
+        if run and not s.run_id:
+            PracticeSubmission.objects.filter(pk=s.pk).update(run_id=run['id'])
+            s.run_id = run['id']
+        if run is None or run.get('status') != 'completed':
+            if now - s.submitted_at > GIVE_UP_AFTER:
+                return give_back(s, 'GitHub did not finish the tests within 30 minutes.')
+            return s
+        problems = gh.check_tree(a.github_repo, s.commit_sha, p.protected_files, p.module)
+        code = gh.file_at(a.github_repo, p.module, s.commit_sha)
+        data = None if problems else gh.read_report(a.github_repo, run['id'])
+    except gh.GitHubError as e:
+        PracticeSubmission.objects.filter(pk=s.pk).update(error=str(e.args[0] if e.args else e)[:2000])
+        if now - s.submitted_at > GIVE_UP_AFTER:
+            return give_back(s, str(e.args[0] if e.args else e))
+        return s
+    flags = code_flags(code)
+    if problems:
+        flags.append('Push changed protected files: ' + '; '.join(problems[:5]))
+        data = {'passed': 0, 'total': 0, 'tests': []}
+    elif data is None:
+        data = {'passed': 0, 'total': 0, 'tests': [],
+                'log': 'The tests did not run (no report). Open the run on GitHub to see why.'}
+    return save_result(s, data, code=code, flags=flags)
+
+
+# --- Scoring a finished run ------------------------------------------------
 
 def _base(name):
     return (name or '').split('[', 1)[0]
 
 
 def check_report(project, data):
-    """The grader runs intern code in the same process as pytest, so a
-    submission could write its own report. Reject reports whose tests are not
+    """Intern code runs in the same process as pytest, so a push could write
+    its own report. Reject reports whose tests are not
     exactly the package's tests. Returns a problem string, or ''."""
     tests = data.get('tests') or []
     if not tests:
@@ -262,14 +336,20 @@ def _apply(s, data):
         s.flags = list(s.flags or []) + [problem]
     else:
         s.passed = int(data.get('passed') or 0)
-        s.total = int(data.get('total') or 0)
+        s.total = int(data.get('total') or 0) or len(s.assignment.project.expected_tests)
         s.percentage = (Decimal(s.passed * 100) / s.total).quantize(Decimal('0.1')) if s.total else Decimal('0')
 
 
 @transaction.atomic
-def save_result(submission, data):
+def save_result(submission, data, code=None, flags=None):
     s = PracticeSubmission.objects.select_for_update().select_related('assignment__project').get(pk=submission.pk)
+    if s.status != PracticeSubmission.Status.QUEUED:
+        return s  # another request scored it first
     a = PracticeAssignment.objects.select_for_update().get(pk=s.assignment_id)
+    if code is not None:
+        s.code = code
+    if flags is not None:
+        s.flags = flags
     _apply(s, data)
     s.save()
     if s.percentage > a.best_percentage:
@@ -288,23 +368,19 @@ def save_result(submission, data):
 
 
 @transaction.atomic
-def grading_failed(submission, error):
-    """Our side failed (grader down, bad response). Retry a few times, then
-    give the attempt back so the intern doesn't lose it."""
+def give_back(submission, error):
+    """GitHub never gave a result: mark the check failed and return the attempt."""
     s = PracticeSubmission.objects.select_for_update().get(pk=submission.pk)
-    s.error = str(error)[:2000]
-    if s.grader_tries < MAX_GRADER_TRIES:
-        s.status, s.locked_at = PracticeSubmission.Status.QUEUED, None
-        s.save(update_fields=['status', 'locked_at', 'error'])
+    if s.status != PracticeSubmission.Status.QUEUED:
         return s
-    s.status = PracticeSubmission.Status.ERROR
+    s.status, s.error = PracticeSubmission.Status.ERROR, str(error)[:2000]
     s.save(update_fields=['status', 'error'])
-    a = PracticeAssignment.objects.select_for_update().get(pk=s.assignment_id)
+    a = PracticeAssignment.objects.select_for_update().select_related('project').get(pk=s.assignment_id)
     if a.attempts_used > 0:
         a.attempts_used -= 1
         a.save(update_fields=['attempts_used'])
-    notify(a.assignee, 'Your attempt could not be checked',
-           f'{a.project.title}: our checker had a problem, so this attempt was not counted. Please submit again.', a)
+    notify(a.assignee, 'Your push could not be checked',
+           f'{a.project.title}: {s.error} This check was not counted, so push again and check.', a)
     return s
 
 

@@ -1,3 +1,4 @@
+import base64
 import io
 import json
 import zipfile
@@ -7,15 +8,15 @@ from unittest import mock
 
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
 from employees.models import Employee, Notification
 from wallet.models import XPEntry
 
+from . import github as gh
 from . import services
-from .management.commands import run_practice_grader as worker
 from .models import PracticeAssignment, PracticeProject, PracticeSubmission
 
 SAMPLES = Path(__file__).parent / 'sample_packages'
@@ -39,27 +40,124 @@ TINY = {
                           'class TestMore:\n    def test_two(self):\n        assert add(2, 2) == 4\n',
     'solution/tiny.py': 'def add(a, b):\n    return a + b\n',
 }
+GOOD = b'def add(a, b):\n    return a + b\n'
 
 
-def report(names_passed):
-    tests = [{'name': n, 'passed': ok, 'message': '' if ok else 'AssertionError'} for n, ok in names_passed]
-    passed = sum(ok for _, ok in names_passed)
-    return {'status': 'done', 'passed': passed, 'total': len(tests),
-            'percentage': round(100 * passed / len(tests), 1), 'tests': tests, 'log': 'log'}
+def junit(cases):
+    """cases: [(name, passed)] -> JUnit XML like pytest writes."""
+    body = ''.join(f'<testcase classname="tests.test_tiny" name="{n}">'
+                   + ('' if ok else '<failure message="AssertionError: assert 3 == 2">x</failure>')
+                   + '</testcase>' for n, ok in cases)
+    return f'<testsuites><testsuite name="pytest">{body}</testsuite></testsuites>'
+
+
+class FakeGitHub:
+    """Just enough of the GitHub API for practice repos: repos, contents,
+    collaborators, commits, trees, Actions runs and artifacts."""
+
+    def __init__(self):
+        self.repos = {}      # full_name -> {'commits': [(sha, files, message)], 'collabs': set()}
+        self.runs = {}       # (full_name, sha) -> run
+        self.reports = {}    # run id -> artifact zip
+        self.n = 0
+        self.fail = None     # GitHubError raised on every call while set
+
+    def commit(self, repo, changes, message='work', remove=(), replace=False):
+        r = self.repos[repo]
+        files = {} if replace or not r['commits'] else dict(r['commits'][-1][1])
+        files.update(changes)
+        for p in remove:
+            files.pop(p, None)
+        self.n += 1
+        sha = f'{self.n:040x}'
+        r['commits'].append((sha, files, message))
+        return sha
+
+    def files_at(self, repo, sha):
+        return next(f for s, f, _ in self.repos[repo]['commits'] if s == sha)
+
+    def finish(self, repo, sha, cases, status='completed', report=True):
+        self.n += 1
+        rid = self.n
+        self.runs[(repo, sha)] = {'id': rid, 'status': status, 'path': gh.WORKFLOW_PATH}
+        if report:
+            self.reports[rid] = make_zip({'report.xml': junit(cases)})
+        return rid
+
+    def api(self, method, path, json=None, params=None, ok=None):
+        if self.fail:
+            raise self.fail
+        parts = path.strip('/').split('/')
+        if method == 'POST' and parts[0] == 'orgs':
+            full = f'{parts[1]}/{json["name"]}'
+            if full in self.repos:
+                raise gh.GitHubError('name already exists', 422)
+            self.repos[full] = {'commits': [], 'collabs': set()}
+            return 201, {'full_name': full}
+        full = f'{parts[1]}/{parts[2]}'
+        rest = parts[3:]
+        r = self.repos[full]
+        if method == 'PUT' and rest[0] == 'contents':
+            sha = self.commit(full, {'/'.join(rest[1:]): base64.b64decode(json['content'])}, json['message'])
+            return 201, {'commit': {'sha': sha}}
+        if method == 'PUT' and rest[0] == 'collaborators':
+            new = rest[1] not in r['collabs']
+            r['collabs'].add(rest[1])
+            return (201 if new else 204), None
+        if rest == ['commits', 'HEAD']:
+            sha, _, msg = r['commits'][-1]
+            return 200, {'sha': sha, 'commit': {'message': msg}}
+        if rest[:2] == ['git', 'trees']:
+            files = self.files_at(full, rest[2])
+            return 200, {'tree': [{'path': p, 'type': 'blob', 'sha': gh.blob_sha(d)} for p, d in files.items()]}
+        if rest[0] == 'contents':
+            files = self.files_at(full, params['ref'])
+            p = '/'.join(rest[1:])
+            if p not in files:
+                raise gh.GitHubError('Not Found', 404)
+            return 200, {'content': base64.b64encode(files[p]).decode()}
+        if rest == ['actions', 'runs']:
+            run = self.runs.get((full, params['head_sha']))
+            return 200, {'workflow_runs': [run] if run else []}
+        if rest[:2] == ['actions', 'runs'] and rest[3] == 'artifacts':
+            rid = int(rest[2])
+            arts = [{'name': gh.ARTIFACT_NAME, 'expired': False, 'archive_download_url': f'art:{rid}'}] \
+                if rid in self.reports else []
+            return 200, {'artifacts': arts}
+        raise AssertionError(f'unexpected call {method} {path}')
+
+    def download(self, url):
+        return self.reports[int(url.split(':')[1])]
+
+
+class GitHubMixin:
+    def setUp(self):
+        super().setUp()
+        self.gh = FakeGitHub()
+        for name, fn in [('api', self.gh.api), ('download', self.gh.download)]:
+            p = mock.patch.object(gh, name, fn)
+            p.start()
+            self.addCleanup(p.stop)
 
 
 class PackageTests(TestCase):
-    def test_real_package_imports_without_solution_for_interns_or_grader(self):
+    def test_real_package_imports_and_protects_tests_and_workflow(self):
         p = services.import_package(GST)
         self.assertEqual((p.slug, p.module, p.version, p.pass_percentage), ('gst-invoice-engine', 'invoice.py', 1, 70))
         self.assertEqual(len(p.expected_tests), 12)  # 12 functions, 14 results (parametrised)
         self.assertTrue(p.has_solution)
+        self.assertEqual(sorted(p.protected_files), [gh.WORKFLOW_PATH, 'tests/test_invoice.py'])
         starter = zipfile.ZipFile(io.BytesIO(bytes(p.starter_zip))).namelist()
-        grader = zipfile.ZipFile(io.BytesIO(bytes(p.grader_zip))).namelist()
-        self.assertFalse([n for n in starter + grader if 'solution' in n])
-        self.assertIn('gst-invoice-engine/starter/invoice.py', starter)
-        self.assertIn('gst-invoice-engine/requirements.txt', starter)
-        self.assertEqual(sorted(grader), ['manifest.json', 'tests/test_invoice.py'])
+        self.assertFalse([n for n in starter if 'solution' in n])
+
+    def test_repo_files_never_include_the_solution(self):
+        p = services.import_package(GST)
+        zf = zipfile.ZipFile(io.BytesIO(GST))
+        files = gh.repo_files(p, zf)
+        self.assertEqual(sorted(files), [gh.WORKFLOW_PATH, '.gitignore', 'README.md',
+                                         'invoice.py', 'requirements.txt', 'tests/test_invoice.py'])
+        self.assertEqual(files['invoice.py'], zf.read('starter/invoice.py'))
+        self.assertIn(b'timeout-minutes: 6', files[gh.WORKFLOW_PATH])
 
     def test_all_sample_packages_import(self):
         for z in sorted(SAMPLES.glob('*.zip')):
@@ -94,8 +192,12 @@ class PackageTests(TestCase):
         self.assertIn('<h1>Tiny</h1>', html)
         self.assertNotIn('<script', html)
 
+    def test_parse_junit(self):
+        r = gh.parse_junit(junit([('test_one', True), ('test_two[x]', False)]).encode())
+        self.assertEqual((r['passed'], r['total'], r['tests'][1]['message']), (1, 2, 'AssertionError: assert 3 == 2'))
 
-class FlowBase(TestCase):
+
+class FlowBase(GitHubMixin, TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.admin = User.objects.create_superuser('pp_admin', 'a@example.com', 'pw')
@@ -104,133 +206,175 @@ class FlowBase(TestCase):
                                              employment_type='full_time', status='active')
         cls.user = User.objects.create_user('pp_intern', password='pw', first_name='Anu')
         cls.intern = Employee.objects.create(user=cls.user, employee_id='PP01', employment_type='intern',
-                                             role='intern', status='active')
+                                             role='intern', status='active', github_username='anu-dev')
         cls.other_user = User.objects.create_user('pp_other', password='pw')
         cls.other = Employee.objects.create(user=cls.other_user, employee_id='PP02', employment_type='intern',
                                             role='intern', status='active')
         cls.project = services.import_package(make_zip(TINY))
 
     def setUp(self):
+        super().setUp()
         self.a = services.assign(self.project, [self.intern], mentor=self.mentor, xp_reward=50)[0]
+        self.repo = self.a.github_repo
 
-    def submit(self, code='def add(a, b):\n    return a + b\n', name='tiny.py'):
-        return services.submit(self.a, name, code.encode())
+    def push(self, code=GOOD, extra=None, remove=()):
+        return self.gh.commit(self.repo, {'tiny.py': code, **(extra or {})}, 'my work', remove=remove)
+
+    def check(self):
+        return services.check_push(self.a)
 
 
-class SubmissionTests(FlowBase):
-    def test_wrong_name_empty_and_binary_are_rejected(self):
-        for name, data, msg in [('other.py', b'x = 1', 'named tiny.py'), ('tiny.py', b'  ', 'empty'),
-                                ('tiny.py', b'\xff\xfe', 'UTF-8')]:
-            with self.subTest(msg=msg), self.assertRaisesMessage(services.SubmissionError, msg):
-                services.submit(self.a, name, data)
-        self.a.refresh_from_db()
-        self.assertEqual(self.a.attempts_used, 0)
+class RepoTests(FlowBase):
+    def test_assign_creates_private_repo_with_starter_and_invites(self):
+        self.assertEqual(self.repo, 'Ralfiz-Technologies/practice-tiny-pp01')
+        sha, files, message = self.gh.repos[self.repo]['commits'][-1]
+        self.assertEqual(sorted(files), [gh.WORKFLOW_PATH, '.gitignore', 'README.md',
+                                         'requirements.txt', 'tests/test_tiny.py', 'tiny.py'])
+        self.assertEqual(message, f'Starter: {gh.WORKFLOW_PATH}')  # workflow last: one run on the starter
+        self.assertEqual(self.a.starter_sha, sha)
+        self.assertEqual((self.a.github_invited, self.gh.repos[self.repo]['collabs']), ('anu-dev', {'anu-dev'}))
 
-    def test_one_at_a_time_and_attempt_limit(self):
-        s = self.submit()
-        self.assertEqual((s.attempt_no, s.status), (1, 'queued'))
-        with self.assertRaisesMessage(services.SubmissionError, 'still being checked'):
-            self.submit()
-        services.save_result(s, report([('test_one', False), ('test_two', False)]))
-        self.submit()
+    def test_name_clash_gets_a_suffix(self):
+        self.gh.repos['Ralfiz-Technologies/practice-tiny-pp02'] = {'commits': [], 'collabs': set()}
+        a = services.assign(self.project, [self.other])[0]
+        self.assertEqual((a.github_repo, a.github_invited), ('Ralfiz-Technologies/practice-tiny-pp02-2', ''))
+
+    def test_github_failure_is_saved_and_retry_finishes_it(self):
+        self.gh.fail = gh.GitHubError('GitHub refused (403): Resource not accessible.')
+        a = services.assign(self.project, [self.other])[0]
+        self.assertIn('403', a.github_error)
+        self.assertEqual(a.github_repo, '')
+        self.gh.fail = None
+        self.assertTrue(services.setup_repo(a))
+        a.refresh_from_db()
+        self.assertEqual((a.github_error, bool(a.starter_sha)), ('', True))
+
+    def test_saving_username_later_invites_on_next_visit(self):
+        a = services.assign(self.project, [self.other])[0]
+        self.assertEqual(a.github_invited, '')
+        self.other.github_username = 'sam-codes'
+        self.other.save()
+        self.client.force_login(self.other_user)
+        self.client.get(reverse('staff:practice_detail', args=[a.pk]))
+        a.refresh_from_db()
+        self.assertEqual(a.github_invited, 'sam-codes')
+
+
+class CheckTests(FlowBase):
+    def test_starter_only_and_repeat_pushes_are_refused(self):
+        with self.assertRaisesMessage(services.SubmissionError, 'only the starter'):
+            self.check()
+        sha = self.push()
+        self.check()
         PracticeSubmission.objects.update(status='done')
-        with self.assertRaisesMessage(services.SubmissionError, 'all 2 attempts'):
-            self.submit()
-
-    def test_suspicious_code_is_flagged(self):
-        s = self.submit('import os\nopen("report.xml", "w")\nos._exit(0)\n')
-        self.assertEqual(len(s.flags), 2)
-        self.assertEqual(self.submit.__self__.a.pk, s.assignment_id)
-
-
-class ResultTests(FlowBase):
-    def test_pass_moves_to_passed_and_tells_mentor(self):
-        s = self.submit()
-        services.save_result(s, report([('test_one', True), ('test_two', True)]))
+        with self.assertRaisesMessage(services.SubmissionError, 'already checked'):
+            self.check()
         self.a.refresh_from_db()
-        s.refresh_from_db()
-        self.assertEqual((s.passed, s.total, float(s.percentage)), (2, 2, 100.0))
+        self.assertEqual(self.a.attempts_used, 1)
+        self.assertEqual(PracticeSubmission.objects.get().commit_sha, sha)
+
+    def test_waits_for_github_then_scores(self):
+        sha = self.push()
+        s = self.check()
+        self.assertEqual(s.status, 'queued')
+        self.push(b'def add(a, b):\n    return b + a\n')
+        with self.assertRaisesMessage(services.SubmissionError, 'still waiting'):
+            self.check()
+        self.gh.finish(self.repo, sha, [('test_one', True), ('test_two', True)])
+        s = services.poll(s, force=True)
+        self.a.refresh_from_db()
+        self.assertEqual((s.status, s.passed, s.total, float(s.percentage)), ('done', 2, 2, 100.0))
+        self.assertEqual(s.code, GOOD.decode())
         self.assertEqual((self.a.status, float(self.a.best_percentage)), ('passed', 100.0))
         self.assertTrue(Notification.objects.filter(employee=self.mentor, title__contains='ready for review').exists())
+        self.assertEqual(services.poll(s, force=True).passed, 2)  # scoring twice does nothing
 
-    def test_fail_stays_in_progress_and_best_keeps_highest(self):
-        s = self.submit()
-        services.save_result(s, report([('test_one', True), ('test_two', False)]))  # 50% = pass mark
-        self.a.refresh_from_db()
-        self.assertEqual(self.a.status, 'passed')
-        a2 = services.assign(self.project, [self.other])[0]
-        s2 = services.submit(a2, 'tiny.py', b'x = 1')
-        services.save_result(s2, report([('test_one', False), ('test_two', False)]))
-        a2.refresh_from_db()
-        self.assertEqual((a2.status, float(a2.best_percentage)), ('in_progress', 0.0))
+    def test_run_still_in_progress_keeps_waiting(self):
+        sha = self.push()
+        self.gh.finish(self.repo, sha, [], status='in_progress', report=False)
+        s = self.check()
+        self.assertEqual((s.status, bool(s.run_id)), ('queued', True))
 
-    def test_forged_report_scores_zero_and_is_flagged(self):
-        s = self.submit()
-        forged = report([(f't{i}', True) for i in range(2)])
-        services.save_result(s, forged)
+    def test_check_limit(self):
+        for i in range(2):
+            sha = self.push(GOOD + f'# {i}\n'.encode())
+            self.gh.finish(self.repo, sha, [('test_one', False), ('test_two', False)])
+            self.check()
+        self.push(GOOD + b'# 3\n')
+        with self.assertRaisesMessage(services.SubmissionError, 'all 2 checks'):
+            self.check()
+
+    def test_changed_protected_files_score_zero(self):
+        starter = self.gh.files_at(self.repo, self.a.starter_sha)
+        cases = [
+            ('edited test', {'tests/test_tiny.py': b'def test_one(): pass\ndef test_two(): pass\n'}, ()),
+            ('removed workflow', {}, (gh.WORKFLOW_PATH,)),
+            ('added test', {'tests/test_extra.py': b'def test_x(): pass\n'}, ()),
+            ('conftest', {'conftest.py': b'# plugin\n'}, ()),
+            ('nested conftest', {'lib/conftest.py': b'# plugin\n'}, ()),
+            ('pytest settings', {'pyproject.toml': b'[tool.pytest.ini_options]\n'}, ()),
+            ('shadow pytest', {'pytest.py': b'raise SystemExit(0)\n'}, ()),
+            ('pth file', {'evil.pth': b'import os\n'}, ()),
+        ]
+        for label, extra, remove in cases:
+            with self.subTest(label):
+                PracticeSubmission.objects.all().delete()
+                PracticeAssignment.objects.filter(pk=self.a.pk).update(attempts_used=0)
+                self.gh.commit(self.repo, dict(starter), replace=True)  # back to the starter
+                sha = self.push(GOOD + f'# {label}\n'.encode(), extra, remove)
+                self.gh.finish(self.repo, sha, [('test_one', True), ('test_two', True)])
+                s = self.check()
+                self.assertEqual((s.status, s.passed), ('done', 0))
+                self.assertTrue(s.flags[-1].startswith('Push changed protected files'), s.flags)
+
+    def test_extra_own_files_are_fine(self):
+        sha = self.push(extra={'helpers.py': b'X = 1\n', 'notes/todo.md': b'- x\n'})
+        self.gh.finish(self.repo, sha, [('test_one', True), ('test_two', True)])
+        self.assertEqual(self.check().passed, 2)
+
+    def test_forged_report_scores_zero(self):
+        sha = self.push(b'import os\nopen("report.xml", "w")\nos._exit(0)\n')
+        self.gh.finish(self.repo, sha, [('t0', True), ('t1', True)])
+        s = self.check()
+        self.assertEqual((s.passed, s.total), (0, 2))
+        self.assertIn('does not match', s.flags[-1])
+        self.assertIn('mentions the test report file', s.flags)
+
+    def test_run_without_report(self):
+        sha = self.push(b'def add(a, b:\n')
+        self.gh.finish(self.repo, sha, [], report=False)
+        s = self.check()
+        self.assertEqual((s.status, s.passed, s.total), ('done', 0, 2))
+        self.assertIn('did not run', s.result['log'])
+
+    def test_no_result_after_30_minutes_gives_the_check_back(self):
+        self.push()
+        s = self.check()
+        PracticeSubmission.objects.filter(pk=s.pk).update(submitted_at=timezone.now() - timedelta(minutes=31))
         s.refresh_from_db()
+        s = services.poll(s, force=True)
         self.a.refresh_from_db()
-        self.assertEqual((s.passed, float(s.percentage), self.a.status), (0, 0.0, 'in_progress'))
-        self.assertIn("does not match", s.flags[-1])
+        self.assertEqual((s.status, self.a.attempts_used), ('error', 0))
 
-    def test_report_that_does_not_add_up_is_rejected(self):
-        s = self.submit()
-        bad = report([('test_one', False), ('test_two', False)])
-        bad['passed'] = 2
-        services.save_result(s, bad)
+    def test_github_down_keeps_waiting(self):
+        self.push()
+        s = self.check()
+        self.gh.fail = gh.GitHubError('Could not reach GitHub.')
+        services.poll(s, force=True)
         s.refresh_from_db()
-        self.assertEqual(s.passed, 0)
+        self.assertEqual((s.status, s.error), ('queued', 'Could not reach GitHub.'))
 
     def test_parametrised_names_match(self):
-        r = report([('test_one[a]', True), ('test_one[b]', True), ('test_two', True)])
-        self.assertEqual(services.check_report(self.project, r), '')
-
-
-@override_settings(GRADER_URL='http://grader.test', GRADER_TOKEN='tok')
-class WorkerTests(FlowBase):
-    def _resp(self, data):
-        r = mock.Mock()
-        r.json.return_value = data
-        r.raise_for_status.return_value = None
-        return r
-
-    def test_worker_grades_and_sends_no_solution(self):
-        s = self.submit()
-        with mock.patch.object(worker.requests, 'post',
-                               return_value=self._resp(report([('test_one', True), ('test_two', True)]))) as post:
-            self.assertTrue(worker.run_once())
-            self.assertFalse(worker.run_once())
-        files = post.call_args.kwargs['files']
-        self.assertEqual(post.call_args.kwargs['headers'], {'X-Grader-Token': 'tok'})
-        names = zipfile.ZipFile(io.BytesIO(files['package'][1])).namelist()
-        self.assertNotIn('solution/tiny.py', names)
-        self.assertEqual(files['submission'][0], 'tiny.py')
-        s.refresh_from_db()
-        self.assertEqual((s.status, s.passed, s.grader_tries), ('done', 2, 1))
-
-    def test_grader_down_retries_then_gives_attempt_back(self):
-        s = self.submit()
-        with mock.patch.object(worker.requests, 'post', side_effect=ConnectionError('down')):
-            for _ in range(services.MAX_GRADER_TRIES):
-                self.assertTrue(worker.run_once())
-        s.refresh_from_db()
-        self.a.refresh_from_db()
-        self.assertEqual((s.status, s.grader_tries, self.a.attempts_used), ('error', 3, 0))
-        self.assertIn('down', s.error)
-
-    def test_stuck_running_job_is_taken_again(self):
-        s = self.submit()
-        PracticeSubmission.objects.filter(pk=s.pk).update(status='running',
-                                                          locked_at=timezone.now() - timedelta(minutes=11))
-        self.assertEqual(worker.claim_next().pk, s.pk)
-        PracticeSubmission.objects.filter(pk=s.pk).update(status='running', locked_at=timezone.now())
-        self.assertIsNone(worker.claim_next())
+        data = {'passed': 3, 'total': 3, 'tests': [{'name': n, 'passed': True}
+                                                   for n in ['test_one[a]', 'test_one[b]', 'test_two']]}
+        self.assertEqual(services.check_report(self.project, data), '')
 
 
 class ReviewTests(FlowBase):
     def test_approve_adds_pending_xp_and_reopen_withdraws_it(self):
-        s = self.submit()
-        services.save_result(s, report([('test_one', True), ('test_two', True)]))
+        sha = self.push()
+        self.gh.finish(self.repo, sha, [('test_one', True), ('test_two', True)])
+        self.check()
         services.review(self.a, 'approve', score=8, feedback='Nice')
         self.a.refresh_from_db()
         self.assertEqual((self.a.status, self.a.final_score), ('approved', 94.0))
@@ -256,22 +400,36 @@ class PageTests(FlowBase):
         page = self.client.get(reverse('practice_detail', args=[p.pk]))
         self.assertContains(page, 'Give to interns')
         self.assertNotContains(page, '<script>alert')
-        r = self.client.post(reverse('practice_assign', args=[p.pk]),
-                             {'employees': [self.intern.pk], 'mentor': self.mentor.pk, 'xp_reward': '30'})
+        self.client.post(reverse('practice_assign', args=[p.pk]),
+                         {'employees': [self.intern.pk], 'mentor': self.mentor.pk, 'xp_reward': '30'})
         a = PracticeAssignment.objects.get(project=p, assignee=self.intern)
-        self.assertEqual((a.mentor, a.xp_reward), (self.mentor, 30))
+        self.assertEqual((a.mentor, a.xp_reward, a.github_repo),
+                         (self.mentor, 30, 'Ralfiz-Technologies/practice-gst-invoice-engine-pp01'))
         pkg = self.client.get(reverse('practice_package', args=[p.pk]))
         self.assertIn('solution/invoice.py', zipfile.ZipFile(io.BytesIO(pkg.content)).namelist())
-        services.submit(a, 'invoice.py', b'import os\nos._exit(0)\n')
+        sha = self.gh.commit(a.github_repo, {'invoice.py': b'import os\nos._exit(0)\n'})
+        self.gh.finish(a.github_repo, sha, [])
+        services.check_push(a)
         page = self.client.get(reverse('practice_assignment', args=[a.pk]))
         self.assertContains(page, 'Check this code by eye')
         self.assertContains(page, 'os._exit(0)')
-        r = self.client.post(reverse('practice_assignment', args=[a.pk]), {'decision': 'approve'})
+        self.assertContains(page, f'/commit/{sha}')
+        self.client.post(reverse('practice_assignment', args=[a.pk]), {'decision': 'approve'})
         a.refresh_from_db()
         self.assertEqual(a.status, 'in_progress')  # approving needs a score
         self.client.post(reverse('practice_assignment', args=[a.pk]), {'decision': 'approve', 'mentor_score': '7'})
         a.refresh_from_db()
         self.assertEqual(a.status, 'approved')
+
+    def test_hr_retry_button(self):
+        self.gh.fail = gh.GitHubError('GitHub refused (403): no.')
+        a = services.assign(self.project, [self.other])[0]
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(reverse('practice_assignment', args=[a.pk])), 'Retry')
+        self.gh.fail = None
+        self.client.post(reverse('practice_assignment', args=[a.pk]), {'action': 'repo'})
+        a.refresh_from_db()
+        self.assertTrue(a.starter_sha)
 
     def test_interns_cannot_use_hr_pages(self):
         self.client.force_login(self.user)
@@ -279,27 +437,37 @@ class PageTests(FlowBase):
                     reverse('practice_assignment', args=[self.a.pk])]:
             self.assertNotEqual(self.client.get(url).status_code, 200, url)
 
-    def test_intern_pages_and_submit(self):
+    def test_intern_pages_and_check(self):
         self.client.force_login(self.user)
-        home = self.client.get(reverse('staff:dashboard'))
-        self.assertContains(home, reverse('staff:practice_list'))
+        self.assertContains(self.client.get(reverse('staff:dashboard')), reverse('staff:practice_list'))
         self.assertContains(self.client.get(reverse('staff:practice_list')), 'Tiny')
         page = self.client.get(reverse('staff:practice_detail', args=[self.a.pk]))
-        self.assertContains(page, 'Download starter')
+        self.assertContains(page, f'git clone https://github.com/{self.repo}.git')
+        self.assertContains(page, 'Check my latest push')
         self.assertNotContains(page, '<script>alert')
-        starter = self.client.get(reverse('staff:practice_starter', args=[self.a.pk]))
-        self.assertNotIn('tiny/solution/tiny.py', zipfile.ZipFile(io.BytesIO(starter.content)).namelist())
-        r = self.client.post(reverse('staff:practice_detail', args=[self.a.pk]),
-                             {'file': SimpleUploadedFile('tiny.py', b'def add(a, b):\n    return a + b\n')})
-        self.assertEqual(r.status_code, 302)
-        self.assertContains(self.client.get(r.url), 'Checking your code')
-        self.assertEqual(self.client.get(reverse('staff:practice_status', args=[self.a.pk])).json()['status'],
-                         'queued')
+        r = self.client.post(reverse('staff:practice_check', args=[self.a.pk]))
+        self.assertContains(self.client.get(r.url), 'only the starter')
+        sha = self.push()
+        r = self.client.post(reverse('staff:practice_check', args=[self.a.pk]))
+        self.assertContains(self.client.get(r.url), 'GitHub is running the tests')
+        status = reverse('staff:practice_status', args=[self.a.pk])
+        PracticeSubmission.objects.update(checked_at=None)
+        self.assertEqual(self.client.get(status).json()['status'], 'queued')
+        self.gh.finish(self.repo, sha, [('test_one', True), ('test_two', False)])
+        PracticeSubmission.objects.update(checked_at=None)
+        self.assertEqual(self.client.get(status).json()['passed'], 1)
+        self.assertContains(self.client.get(reverse('staff:practice_detail', args=[self.a.pk])), '1 of 2 tests passed')
+
+    def test_intern_without_username_is_asked_for_it(self):
+        a = services.assign(self.project, [self.other])[0]
+        self.client.force_login(self.other_user)
+        self.assertContains(self.client.get(reverse('staff:practice_detail', args=[a.pk])), 'Save your GitHub username')
 
     def test_intern_cannot_open_someone_elses_work(self):
         self.client.force_login(self.other_user)
-        for name in ['staff:practice_detail', 'staff:practice_starter', 'staff:practice_status']:
+        for name in ['staff:practice_detail', 'staff:practice_status']:
             self.assertEqual(self.client.get(reverse(name, args=[self.a.pk])).status_code, 404, name)
+        self.assertEqual(self.client.post(reverse('staff:practice_check', args=[self.a.pk])).status_code, 404)
         self.assertNotContains(self.client.get(reverse('staff:dashboard')), reverse('staff:practice_list'))
 
     def test_practice_never_shows_with_client_projects(self):

@@ -52,7 +52,7 @@ def project_list(request):
         return redirect('practice_detail', pk=p.pk)
 
     show_old = request.GET.get('all') == '1'
-    qs = PracticeProject.objects.defer('package_zip', 'grader_zip', 'starter_zip').annotate(
+    qs = PracticeProject.objects.defer('package_zip', 'starter_zip').annotate(
         given=Count('assignments'),
         passed=Count('assignments', filter=Q(assignments__status='passed')),
         approved=Count('assignments', filter=Q(assignments__status='approved')),
@@ -64,7 +64,7 @@ def project_list(request):
 
 @enrolment_admin
 def project_detail(request, pk):
-    p = get_object_or_404(PracticeProject.objects.defer('package_zip', 'grader_zip', 'starter_zip'), pk=pk)
+    p = get_object_or_404(PracticeProject.objects.defer('package_zip', 'starter_zip'), pk=pk)
     given = list(p.assignments.select_related('assignee__user', 'mentor__user').order_by('assignee__user__first_name'))
     have = {a.assignee_id for a in given}
     people = list(_people())
@@ -128,6 +128,17 @@ def assignment_detail(request, pk):
     want = request.GET.get('attempt')
     if want and want.isdigit():
         chosen = next((s for s in subs if s.attempt_no == int(want)), chosen)
+    if request.method == 'POST' and request.POST.get('action') == 'repo':
+        if services.setup_repo(a):
+            messages.success(request, f'GitHub repo ready: {a.github_repo}'
+                                      + (f' (invited {a.github_invited}).' if a.github_invited else
+                                         '. The intern still has to save their GitHub username.'))
+        else:
+            messages.error(request, f'GitHub: {a.github_error}')
+        return redirect('practice_assignment', pk=pk)
+    if request.method == 'POST' and request.POST.get('action') == 'poll' and subs and subs[0].status == 'queued':
+        services.poll(subs[0], force=True)
+        return redirect('practice_assignment', pk=pk)
     if request.method == 'POST':
         decision = request.POST.get('decision')
         raw = (request.POST.get('mentor_score') or '').strip()
@@ -151,6 +162,6 @@ def assignment_detail(request, pk):
     return render(request, 'hr/practice_assignment.html', {
         'a': a, 'subs': subs, 's': chosen, 'tests': tests,
         'code_lines': chosen.code.splitlines() if chosen else [],
-        'rejected': bool(chosen and any(f.startswith('The test report does not') for f in chosen.flags or [])
+        'rejected': bool(chosen and any(f.startswith(('The test report does not', 'Push changed')) for f in chosen.flags or [])
                          and chosen.status == 'done'),
     })

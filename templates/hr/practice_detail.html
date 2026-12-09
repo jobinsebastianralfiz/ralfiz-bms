@@ -5,7 +5,7 @@
 <div class="page-header">
   <div>
     <h1 class="page-title">{{ p.title }} <span class="badge bg-light text-dark">v{{ p.version }}</span> <span class="badge bg-info">Practice</span></h1>
-    <p class="page-subtitle mb-0">{{ p.level|default:"" }}{% if p.estimated_hours %} · {{ p.estimated_hours }} hours{% endif %} · submit <code>{{ p.module }}</code> · {{ p.expected_tests|length }} tests · pass at {{ p.pass_percentage }}% · {{ p.max_attempts }} attempts · {{ p.timeout_seconds }} s limit</p>
+    <p class="page-subtitle mb-0">{{ p.level|default:"" }}{% if p.estimated_hours %} · {{ p.estimated_hours }} hours{% endif %} · submit <code>{{ p.module }}</code> · {{ p.expected_tests|length }} tests · pass at {{ p.pass_percentage }}% · {{ p.max_attempts }} checks · {{ p.timeout_seconds }} s limit</p>
   </div>
   <div class="page-actions">
     <a href="{% url 'practice_list' %}" class="btn btn-ghost"><i class="fas fa-arrow-left"></i> All practice projects</a>
@@ -74,11 +74,12 @@
     {% if given %}
     <div class="table-responsive">
       <table class="table table-hover mb-0">
-        <thead><tr><th>Intern</th><th>Status</th><th>Best</th><th>Attempts</th><th>Mentor</th><th>Due</th><th>Final</th><th></th></tr></thead>
+        <thead><tr><th>Intern</th><th>Repo</th><th>Status</th><th>Best</th><th>Attempts</th><th>Mentor</th><th>Due</th><th>Final</th><th></th></tr></thead>
         <tbody>
           {% for a in given %}
           <tr>
             <td class="fw-medium">{{ a.assignee.full_name }}</td>
+            <td class="text-sm">{% if a.github_error %}<span class="text-danger" title="{{ a.github_error }}"><i class="fas fa-triangle-exclamation"></i> problem</span>{% elif a.github_repo %}<a href="{{ a.repo_url }}" target="_blank" rel="noopener"><i class="fab fa-github"></i></a>{% if not a.github_invited %} <span class="text-muted">not invited</span>{% endif %}{% else %}—{% endif %}</td>
             <td>{% include 'hr/_practice_status.html' with status=a.status label=a.get_status_display %}</td>
             <td>{{ a.best_percentage }}%</td>
             <td>{{ a.attempts_used }} / {{ a.max_attempts }}</td>

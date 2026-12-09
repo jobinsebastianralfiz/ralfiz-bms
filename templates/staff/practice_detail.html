@@ -15,7 +15,7 @@
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
   {% include 'staff/_practice_badge.html' %}
   <span class="sf-badge sf-badge-muted">Best {{ a.best_percentage }}%</span>
-  <span class="sf-badge sf-badge-muted">{{ a.attempts_left }} of {{ a.max_attempts }} attempts left</span>
+  <span class="sf-badge sf-badge-muted">{{ a.attempts_left }} of {{ a.max_attempts }} checks left</span>
   {% if a.due_date %}<span class="sf-badge sf-badge-muted"><i class="fas fa-calendar"></i> Due {{ a.due_date|date:"d M Y" }}</span>{% endif %}
   {% if a.xp_reward and has_wallet %}<span class="sf-badge sf-badge-ok"><i class="fas fa-coins"></i> {{ a.xp_reward }} XP on approval</span>{% endif %}
 </div>
@@ -31,35 +31,59 @@
   <div class="sf-card"><div class="sf-kv-k" style="margin-bottom:4px">Mentor feedback{% if a.mentor_score is not None %} · score {{ a.mentor_score }}/10{% endif %}</div><div style="white-space:pre-wrap">{{ a.mentor_feedback }}</div></div>
 {% endif %}
 
-<div class="sf-section-title">1. Get the starter</div>
+<div class="sf-section-title">1. Your GitHub repo</div>
 <div class="sf-card">
-  <a class="sf-btn" href="{% url 'staff:practice_starter' a.pk %}"><i class="fas fa-download"></i> Download starter</a>
-  <details style="margin-top:10px">
-    <summary style="cursor:pointer;font-size:13.5px">How to run the tests on your laptop</summary>
-    <pre class="pp-pre">cd {{ p.slug }}
+  {% if not employee.github_username %}
+    <p style="margin:0 0 8px">Save your GitHub username so we can add you to your private practice repo.</p>
+    <form method="post" action="{% url 'staff:github_save' %}" style="display:flex;gap:8px;flex-wrap:wrap">
+      {% csrf_token %}
+      <input type="hidden" name="back" value="{{ request.path }}">
+      <input type="text" name="github_username" class="sf-input" placeholder="your-github-username" required style="flex:1;min-width:180px">
+      <button type="submit" class="sf-btn sf-btn-sm">Save</button>
+    </form>
+    <p style="font-size:12.5px;color:var(--sf-muted,#6b7280);margin:8px 0 0">No account yet? Make a free one at github.com first.</p>
+  {% elif not a.github_repo or not a.starter_sha %}
+    <p style="margin:0">Your repo is being set up. If this stays here, tell HR (they can press Retry).</p>
+  {% else %}
+    <div class="sf-kv"><span class="sf-kv-k">Repo</span><a class="sf-kv-v" style="color:var(--sf-teal)" href="{{ a.repo_url }}" target="_blank" rel="noopener">{{ a.github_repo }}</a></div>
+    {% if a.github_invited %}
+    <p style="font-size:13px;margin:8px 0 0">First time? <a href="{{ a.repo_url }}/invitations" target="_blank" rel="noopener" style="color:var(--sf-teal)">Accept the invite on GitHub</a> (also in your email), signed in as <b>{{ a.github_invited }}</b>.</p>
+    {% endif %}
+    <details style="margin-top:10px" open>
+      <summary style="cursor:pointer;font-size:13.5px">How to work on it</summary>
+      <pre class="pp-pre">git clone {{ a.repo_url }}.git
+cd {{ a.repo_short_name }}
 python -m venv venv
 source venv/bin/activate          # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-PYTHONPATH=starter pytest -q tests  # Windows: set PYTHONPATH=starter &amp;&amp; pytest -q tests</pre>
-    <p style="font-size:13px;margin:6px 0 0">Fill in <code>starter/{{ p.module }}</code> until the tests pass, then submit it below. You need {{ p.pass_percentage }}% to pass.</p>
-  </details>
+PYTHONPATH=. pytest -q tests        # Windows: set PYTHONPATH=. &amp;&amp; pytest -q tests
+
+# write your code in {{ p.module }}, then:
+git add {{ p.module }}
+git commit -m "Finish line totals"
+git push</pre>
+      <p style="font-size:13px;margin:6px 0 0">Change only your own code. Editing <code>tests/</code> or <code>.github/</code>, or adding pytest settings files, makes the check score 0. You need {{ p.pass_percentage }}% to pass.</p>
+    </details>
+  {% endif %}
 </div>
 
-<div class="sf-section-title">2. Submit your {{ p.module }}</div>
+<div class="sf-section-title">2. Check your latest push</div>
 <div class="sf-card">
   {% if checking %}
-    <div id="ppChecking" data-url="{% url 'staff:practice_status' a.pk %}"><i class="fas fa-spinner fa-spin"></i> Checking your code… usually 5–20 seconds.</div>
-  {% elif can_submit %}
-    <form method="post" enctype="multipart/form-data" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <div id="ppChecking" data-url="{% url 'staff:practice_status' a.pk %}"><i class="fas fa-spinner fa-spin"></i> GitHub is running the tests on your push… usually about a minute.</div>
+    {% if latest.run_url %}<p style="font-size:12.5px;margin:6px 0 0"><a href="{{ latest.run_url }}" target="_blank" rel="noopener" style="color:var(--sf-teal)">Watch it on GitHub</a></p>{% endif %}
+  {% elif can_check %}
+    <form method="post" action="{% url 'staff:practice_check' a.pk %}">
       {% csrf_token %}
-      <input type="file" name="file" accept=".py" required class="sf-input" style="flex:1;min-width:200px">
-      <button type="submit" class="sf-btn"><i class="fas fa-upload"></i> Submit</button>
+      <button type="submit" class="sf-btn"><i class="fab fa-github"></i> Check my latest push</button>
     </form>
-    <p style="font-size:12.5px;color:var(--sf-muted,#6b7280);margin:8px 0 0">Upload the file named exactly <code>{{ p.module }}</code>. Each submission uses one attempt.</p>
+    <p style="font-size:12.5px;color:var(--sf-muted,#6b7280);margin:8px 0 0">Push your work first. Each check uses one of your {{ a.max_attempts }} checks ({{ a.attempts_left }} left), so test on your laptop before pushing.</p>
   {% elif a.status == 'approved' %}
-    <p style="margin:0">This project is approved. Nothing more to submit.</p>
+    <p style="margin:0">This project is approved. Nothing more to check.</p>
+  {% elif a.starter_sha %}
+    <p style="margin:0">You have used all your checks. Ask your mentor for more.</p>
   {% else %}
-    <p style="margin:0">You have used all your attempts. Ask your mentor for more.</p>
+    <p style="margin:0">Available once your repo is ready.</p>
   {% endif %}
 </div>
 
@@ -67,22 +91,24 @@ PYTHONPATH=starter pytest -q tests  # Windows: set PYTHONPATH=starter &amp;&amp;
 <div class="sf-section-title">Latest result</div>
 <div class="sf-card">
   {% if latest.status == 'done' %}
-    <div style="font-weight:600;margin-bottom:8px">Attempt {{ latest.attempt_no }} · {{ latest.passed }} of {{ latest.total }} tests passed · {{ latest.percentage }}%
+    <div style="font-weight:600;margin-bottom:8px">Check {{ latest.attempt_no }} · {{ latest.passed }} of {{ latest.total }} tests passed · {{ latest.percentage }}%
       {% if latest.percentage >= p.pass_percentage %}<span class="sf-badge sf-badge-ok">PASS</span>{% else %}<span class="sf-badge sf-badge-danger">FAIL</span>{% endif %}
       <span style="font-weight:400;color:var(--sf-muted,#6b7280)">(needs {{ p.pass_percentage }}%)</span></div>
+    <p style="font-size:12.5px;margin:0 0 8px;color:var(--sf-muted,#6b7280)">Commit <a href="{{ latest.commit_url }}" target="_blank" rel="noopener" style="color:var(--sf-teal)">{{ latest.commit_sha|slice:":7" }}</a> {{ latest.commit_message|truncatechars:60 }}{% if latest.run_url %} · <a href="{{ latest.run_url }}" target="_blank" rel="noopener" style="color:var(--sf-teal)">full run on GitHub</a>{% endif %}</p>
+    {% if rejected %}<div class="sf-alert sf-alert-warning" style="margin:0 0 8px">{% for f in latest.flags %}{% if f|slice:":12" == "Push changed" or f|slice:":15" == "The test report" %}{{ f }} {% endif %}{% endfor %}Put those files back as they were and push again.</div>{% endif %}
     <ul class="pp-tests">
       {% for t in tests %}<li>{% if t.passed %}✅{% else %}❌{% endif %} <code>{{ t.name }}</code>{% if t.message %}<div class="pp-msg">{{ t.message }}</div>{% endif %}</li>{% endfor %}
     </ul>
-    {% if latest.result.log %}<details><summary style="cursor:pointer;font-size:13.5px">Show full log</summary><pre class="pp-pre">{{ latest.result.log }}</pre></details>{% endif %}
+    {% if latest.result.log %}<p style="font-size:13px;margin:0">{{ latest.result.log }}</p>{% endif %}
   {% elif latest.status == 'error' %}
-    <p style="margin:0">Attempt {{ latest.attempt_no }} could not be checked because of a problem on our side. It was not counted, so please submit again.</p>
+    <p style="margin:0">Check {{ latest.attempt_no }} could not be finished: {{ latest.error }} It was not counted, so push again and check.</p>
   {% else %}
-    <p style="margin:0">Attempt {{ latest.attempt_no }} is waiting to be checked.</p>
+    <p style="margin:0">Check {{ latest.attempt_no }} is waiting for GitHub.</p>
   {% endif %}
 </div>
 {% if subs|length > 1 %}
 <div class="sf-card">
-  {% for s in subs %}<div class="sf-kv"><span class="sf-kv-k">Attempt {{ s.attempt_no }} · {{ s.submitted_at|date:"d M, H:i" }}</span><span class="sf-kv-v">{% if s.status == 'done' %}{{ s.passed }}/{{ s.total }} · {{ s.percentage }}%{% else %}{{ s.get_status_display }}{% endif %}</span></div>{% endfor %}
+  {% for s in subs %}<div class="sf-kv"><span class="sf-kv-k">Check {{ s.attempt_no }} · {{ s.submitted_at|date:"d M, H:i" }} · {{ s.commit_sha|slice:":7" }}</span><span class="sf-kv-v">{% if s.status == 'done' %}{{ s.passed }}/{{ s.total }} · {{ s.percentage }}%{% else %}{{ s.get_status_display }}{% endif %}</span></div>{% endfor %}
 </div>
 {% endif %}
 {% endif %}
@@ -104,10 +130,10 @@ PYTHONPATH=starter pytest -q tests  # Windows: set PYTHONPATH=starter &amp;&amp;
   var el = document.getElementById('ppChecking');
   function poll() {
     fetch(el.dataset.url, {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (d) {
-      if (d.status === 'queued' || d.status === 'running') { setTimeout(poll, 3000); } else { location.reload(); }
+      if (d.status === 'queued') { setTimeout(poll, 5000); } else { location.reload(); }
     }).catch(function () { setTimeout(poll, 6000); });
   }
-  setTimeout(poll, 3000);
+  setTimeout(poll, 5000);
 })();
 </script>
 {% endif %}

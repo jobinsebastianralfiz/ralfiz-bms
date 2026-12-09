@@ -5,9 +5,9 @@ core.Project / core.Task, and practice projects never appear in client project
 lists, dashboards or the connector's project tools. Every name and label says
 "Practice" so the two can't be confused.
 
-Package bytes live in the database (packages are at most 5 MB), so the grading
-worker, a separate Railway service with no access to the web service's volume,
-can read them.
+Each intern works in a private GitHub repo in the Ralfiz organisation that BMS
+creates. GitHub Actions runs the tests on every push, so intern code never runs
+on our servers; BMS reads the result (practice_projects/github.py).
 """
 import uuid
 
@@ -26,11 +26,11 @@ class PracticeProject(models.Model):
     manifest = models.JSONField()
     # Full upload, including solution/. HR download only.
     package_zip = models.BinaryField()
-    # manifest + tests/ only: what the grader receives. Never contains solution/.
-    grader_zip = models.BinaryField()
-    # README + starter/ + tests/ + requirements.txt: what the intern downloads.
+    # README + starter/ + tests/ + requirements.txt, for HR to look at offline.
     starter_zip = models.BinaryField()
-    # Test names found in tests/ at upload; a grader report with other names is rejected.
+    # path -> git blob id of tests/ and the workflow as pushed; a push that changes them scores 0.
+    protected_files = models.JSONField(default=dict, blank=True)
+    # Test names found in tests/ at upload; a test report with other names is rejected.
     expected_tests = models.JSONField(default=list)
     pass_percentage = models.PositiveSmallIntegerField(default=70)
     max_attempts = models.PositiveSmallIntegerField(default=10)
@@ -78,6 +78,10 @@ class PracticeAssignment(models.Model):
     mentor_feedback = models.TextField(blank=True)
     reviewed_at = models.DateTimeField(null=True, blank=True)
     xp_reward = models.PositiveIntegerField(default=0)
+    github_repo = models.CharField(max_length=140, blank=True, help_text='owner/name in the Ralfiz org')
+    starter_sha = models.CharField(max_length=40, blank=True, help_text='Commit BMS pushed the starter in')
+    github_invited = models.CharField(max_length=39, blank=True, help_text='GitHub user invited to the repo')
+    github_error = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     completed_at = models.DateTimeField(null=True, blank=True)
 
@@ -98,6 +102,14 @@ class PracticeAssignment(models.Model):
         return max(self.max_attempts - self.attempts_used, 0)
 
     @property
+    def repo_short_name(self):
+        return self.github_repo.rsplit('/', 1)[-1]
+
+    @property
+    def repo_url(self):
+        return f'https://github.com/{self.github_repo}' if self.github_repo else ''
+
+    @property
     def final_score(self):
         """0.7 x best auto % + 0.3 x mentor score; auto % alone until the mentor scores it."""
         if self.mentor_score is None:
@@ -108,15 +120,17 @@ class PracticeAssignment(models.Model):
 
 class PracticeSubmission(models.Model):
     class Status(models.TextChoices):
-        QUEUED = 'queued', 'Queued'
-        RUNNING = 'running', 'Checking'
+        QUEUED = 'queued', 'GitHub is running the tests'
         DONE = 'done', 'Checked'
         ERROR = 'error', 'Could not check'
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     assignment = models.ForeignKey(PracticeAssignment, on_delete=models.CASCADE, related_name='submissions')
     attempt_no = models.PositiveSmallIntegerField()
-    code = models.TextField()
+    commit_sha = models.CharField(max_length=40, blank=True)
+    commit_message = models.CharField(max_length=200, blank=True)
+    run_id = models.BigIntegerField(null=True, blank=True)
+    code = models.TextField(blank=True, help_text='The module as pushed, for the mentor')
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.QUEUED)
     passed = models.PositiveSmallIntegerField(default=0)
     total = models.PositiveSmallIntegerField(default=0)
@@ -125,10 +139,9 @@ class PracticeSubmission(models.Model):
     # Patterns that could fake a result (writing the report, exiting early). Shown to the mentor.
     flags = models.JSONField(default=list, blank=True)
     error = models.TextField(blank=True)
-    grader_tries = models.PositiveSmallIntegerField(default=0)
     submitted_at = models.DateTimeField(auto_now_add=True)
     graded_at = models.DateTimeField(null=True, blank=True)
-    locked_at = models.DateTimeField(null=True, blank=True)
+    checked_at = models.DateTimeField(null=True, blank=True, help_text='Last time BMS asked GitHub')
 
     class Meta:
         ordering = ['-submitted_at']
@@ -137,3 +150,13 @@ class PracticeSubmission(models.Model):
 
     def __str__(self):
         return f'{self.assignment} #{self.attempt_no}'
+
+    @property
+    def commit_url(self):
+        r = self.assignment.github_repo
+        return f'https://github.com/{r}/commit/{self.commit_sha}' if r and self.commit_sha else ''
+
+    @property
+    def run_url(self):
+        r = self.assignment.github_repo
+        return f'https://github.com/{r}/actions/runs/{self.run_id}' if r and self.run_id else ''

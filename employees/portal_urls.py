@@ -49,7 +49,7 @@ urlpatterns = [
     # Practice projects (intern training; NOT the client project boards above)
     path('practice/', practice_v.practice_list, name='practice_list'),
     path('practice/<uuid:pk>/', practice_v.practice_detail, name='practice_detail'),
-    path('practice/<uuid:pk>/starter.zip', practice_v.practice_starter, name='practice_starter'),
+    path('practice/<uuid:pk>/check/', practice_v.practice_check, name='practice_check'),
     path('practice/<uuid:pk>/status/', practice_v.practice_status, name='practice_status'),
 
     # UAT testing

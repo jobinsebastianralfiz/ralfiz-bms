@@ -7,7 +7,7 @@
     <h1 class="page-title">{{ a.assignee.full_name }} <span class="badge bg-info">Practice</span></h1>
     <p class="page-subtitle mb-0">{{ a.project.title }} (v{{ a.project.version }}) ·
       {% include 'hr/_practice_status.html' with status=a.status label=a.get_status_display %} ·
-      best {{ a.best_percentage }}% · {{ a.attempts_used }} of {{ a.max_attempts }} attempts used
+      best {{ a.best_percentage }}% · {{ a.attempts_used }} of {{ a.max_attempts }} checks used
       {% if a.due_date %} · due {{ a.due_date|date:"d M Y" }}{% endif %}
       {% if a.final_score is not None %} · <b>final {{ a.final_score }}</b>{% endif %}</p>
   </div>
@@ -21,16 +21,17 @@
     {% if s %}
     <div class="card mb-3">
       <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <h3 class="card-title mb-0"><i class="fas fa-code"></i> Attempt {{ s.attempt_no }} · <code>{{ a.project.module }}</code></h3>
-        <span class="text-sm text-muted">{{ s.submitted_at|date:"d M Y, H:i" }}</span>
+        <h3 class="card-title mb-0"><i class="fas fa-code"></i> Check {{ s.attempt_no }} · <code>{{ a.project.module }}</code></h3>
+        <span class="text-sm text-muted">{{ s.submitted_at|date:"d M Y, H:i" }}{% if s.commit_url %} · <a href="{{ s.commit_url }}" target="_blank" rel="noopener">commit {{ s.commit_sha|slice:":7" }}</a>{% endif %}{% if s.run_url %} · <a href="{{ s.run_url }}" target="_blank" rel="noopener">run</a>{% endif %}</span>
       </div>
       {% if s.flags %}
       <div class="alert alert-warning m-3 mb-0 small">
         <b><i class="fas fa-triangle-exclamation"></i> Check this code by eye.</b> {% for f in s.flags %}{{ f|capfirst }}{% if not f|slice:"-1:" == "." %}.{% endif %} {% endfor %}
-        The auto-score runs inside the same process as the tests, so code like this can fake a pass.
+        Code runs inside the same process as the tests, so code like this can fake a pass.
       </div>
       {% endif %}
-      <div class="card-body p-0"><div class="pp-code">{% for line in code_lines %}<div class="pp-ln"><span>{{ forloop.counter }}</span><code>{{ line }}</code></div>{% endfor %}</div></div>
+      {% if s.commit_message %}<div class="px-3 pt-2 small text-muted">"{{ s.commit_message }}"</div>{% endif %}
+      <div class="card-body p-0">{% if not code_lines %}<p class="text-muted small p-3 mb-0">{% if s.status == 'queued' %}Waiting for GitHub to finish the tests.{% else %}{{ a.project.module }} was not found in this commit.{% endif %}</p>{% endif %}<div class="pp-code">{% for line in code_lines %}<div class="pp-ln"><span>{{ forloop.counter }}</span><code>{{ line }}</code></div>{% endfor %}</div></div>
     </div>
     {% else %}
     <div class="card mb-3"><div class="card-body text-muted">Nothing submitted yet.</div></div>
@@ -45,19 +46,33 @@
         {% if s.status == 'done' %}
           <div class="mb-2"><b>{{ s.passed }} of {{ s.total }}</b> passed · {{ s.percentage }}%
             {% if s.percentage >= a.project.pass_percentage %}<span class="badge bg-success">PASS</span>{% else %}<span class="badge bg-danger">FAIL</span>{% endif %}</div>
-          {% if rejected %}<p class="small text-danger mb-2">The grader's report did not match this project's tests, so it was ignored and scored 0. Read the code.</p>{% else %}
+          {% if rejected %}<p class="small text-danger mb-2">This push changed protected files or its test report didn't match the project's tests, so it scored 0. See the warning on the left and read the code.</p>{% else %}
           <ul class="pp-tests">
             {% for t in tests %}<li>{% if t.passed %}✅{% else %}❌{% endif %} {{ t.name }}{% if t.message %}<div class="text-muted ms-4">{{ t.message }}</div>{% endif %}</li>{% endfor %}
           </ul>{% endif %}
-          {% if s.result.log %}<details><summary class="small">Full log</summary><pre class="small pp-log">{{ s.result.log }}</pre></details>{% endif %}
+          {% if s.result.log %}<p class="small text-muted mb-0">{{ s.result.log }}</p>{% endif %}
         {% elif s.status == 'error' %}
           <div class="text-danger small">Could not be checked: {{ s.error }}</div>
         {% else %}
-          <div class="text-muted small"><i class="fas fa-spinner fa-spin"></i> Waiting for the grader{% if s.error %} (last try failed: {{ s.error|truncatechars:120 }}){% endif %}.</div>
+          <div class="text-muted small mb-2"><i class="fas fa-spinner fa-spin"></i> GitHub is running the tests{% if s.error %} (last look failed: {{ s.error|truncatechars:120 }}){% endif %}.</div>
+          <form method="post">{% csrf_token %}<button name="action" value="poll" class="btn btn-sm btn-ghost">Check GitHub now</button></form>
         {% endif %}
       </div>
     </div>
     {% endif %}
+
+    <div class="card mb-3">
+      <div class="card-header"><h3 class="card-title"><i class="fab fa-github"></i> GitHub repo</h3></div>
+      <div class="card-body small">
+        {% if a.github_repo %}<div class="mb-1"><a href="{{ a.repo_url }}" target="_blank" rel="noopener" class="fw-medium">{{ a.github_repo }}</a> <span class="text-muted">(private)</span></div>{% endif %}
+        <div class="mb-1">Starter pushed: {% if a.starter_sha %}<span class="text-success">yes</span>{% else %}<span class="text-danger">no</span>{% endif %}</div>
+        <div class="mb-2">Intern invited: {% if a.github_invited %}<span class="text-success">{{ a.github_invited }}</span>{% elif a.assignee.github_username %}not yet{% else %}<span class="text-muted">waiting for them to save their GitHub username</span>{% endif %}</div>
+        {% if a.github_error %}<div class="text-danger mb-2">{{ a.github_error }}</div>{% endif %}
+        {% if a.github_error or not a.starter_sha or a.assignee.github_username and a.github_invited != a.assignee.github_username %}
+        <form method="post">{% csrf_token %}<button name="action" value="repo" class="btn btn-sm btn-primary"><i class="fas fa-rotate"></i> Retry</button></form>
+        {% endif %}
+      </div>
+    </div>
 
     <div class="card mb-3">
       <div class="card-header"><h3 class="card-title">Mentor review</h3></div>
@@ -69,7 +84,7 @@
           <input type="number" min="0" max="10" name="mentor_score" value="{{ a.mentor_score|default_if_none:'' }}" class="form-control form-control-sm mb-2">
           <label class="form-label small mb-1">Feedback for the intern</label>
           <textarea name="feedback" rows="4" class="form-control form-control-sm mb-2">{{ a.mentor_feedback }}</textarea>
-          <label class="form-label small mb-1">Extra attempts (only with Needs changes)</label>
+          <label class="form-label small mb-1">Extra checks (only with Needs changes)</label>
           <input type="number" min="0" max="20" name="extra_attempts" value="0" class="form-control form-control-sm mb-3" style="width:110px">
           <div class="d-flex gap-2">
             <button name="decision" value="approve" class="btn btn-sm btn-success"{% if not subs %} disabled{% endif %}><i class="fas fa-check"></i> Approve{% if a.xp_reward %} (+{{ a.xp_reward }} XP){% endif %}</button>
@@ -81,7 +96,7 @@
 
     {% if subs %}
     <div class="card">
-      <div class="card-header"><h3 class="card-title">Attempts</h3></div>
+      <div class="card-header"><h3 class="card-title">Checks</h3></div>
       <div class="card-body p-0">
         <table class="table table-sm mb-0">
           {% for x in subs %}

@@ -20,7 +20,7 @@
         <div class="sf-item-meta">
           {% if a.project.level %}<span>{{ a.project.level }}</span>{% endif %}
           <span>Best {{ a.best_percentage }}%</span>
-          <span>{{ a.attempts_left }} attempt{{ a.attempts_left|pluralize }} left</span>
+          <span>{{ a.attempts_left }} check{{ a.attempts_left|pluralize }} left</span>
           {% if a.due_date %}<span{% if a.due_date < today and a.status != 'approved' %} class="mq-late"{% endif %}><i class="fas fa-calendar"></i> by {{ a.due_date|date:"d M" }}</span>{% endif %}
         </div>
       </a>
