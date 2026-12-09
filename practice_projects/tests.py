@@ -519,3 +519,24 @@ class GuideTests(FlowBase):
         page = self.client.get(url)
         self.assertNotContains(page, 'fa-github"></i> Check my latest push')
         self.assertContains(page, 'Save your GitHub username in step 1 first')
+
+    def test_task_lists_todo_functions_from_starter(self):
+        self.client.force_login(self.user)
+        page = self.client.get(reverse('staff:practice_detail', args=[self.a.pk]))
+        task = page.context['task']
+        self.assertTrue(task and task['todo'])
+        self.assertContains(page, 'Your task: write')
+        self.assertContains(page, task['todo'][0]['name'].split('.')[-1])
+
+    def test_task_spec_reads_methods_and_skips_given(self):
+        from types import SimpleNamespace
+        src = ('class Shop:\n    def ready(self):\n        return True\n'
+               '    def total(self, qty: int) -> int:\n        """Sum it."""\n        raise NotImplementedError("TODO")\n'
+               '@app.get("/x")\ndef x():\n    raise NotImplementedError\n')
+        data = make_zip({'starter/m.py': src})
+        t = services.task_spec(SimpleNamespace(package_zip=data, module='m.py'))
+        self.assertEqual([f['name'] for f in t['todo']], ['Shop.total', 'x'])
+        self.assertEqual(t['given'], 1)
+        self.assertEqual(t['todo'][0]['signature'], 'def total(self, qty: int) -> int')
+        self.assertEqual(t['todo'][0]['doc'], 'Sum it.')
+        self.assertTrue(t['todo'][1]['signature'].startswith('@app.get'))

@@ -163,6 +163,55 @@ def readme_html(text):
     return nh3.clean(html)
 
 
+def _raises_todo(fn):
+    """True if the function body raises NotImplementedError (the intern's TODO)."""
+    for node in ast.walk(fn):
+        if isinstance(node, ast.Raise) and node.exc is not None:
+            exc = node.exc.func if isinstance(node.exc, ast.Call) else node.exc
+            if isinstance(exc, ast.Name) and exc.id == 'NotImplementedError':
+                return True
+    return False
+
+
+def task_spec(project):
+    """The functions the intern has to write, read from the starter file (parsed, never run).
+
+    Returns {"todo": [{"name", "signature", "doc"}], "given": count} or None if
+    the starter can't be read. Methods are shown as Class.method; route
+    decorators (FastAPI) are kept above the signature.
+    """
+    try:
+        with zipfile.ZipFile(io.BytesIO(bytes(project.package_zip))) as zf:
+            src = zf.read(f'starter/{project.module}').decode('utf-8')
+        tree = ast.parse(src)
+    except Exception:  # noqa: BLE001
+        return None
+    todo, given = [], 0
+
+    def visit(fn, owner=None):
+        nonlocal given
+        if not _raises_todo(fn):
+            given += 1
+            return
+        args = ast.unparse(fn.args)
+        ret = f' -> {ast.unparse(fn.returns)}' if fn.returns else ''
+        prefix = 'async def' if isinstance(fn, ast.AsyncFunctionDef) else 'def'
+        decos = [f'@{ast.unparse(d)}' for d in fn.decorator_list
+                 if not (isinstance(d, ast.Name) and d.id in ('staticmethod', 'classmethod', 'property'))]
+        sig = '\n'.join(decos + [f'{prefix} {fn.name}({args}){ret}'])
+        todo.append({'name': f'{owner}.{fn.name}' if owner else fn.name, 'signature': sig,
+                     'doc': ast.get_docstring(fn) or ''})
+
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            visit(node)
+        elif isinstance(node, ast.ClassDef):
+            for item in node.body:
+                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    visit(item, owner=node.name)
+    return {'todo': todo, 'given': given}
+
+
 def brief_md(project):
     """The README as the intern's practice page shows it.
 

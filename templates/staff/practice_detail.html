@@ -54,6 +54,22 @@
   </details>
 </div>
 
+{% if task and task.todo %}
+<div class="sf-section-title">Your task: write {{ task.todo|length }} function{{ task.todo|pluralize }} in {{ p.module }}</div>
+<div class="sf-card">
+  <p style="margin:0 0 10px;font-size:13.5px">Each one is in <code>{{ p.module }}</code> in your repo and ends with <code>raise NotImplementedError("TODO")</code>. Replace that line with your code. The description under each one is the rule book: the tests check every rule and example in it.{% if task.given %} The other {{ task.given }} function{{ task.given|pluralize }} in the file {% if task.given == 1 %}is{% else %}are{% endif %} already done; leave {% if task.given == 1 %}it{% else %}them{% endif %} as {% if task.given == 1 %}it is{% else %}they are{% endif %}.{% endif %} Keep the names and parameters exactly as they are.</p>
+  <ol class="pp-fns">
+    {% for f in task.todo %}
+    <li>
+      <pre class="pp-sig">{{ f.signature }}</pre>
+      {% if f.doc %}<div class="pp-doc">{{ f.doc }}</div>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  <p style="margin:10px 0 0;font-size:13px;color:var(--sf-muted,#6b7280)">Tip: do them in this order. Make one function's tests pass, commit, then move to the next.</p>
+</div>
+{% endif %}
+
 <div class="sf-section-title">1. Your GitHub repo</div>
 <div class="sf-card">
   {% if not employee.github_username %}
@@ -151,6 +167,10 @@ git push</pre>
 .pp-here{font-size:11px;font-weight:700;background:#fef3c7;color:#92400e;border-radius:99px;padding:2px 8px;margin-left:4px}
 .pp-help{margin-top:14px;font-size:13.5px}.pp-help summary{cursor:pointer;font-weight:600}
 .pp-help ul{margin:8px 0 0;padding-left:18px;display:grid;gap:6px}
+.pp-fns{margin:0;padding-left:22px;display:grid;gap:12px}
+.pp-fns li::marker{font-weight:700;color:var(--sf-muted,#6b7280)}
+.pp-sig{background:#0f172a;color:#e2e8f0;padding:8px 10px;border-radius:8px;font-size:12.5px;overflow:auto;white-space:pre-wrap;margin:0}
+.pp-doc{white-space:pre-wrap;font-size:13px;line-height:1.5;margin:6px 0 0;padding:8px 10px;background:#f8fafc;border-radius:8px;border:1px solid #eef1f6}
 .pp-tests{list-style:none;padding:0;margin:0 0 8px;font-size:13.5px}.pp-tests li{padding:3px 0}
 .pp-msg{color:#b42318;font-size:12.5px;margin-left:24px;word-break:break-word}
 .pp-readme{font-size:14px;line-height:1.55}.pp-readme pre{background:#f6f7fb;padding:10px;border-radius:8px;overflow:auto}
