@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static sar %}
 {% block title %}{{ partner.display_name }} - Business Partners{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/bizpartners.css' %}?v=9">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/bizpartners.css' %}?v=13">{% endblock %}
 {% block content %}
 {% with cur=partner.currency %}
 <div class="page-header">
@@ -11,6 +11,7 @@
   </div>
   <div class="page-actions">
     <a href="{% url 'bizpartners:edit' partner.pk %}" class="btn btn-outline-secondary"><i class="fas fa-edit"></i> Edit</a>
+    <a href="{% url 'bizpartners:partner_bill_create' partner.pk %}" class="btn btn-outline-primary"><i class="fas fa-file-invoice"></i> New invoice</a>
     <a href="{% url 'bizpartners:project_create' partner.pk %}" class="btn btn-primary"><i class="fas fa-plus"></i> New joint project</a>
   </div>
 </div>
@@ -37,16 +38,53 @@
         <thead><tr><th>Project</th><th>Status</th><th>Deal</th><th class="num">Amount</th><th class="num">Paid / received</th><th class="num">Balance</th></tr></thead>
         <tbody>
         {% for p in projects %}
-        <tr {% if p.status == 'cancelled' %}style="opacity:.5"{% endif %}>
+        <tr {% if p.status == 'cancelled' and not p.has_cancel_charge %}style="opacity:.5"{% endif %}>
           <td><a href="{% url 'bizpartners:project' p.pk %}"><strong>{{ p.title }}</strong></a>{% if p.client_name %}<div class="bp-muted" style="font-size:.78rem">{{ p.client_name }}</div>{% endif %}</td>
           <td><span class="bp-tag {{ p.status }}">{{ p.get_status_display }}</span>{% if p.is_overdue %} <span class="bp-tag cancelled">Overdue</span>{% endif %}<div class="bp-muted" style="font-size:.78rem">{{ p.progress }}%</div></td>
           <td>{% if p.is_fixed %}Fixed{% else %}{{ p.ratio_label }}{% endif %}</td>
-          <td class="num">{{ cur }} {{ p.contract_value|sar:0 }}</td>
+          <td class="num">{% if p.has_cancel_charge %}<span style="text-decoration:line-through; color:#94a3b8">{{ cur }} {{ p.contract_value|sar:0 }}</span><br>{{ cur }} {{ p.cancel_amount|sar:0 }}{% else %}{{ cur }} {{ p.contract_value|sar:0 }}{% endif %}</td>
           <td class="num in">{{ cur }} {% if p.is_fixed %}{{ p.m.fixed_paid|sar:0 }}{% else %}{{ p.m.received|sar:0 }}{% endif %}</td>
           <td class="num">{% if p.m.due_to_partner > 0 %}<span class="out">We owe {{ p.m.due_to_partner|sar:0 }}</span>{% elif p.m.due_to_partner < 0 %}<span style="color:#1e40af">They owe {{ p.m.due_to_partner|absval|sar:0 }}</span>{% else %}<span class="bp-muted">—</span>{% endif %}</td>
         </tr>
         {% empty %}
         <tr><td colspan="6" class="bp-muted">No projects yet. <a href="{% url 'bizpartners:project_create' partner.pk %}">Add the first joint project</a>.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+
+    <div class="card mt-3" id="invoices"><div class="card-body" style="padding-bottom:.25rem; display:flex; align-items:center; gap:.5rem; flex-wrap:wrap">
+      <h3 style="font-size:1rem; font-weight:700; margin:0 auto 0 0">Invoices <span class="bp-muted" style="font-weight:400; font-size:.8rem">to the partner, no GST</span></h3>
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'bizpartners:partner_bill_combine' partner.pk %}" title="Cancel invoices already raised on single projects and put them on one invoice"><i class="fas fa-object-group"></i> Combine invoices</a>
+      <a class="btn btn-sm btn-outline-primary" href="{% url 'bizpartners:partner_bill_create' partner.pk %}"><i class="fas fa-plus"></i> New invoice</a>
+    </div>
+      <p class="bp-muted" style="font-size:.8rem; margin:.2rem 1.25rem .4rem">One invoice can bill several projects: pick the project on each line. For one project only, you can also raise it from that project's page.</p>
+      <div class="bp-table-wrap"><table class="bp-table">
+        <thead><tr><th>Number</th><th>For</th><th>Date</th><th>Status</th><th class="num">Total</th><th class="num">Balance</th><th></th></tr></thead>
+        <tbody>
+        {% for i in invoices %}
+        <tr {% if i.status == 'cancelled' %}style="opacity:.5"{% endif %}>
+          <td style="white-space:nowrap"><strong>{{ i.invoice_number }}</strong></td>
+          <td>{% if i.is_combined %}<span class="bp-tag sent" style="margin-right:.3rem">Combined</span>{% endif %}{{ i.project_label }}{% if i.title != i.project_label %}<div class="bp-muted" style="font-size:.78rem">{{ i.title }}</div>{% endif %}</td>
+          <td style="white-space:nowrap">{{ i.issue_date|date:"d M Y" }}{% if i.due_date %}<div class="bp-muted" style="font-size:.78rem">due {{ i.due_date|date:"d M Y" }}</div>{% endif %}</td>
+          <td><span class="bp-tag {{ i.state }}">{{ i.state_label }}</span></td>
+          <td class="num">{{ cur }} {{ i.total|sar }}</td><td class="num">{{ cur }} {{ i.balance|sar }}</td>
+          <td class="num" style="white-space:nowrap">
+            {% if i.is_combined %}
+            <a href="{% url 'bizpartners:partner_bill_pdf' partner.pk i.pk %}" target="_blank" title="Open PDF"><i class="far fa-file-pdf"></i></a>
+            {% if i.is_open %}<a href="{% url 'bizpartners:partner_bill_pay' partner.pk i.pk %}" title="Record payment" style="margin-left:.5rem"><i class="fas fa-money-bill-transfer"></i></a>{% endif %}
+            <a href="{% url 'bizpartners:partner_bill_edit' partner.pk i.pk %}" title="Edit" style="margin-left:.5rem"><i class="fas fa-pen"></i></a>
+            {% if not i.sent_at %}<a href="{% url 'bizpartners:partner_bill_delete' partner.pk i.pk %}" title="Delete" style="margin-left:.5rem; color:var(--danger,#dc2626)"><i class="fas fa-trash"></i></a>{% endif %}
+            {% else %}
+            <a href="{% url 'bizpartners:bill_pdf' i.project_id i.pk %}" target="_blank" title="Open PDF"><i class="far fa-file-pdf"></i></a>
+            {% if i.is_open %}<a href="{% url 'bizpartners:item_create' i.project_id 'payment' %}?invoice={{ i.pk }}" title="Record payment" style="margin-left:.5rem"><i class="fas fa-money-bill-transfer"></i></a>{% endif %}
+            <a href="{% url 'bizpartners:bill_edit' i.project_id i.pk %}" title="Edit" style="margin-left:.5rem"><i class="fas fa-pen"></i></a>
+            {% if i.status == 'draft' or i.is_open %}<a href="{% url 'bizpartners:partner_bill_combine' partner.pk %}?ids={{ i.pk }}" title="Cancel and combine with other invoices" style="margin-left:.5rem"><i class="fas fa-object-group"></i></a>{% endif %}
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="bp-muted">No invoices yet.</td></tr>
         {% endfor %}
         </tbody>
       </table></div>

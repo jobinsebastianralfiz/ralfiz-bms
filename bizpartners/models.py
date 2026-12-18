@@ -21,6 +21,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from django.contrib.auth.models import User
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models import Q
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
 from django.utils import timezone
@@ -90,9 +91,9 @@ class BusinessPartner(models.Model):
         return HUNDRED - self.default_partner_share
 
     def totals(self, projects=None):
-        """Sum of money() across this partner's projects (cancelled ones left out)."""
+        """Sum of money() across this partner's projects (cancelled ones left out unless work done is charged)."""
         if projects is None:
-            projects = self.projects.exclude(status='cancelled').prefetch_related('payments', 'expenses')
+            projects = JointProject.billable(self.projects.all()).prefetch_related('payments', 'expenses')
         keys = ('contract_value', 'received', 'pending_from_client', 'expenses', 'profit',
                 'partner_share', 'ralfiz_share', 'paid_to_partner', 'paid_to_ralfiz',
                 'due_to_partner', 'projected_partner_share',
@@ -179,6 +180,15 @@ class JointProject(models.Model):
     partner_share_percent = models.DecimalField(
         max_digits=5, decimal_places=2, default=Decimal('50'), validators=PERCENT,
         verbose_name="Partner's profit share %")
+    # The client cancelled after work had started: the price drops to what the work done is worth.
+    cancel_amount = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(ZERO)],
+        verbose_name='Amount after cancellation',
+        help_text='Only for a Cancelled project where work was already done: what is still charged. '
+                  'The original Amount stays on record and the partner sees both. Blank = nothing charged.')
+    cancel_reason = models.TextField(blank=True, verbose_name='Why the amount changed',
+                                     help_text='Shown to the partner, e.g. "Client cancelled after the design and login screens."')
+    cancelled_on = models.DateField(null=True, blank=True, verbose_name='Cancelled on')
     start_date = models.DateField(null=True, blank=True)
     deadline = models.DateField(null=True, blank=True)
     completed_date = models.DateField(null=True, blank=True)
@@ -258,6 +268,35 @@ class JointProject(models.Model):
         return own
 
     @property
+    def is_cancelled(self):
+        return self.status == 'cancelled'
+
+    @property
+    def has_cancel_charge(self):
+        """Cancelled, but work done before that is still charged."""
+        return self.is_cancelled and self.cancel_amount is not None
+
+    @property
+    def counts_for_money(self):
+        """Totals leave a cancelled project out, unless it still has a charge for work done."""
+        return not self.is_cancelled or self.has_cancel_charge
+
+    @classmethod
+    def billable(cls, qs=None):
+        qs = cls.objects.all() if qs is None else qs
+        return qs.filter(~Q(status='cancelled') | Q(cancel_amount__isnull=False))
+
+    @property
+    def agreed_amount(self):
+        """The amount now in force: the reduced one after a cancellation, else the original."""
+        return self.cancel_amount if self.has_cancel_charge else self.contract_value
+
+    def _cancel_facts(self):
+        return {'is_cancelled': self.is_cancelled, 'has_cancel_charge': self.has_cancel_charge,
+                'original_amount': self.contract_value,
+                'cancel_cut': self.contract_value - self.cancel_amount if self.has_cancel_charge else ZERO}
+
+    @property
     def is_confirmed(self):
         """Lead and Quoted projects are not agreed yet, so nothing is owed on them."""
         return self.status not in ('lead', 'quoted')
@@ -309,11 +348,14 @@ class JointProject(models.Model):
         server_due = sum((l['due'] for l in lines if l['key'] == 'server'), ZERO)
         # Money that reached Ralfiz, from the partner or straight from the client.
         paid = pays['partner_to_ralfiz'] + pays['client_to_ralfiz'] - pays['ralfiz_to_partner']
-        if not self.is_confirmed:
+        if not self.is_confirmed or self.is_cancelled:  # nothing recurring runs on a cancelled project
             amc_due = server_due = ZERO
             for l in lines:
                 l['due'] = ZERO
-        due = (self.contract_value if self.is_confirmed else ZERO) + amc_due + server_due
+            if self.is_cancelled:
+                lines = []
+        agreed = self.agreed_amount if self.counts_for_money else ZERO
+        due = (agreed if self.is_confirmed else ZERO) + amc_due + server_due
         for l in lines:
             l['paid'] = pays_by_purpose.get(l['key'], ZERO)
         out = {k: ZERO for k in (
@@ -324,9 +366,10 @@ class JointProject(models.Model):
         out.update({
             'is_fixed': True,
             'is_confirmed': self.is_confirmed,
-            'contract_value': self.contract_value,
+            **self._cancel_facts(),
+            'contract_value': agreed,
             'split_contract_value': ZERO,
-            'fixed_agreed': self.contract_value,
+            'fixed_agreed': agreed,
             'fixed_agreed_paid': pays_by_purpose.get('development', ZERO) + pays_by_purpose.get('other', ZERO),
             'amc_due': amc_due,
             'server_due': server_due,
@@ -372,17 +415,19 @@ class JointProject(models.Model):
         ralfiz_share = profit - partner_share
         partner_entitled = partner_share + exp_partner
         partner_holds = pays['client_to_partner'] + pays['ralfiz_to_partner'] - pays['partner_to_ralfiz']
-        projected_profit = self.contract_value - expenses
+        value = self.agreed_amount if self.counts_for_money else ZERO
+        projected_profit = value - expenses
         return {
             'is_fixed': False,
             'is_confirmed': self.is_confirmed,
+            **self._cancel_facts(),
             'fixed_agreed': ZERO, 'fixed_due': ZERO, 'fixed_paid': ZERO, 'fixed_balance': ZERO,
-            'amc_due': ZERO, 'server_due': ZERO, 'recurring': [], 'split_contract_value': self.contract_value,
-            'contract_value': self.contract_value,
+            'amc_due': ZERO, 'server_due': ZERO, 'recurring': [], 'split_contract_value': value,
+            'contract_value': value,
             'received': received,
             'received_by_ralfiz': pays['client_to_ralfiz'],
             'received_by_partner': pays['client_to_partner'],
-            'pending_from_client': max(self.contract_value - received, ZERO) if self.is_confirmed else ZERO,
+            'pending_from_client': max(value - received, ZERO) if self.is_confirmed else ZERO,
             'expenses': expenses,
             'expenses_ralfiz': exp_ralfiz,
             'expenses_partner': exp_partner,
@@ -395,7 +440,7 @@ class JointProject(models.Model):
             'projected_profit': projected_profit,
             'projected_partner_share': (projected_profit * pct).quantize(Decimal('0.01')),
             'projected_ralfiz_share': projected_profit - (projected_profit * pct).quantize(Decimal('0.01')),
-            'collected_percent': int(min(received / self.contract_value * 100, 100)) if self.contract_value else 0,
+            'collected_percent': int(min(received / value * 100, 100)) if value else 0,
         }
 
 
@@ -485,6 +530,10 @@ class JointInvoice(models.Model):
     INR invoice books (core.Invoice) or their GST / no-GST numbering. It asks
     for money but does not change what is owed; money() still comes from the
     deal and the payments. A payment can be linked to the invoice it settles.
+
+    With no project it is a combined invoice: one bill to the partner whose
+    lines each name the joint project they are for, so one payment can settle
+    work on several projects. Its payments are still booked per project.
     """
     PREFIX = 'PI-'
     STATUS_CHOICES = [
@@ -494,7 +543,9 @@ class JointInvoice(models.Model):
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    project = models.ForeignKey(JointProject, on_delete=models.CASCADE, related_name='invoices')
+    partner = models.ForeignKey(BusinessPartner, on_delete=models.CASCADE, related_name='invoices')
+    project = models.ForeignKey(JointProject, on_delete=models.CASCADE, related_name='invoices', null=True, blank=True,
+                                help_text='Blank for a combined invoice covering several projects.')
     invoice_number = models.CharField(max_length=30, unique=True, editable=False)
     title = models.CharField(max_length=255)
     issue_date = models.DateField(default=timezone.localdate)
@@ -523,9 +574,53 @@ class JointInvoice(models.Model):
                 if n[len(cls.PREFIX):].isdigit()]
         return f'{cls.PREFIX}{max(used, default=0) + 1:04d}'
 
+    @classmethod
+    def touching(cls, projects):
+        """Invoices for these projects: their own, and combined ones with a line for one of them."""
+        return cls.objects.filter(Q(project__in=projects) | Q(project__isnull=True, items__project__in=projects)).distinct()
+
+    @property
+    def is_combined(self):
+        return self.project_id is None
+
+    @property
+    def currency(self):
+        return self.partner.currency
+
+    @property
+    def line_projects(self):
+        """The projects a combined invoice bills, in line order."""
+        if self.project_id:
+            return [self.project]
+        seen = {}
+        for i in self.items.all():
+            if i.project_id and i.project_id not in seen:
+                seen[i.project_id] = i.project
+        return list(seen.values())
+
+    @property
+    def project_label(self):
+        if self.project_id:
+            return self.project.title
+        return ', '.join(p.title for p in self.line_projects) or 'Several projects'
+
+    def billed_for(self, project):
+        if self.project_id:
+            return self.total if self.project_id == project.pk else ZERO
+        return sum((i.amount for i in self.items.all() if i.project_id == project.pk), ZERO)
+
+    def balance_for(self, project):
+        """What is still to pay on this invoice for one project, never more than the invoice's balance."""
+        if self.project_id:
+            return self.balance if self.project_id == project.pk else ZERO
+        paid = sum((p.amount for p in self.payments.all() if p.project_id == project.pk), ZERO)
+        return min(self.balance, max(self.billed_for(project) - paid, ZERO))
+
     def save(self, *args, **kwargs):
         if not self.invoice_number:
             self.invoice_number = self.next_number()
+        if self.project_id and not self.partner_id:
+            self.partner_id = self.project.partner_id
         if self.status == 'sent' and not self.sent_at:
             self.sent_at = timezone.now()
         super().save(*args, **kwargs)
@@ -569,6 +664,8 @@ class JointInvoice(models.Model):
 
 class JointInvoiceItem(models.Model):
     invoice = models.ForeignKey(JointInvoice, on_delete=models.CASCADE, related_name='items')
+    project = models.ForeignKey(JointProject, on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name='invoice_lines', help_text='On a combined invoice, the project this line is for.')
     description = models.CharField(max_length=255)
     quantity = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('1'),
                                    validators=[MinValueValidator(Decimal('0.01'))])

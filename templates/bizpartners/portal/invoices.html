@@ -16,7 +16,7 @@
   <tbody>
   {% for i in invoices %}
   <tr><td style="white-space:nowrap"><strong>{{ i.invoice_number }}</strong></td>
-    <td><a href="{% url 'bizpartners_portal:project' i.project_id %}#invoices">{{ i.project.title }}</a>{% if i.title != i.project.title %}<div class="bp-muted" style="font-size:.78rem">{{ i.title }}</div>{% endif %}</td>
+    <td>{% if i.is_combined %}{% for p in i.line_projects %}<a href="{% url 'bizpartners_portal:project' p.pk %}#invoices">{{ p.title }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}<a href="{% url 'bizpartners_portal:project' i.project_id %}#invoices">{{ i.project.title }}</a>{% endif %}{% if i.title != i.project_label %}<div class="bp-muted" style="font-size:.78rem">{{ i.title }}</div>{% endif %}</td>
     <td style="white-space:nowrap">{{ i.issue_date|date:"d M Y" }}</td><td style="white-space:nowrap">{{ i.due_date|date:"d M Y"|default:"On receipt" }}</td>
     <td><span class="bp-tag {{ i.state }}">{{ i.state_label }}</span></td>
     <td class="num">{{ cur }} {{ i.total|sar }}</td><td class="num">{{ cur }} {{ i.balance|sar }}</td>

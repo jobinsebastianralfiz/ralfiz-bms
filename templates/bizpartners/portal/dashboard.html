@@ -26,6 +26,7 @@
       <span class="pp-card-status">{{ p.get_status_display }}</span>
     </div>
     <h3>{{ p.title }}</h3>
+    {% if p.has_cancel_charge and can_money %}<div class="pp-card-issues"><i class="fas fa-ban"></i> {{ cur }} <s>{{ p.contract_value|sar:0 }}</s> {{ p.cancel_amount|sar:0 }}</div>{% endif %}
     {% if p.open_issues %}<div class="pp-card-issues"><i class="fas fa-list-check"></i> {{ p.open_issues }} open issue{{ p.open_issues|pluralize }}</div>{% endif %}
     <div class="pp-card-meta">
       <span>{% if p.client_name %}{{ p.client_name }}{% elif p.is_fixed %}Fixed deal{% else %}Split {{ p.ratio_label }}{% endif %}</span>
@@ -104,6 +105,7 @@
       <a class="pp-due {{ p.tone }}" href="{% url 'bizpartners_portal:project' p.pk %}#payments">
         <span class="pp-due-body">
           <strong>{{ p.title }}</strong>
+          {% if p.has_cancel_charge %}<span>Cancelled by client · expected {{ cur }} {{ p.contract_value|sar }}, now {{ cur }} {{ p.cancel_amount|sar }}</span>{% endif %}
           <span>{% if p.to_pay > 0 %}{{ cur }} {{ p.to_pay|sar }} to pay{% elif p.to_pay < 0 %}{% if p.is_fixed %}{{ cur }} {{ p.to_pay|absval|sar }} paid in advance{% else %}Ralfiz owes you {{ cur }} {{ p.to_pay|absval|sar }}{% endif %}{% else %}All paid{% endif %}</span>
         </span>
         <span class="pp-check {% if p.to_pay <= 0 %}on{% endif %}" aria-label="{% if p.to_pay <= 0 %}Nothing to pay{% else %}Payment due{% endif %}">{% if p.to_pay <= 0 %}<i class="fas fa-check"></i>{% endif %}</span>

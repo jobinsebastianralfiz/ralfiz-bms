@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% load static sar %}
+{% block title %}Combine invoices - Business Partners{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/bizpartners.css' %}?v=13">{% endblock %}
+{% block content %}
+{% with cur=partner.currency %}
+<div class="page-header">
+  <div><h1 class="page-title">Combine invoices</h1>
+    <p class="page-subtitle mb-0">{{ partner.display_name }} · the ticked invoices are cancelled and all their lines go on one new invoice. Payments already made on them move across.</p></div>
+  <div class="page-actions"><a href="{{ back }}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left"></i> Back</a></div>
+</div>
+<form method="post">
+  {% csrf_token %}
+  {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+  <div class="card mb-3"><div class="bp-table-wrap"><table class="bp-table">
+    <thead><tr><th></th><th>Number</th><th>Project</th><th>Status</th><th class="num">Total</th><th class="num">Paid</th><th class="num">Balance</th></tr></thead>
+    <tbody>
+    {% for i in choices %}
+    <tr><td><input type="checkbox" name="ids" value="{{ i.pk }}" id="c{{ i.pk }}" {% if i.pk|stringformat:"s" in picked %}checked{% endif %}></td>
+      <td><label for="c{{ i.pk }}" style="margin:0"><strong>{{ i.invoice_number }}</strong></label><div class="bp-muted" style="font-size:.78rem">{{ i.title }}</div></td>
+      <td>{{ i.project.title }}</td><td><span class="bp-tag {{ i.state }}">{{ i.state_label }}</span></td>
+      <td class="num">{{ cur }} {{ i.total|sar }}</td><td class="num">{{ cur }} {{ i.paid|sar }}</td><td class="num">{{ cur }} {{ i.balance|sar }}</td></tr>
+    {% empty %}
+    <tr><td colspan="7" class="bp-muted">No open one-project invoices to combine. Fully paid and cancelled invoices stay as they are.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div></div>
+  {% if choices %}
+  <div class="card"><div class="card-body"><div class="row">
+    <div class="col-md-6" style="padding:.5rem"><label class="form-label" for="ciTitle">Title of the new invoice</label>
+      <input class="form-control" id="ciTitle" name="title" value="{{ title }}" placeholder="Invoice to {{ partner.display_name }}"></div>
+    <div class="col-md-6" style="padding:.5rem"><label class="form-label" for="ciStatus">Status</label>
+      <select class="form-control" id="ciStatus" name="status"><option value="sent">Sent to partner</option><option value="draft">Draft (partner cannot see it)</option></select>
+      <small class="text-muted" style="display:block; margin-top:.2rem">The old invoices are cancelled either way, so a draft leaves the partner with nothing to pay until you send it.</small></div>
+  </div>
+  <div style="padding:.5rem"><button type="submit" class="btn btn-primary"><i class="fas fa-object-group"></i> Cancel these and combine</button></div>
+  </div></div>
+  {% endif %}
+</form>
+{% endwith %}
+{% endblock %}

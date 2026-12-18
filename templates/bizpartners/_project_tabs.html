@@ -3,6 +3,7 @@ Used by the staff page and the partner portal. Needs: staff (bool), plus what ea
 hide_money / hide_access: a partner team login without those rights gets no such tab.
 Without JavaScript every panel shows, one under the other. Links to #quotes, #payments, #expenses,
 #access, #updates or #issues open the tab that holds them.{% endcomment %}
+{% include 'bizpartners/_cancelled.html' %}
 <div class="bp-tabs-wrap" data-bp-tabs data-default="{% if issue_summary.open or hide_money %}issues{% else %}money{% endif %}">
   <nav class="bp-tabs" role="tablist" aria-label="Project sections" hidden>
     <button type="button" role="tab" id="bpTab-issues" aria-controls="bpPanel-issues" data-bp-tab="issues">

@@ -119,7 +119,7 @@ def _list_partners(ctx, args):
         qs = qs.filter(is_active=True)
     items = []
     for p in qs[:args.get('limit', 50)]:
-        live = [j for j in p.projects.all() if j.status != 'cancelled']
+        live = [j for j in p.projects.all() if j.counts_for_money]
         t = p.totals(live)
         items.append({
             'id': str(p.id), 'name': p.name, 'company': p.company_name, 'country': p.country,
@@ -143,7 +143,7 @@ register(Tool(
 def _get_partner(ctx, args):
     p = _partner(args['partner_id'])
     projects = list(p.projects.prefetch_related('payments', 'expenses').order_by('-created_at'))
-    live = [j for j in projects if j.status != 'cancelled']
+    live = [j for j in projects if j.counts_for_money]
     t = p.totals(live)
     out = {
         'id': str(p.id), 'name': p.name, 'company': p.company_name, 'email': p.email, 'phone': p.phone,

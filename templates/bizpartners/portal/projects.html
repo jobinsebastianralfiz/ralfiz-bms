@@ -21,13 +21,13 @@
       {% if not can_money %}
       <td>{{ p.deadline|date:"d M Y"|default:"—" }}</td>
       {% elif p.is_fixed %}
-      <td>Fixed {{ p.currency }} {{ p.contract_value|sar:0 }}{% if p.amc_amount or p.server_amount %}<div class="bp-muted" style="font-size:.78rem">{% if p.amc_amount %}AMC{% endif %}{% if p.amc_amount and p.server_amount %} + {% endif %}{% if p.server_amount %}server{% endif %}</div>{% endif %}</td>
+      <td>{% if p.has_cancel_charge %}<span style="text-decoration:line-through; color:#94a3b8">{{ p.currency }} {{ p.contract_value|sar:0 }}</span> {{ p.currency }} {{ p.cancel_amount|sar:0 }}<div class="bp-muted" style="font-size:.78rem">Reduced after cancellation</div>{% else %}Fixed {{ p.currency }} {{ p.contract_value|sar:0 }}{% endif %}{% if p.amc_amount or p.server_amount %}<div class="bp-muted" style="font-size:.78rem">{% if p.amc_amount %}AMC{% endif %}{% if p.amc_amount and p.server_amount %} + {% endif %}{% if p.server_amount %}server{% endif %}</div>{% endif %}</td>
       <td class="num">{{ p.currency }} {{ p.m.fixed_due|sar }}</td>
       <td class="num in">{{ p.currency }} {{ p.m.fixed_paid|sar }}</td>
       <td class="num">{% if p.m.fixed_balance > 0 %}<span class="out">{{ p.currency }} {{ p.m.fixed_balance|sar }} to pay</span>{% elif p.m.fixed_balance < 0 %}{{ p.currency }} {{ p.m.fixed_balance|absval|sar }} advance{% else %}<span class="bp-muted">Paid</span>{% endif %}</td>
       {% else %}
       <td>Split {{ p.ratio_label }}</td>
-      <td class="num">{{ p.currency }} {{ p.contract_value|sar }}</td>
+      <td class="num">{{ p.currency }} {{ p.m.contract_value|sar }}{% if p.has_cancel_charge %}<div class="bp-muted" style="font-size:.78rem">was {{ p.contract_value|sar }}</div>{% endif %}</td>
       <td class="num in">{{ p.currency }} {{ p.m.received|sar }}</td>
       <td class="num">{% if p.m.due_to_partner > 0 %}Ralfiz owes {{ p.m.due_to_partner|sar }}{% elif p.m.due_to_partner < 0 %}<span class="out">You owe {{ p.m.due_to_partner|absval|sar }}</span>{% else %}<span class="bp-muted">Settled</span>{% endif %}</td>
       {% endif %}

@@ -1,0 +1,21 @@
+{% load sar %}{% comment %}Cancelled project, above the tabs: what was expected, what is charged now, and a kind note
+to the partner. Needs project, m, staff; hide_money hides the amounts from a team login without money rights.{% endcomment %}
+{% if project.is_cancelled %}{% with cur=project.currency %}
+<section class="bp-cancel {% if staff %}card mb-3{% else %}pv-card{% endif %}">
+  <div class="bp-cancel-head"><i class="fas fa-ban"></i> {% if staff %}Cancelled by the client{% else %}Your client cancelled this project{% endif %}{% if project.cancelled_on %} on {{ project.cancelled_on|date:"j M Y" }}{% endif %}</div>
+  {% if m.has_cancel_charge and not hide_money %}
+  <dl class="bp-cancel-facts">
+    <div><dt>Amount expected</dt><dd class="was">{{ cur }} {{ m.original_amount|sar }}</dd></div>
+    <div><dt>Reduced by</dt><dd>&minus; {{ cur }} {{ m.cancel_cut|sar }}</dd></div>
+    <div><dt>{% if m.is_fixed %}Now charged for the work done{% else %}Contract value now{% endif %}</dt><dd class="now">{{ cur }} {{ m.contract_value|sar }}</dd></div>
+  </dl>
+  {% endif %}
+  {% if project.cancel_reason %}<p class="bp-cancel-why">{{ project.cancel_reason|linebreaksbr }}</p>{% endif %}
+  <div class="bp-cancel-note">
+    {% if staff %}<small class="bp-muted" style="display:block; margin-bottom:.3rem">What the partner sees:</small>{% endif %}
+    <p>We are truly disappointed to hear that this project will not go ahead. Thank you for the trust you placed in us and for the chance to work on it.</p>
+    <p>The code base built so far is kept safely with us. If the client changes their mind, or you need anything picked up later, we can carry on from where we stopped. For any further help, just send us a message here.</p>
+    <p>We wish you and your client all the very best.</p>
+  </div>
+</section>
+{% endwith %}{% endif %}

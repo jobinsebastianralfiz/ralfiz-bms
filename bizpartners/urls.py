@@ -29,6 +29,13 @@ urlpatterns = [
     path('<uuid:pk>/login/', views.partner_login, name='login'),
     path('<uuid:pk>/login/toggle/', views.partner_login_toggle, name='login_toggle'),
     path('<uuid:partner_pk>/projects/new/', views.project_form, name='project_create'),
+    # A combined invoice: one bill to the partner, each line for one of their projects.
+    path('<uuid:partner_pk>/invoice/new/', views.combined_invoice_form, name='partner_bill_create'),
+    path('<uuid:partner_pk>/invoice/combine/', views.combine_invoices, name='partner_bill_combine'),
+    path('<uuid:partner_pk>/invoice/<uuid:pk>/edit/', views.combined_invoice_form, name='partner_bill_edit'),
+    path('<uuid:partner_pk>/invoice/<uuid:pk>/delete/', views.combined_invoice_delete, name='partner_bill_delete'),
+    path('<uuid:partner_pk>/invoice/<uuid:pk>/pdf/', views.combined_invoice_pdf, name='partner_bill_pdf'),
+    path('<uuid:partner_pk>/invoice/<uuid:pk>/pay/', views.combined_invoice_pay, name='partner_bill_pay'),
     path('projects/<uuid:pk>/', views.project_detail, name='project'),
     path('projects/<uuid:pk>/edit/', views.project_form, name='project_edit'),
     path('projects/<uuid:pk>/delete/', views.project_delete, name='project_delete'),

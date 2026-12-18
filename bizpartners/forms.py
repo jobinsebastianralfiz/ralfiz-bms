@@ -2,6 +2,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from django import forms
 from django.db.models import Q
+from django.utils import timezone
 
 from .models import (BusinessPartner, JointCredential, JointExpense, JointInvoice, JointInvoiceItem, JointPayment,
                      JointProject, JointQuote, JointUpdate)
@@ -33,12 +34,13 @@ class BusinessPartnerForm(_Styled):
 class JointProjectForm(_Styled):
     class Meta:
         model = JointProject
-        fields = ['title', 'client_name', 'status', 'progress', 'deal_type', 'contract_value',
-                  'partner_share_percent', 'amc_amount', 'amc_cycle', 'amc_start_date', 'server_amount',
+        fields = ['title', 'client_name', 'status', 'cancelled_on', 'cancel_amount', 'cancel_reason',
+                  'progress', 'deal_type', 'contract_value', 'partner_share_percent', 'amc_amount', 'amc_cycle', 'amc_start_date', 'server_amount',
                   'server_cycle', 'server_start_date', 'recurring_end_date',
                   'start_date', 'deadline', 'completed_date', 'linked_project', 'repo_url', 'live_url',
                   'description', 'notes', 'internal_notes']
         widgets = {'start_date': DATE, 'deadline': DATE, 'completed_date': DATE, 'amc_start_date': DATE,
+                   'cancelled_on': DATE, 'cancel_reason': forms.Textarea(attrs={'rows': 2}),
                    'server_start_date': DATE, 'recurring_end_date': DATE}
         labels = {'notes': 'Notes for the partner'}
 
@@ -54,9 +56,20 @@ class JointProjectForm(_Styled):
         for name in self.FIXED_ONLY:
             self.fields[name].widget.attrs['data-deal'] = 'fixed'
             self.fields[name].required = False
+        for name in self.CANCEL_ONLY:
+            self.fields[name].widget.attrs['data-cancel'] = '1'
+
+    CANCEL_ONLY = ('cancelled_on', 'cancel_amount', 'cancel_reason')
 
     def clean(self):
         data = super().clean()
+        if data.get('status') != 'cancelled':
+            data['cancel_amount'], data['cancelled_on'] = None, None
+        elif data.get('cancel_amount') is not None:
+            if data.get('contract_value') is not None and data['cancel_amount'] > data['contract_value']:
+                self.add_error('cancel_amount', 'Should not be more than the original amount.')
+            if not data.get('cancelled_on'):
+                data['cancelled_on'] = timezone.localdate()
         for key in ('amc', 'server'):
             if data.get(f'{key}_amount') is None:
                 data[f'{key}_amount'] = Decimal('0')
@@ -120,7 +133,17 @@ class JointInvoiceForm(_Styled):
 class JointInvoiceItemForm(_Styled):
     class Meta:
         model = JointInvoiceItem
-        fields = ['description', 'quantity', 'unit_price']
+        fields = ['project', 'description', 'quantity', 'unit_price']
+
+    def __init__(self, *args, partner=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if partner is None:  # a one-project invoice: every line is that project's
+            del self.fields['project']
+        else:
+            f = self.fields['project']
+            f.queryset = partner.projects.order_by('title')
+            f.required = True
+            f.empty_label = 'Project…'
 
 
 class _InvoiceItems(forms.BaseInlineFormSet):
@@ -219,8 +242,9 @@ class JointPaymentForm(_ConvertedForm):
         super().__init__(*args, **kwargs)
         self.fields['purpose'].required = False
         # A cancelled or draft invoice can't be paid, but keep one already linked so an edit doesn't drop it.
-        self.fields['invoice'].queryset = JointInvoice.objects.filter(
-            Q(project=self.project) & (Q(status='sent') | Q(pk=self.instance.invoice_id)))
+        # A combined invoice is offered on every project it has a line for.
+        self.fields['invoice'].queryset = JointInvoice.touching([self.project]).filter(
+            Q(status='sent') | Q(pk=self.instance.invoice_id))
         if self.instance._state.adding and not self.is_bound and self.project.is_fixed:
             self.initial['kind'] = 'partner_to_ralfiz'
 
@@ -247,3 +271,60 @@ class JointUpdateForm(_Styled):
         fields = ['message']
         widgets = {'message': forms.Textarea(attrs={'rows': 2, 'placeholder': 'Write an update…'})}
         labels = {'message': ''}
+
+
+class CombinedPaymentForm(forms.Form):
+    """One payment from the partner against a combined invoice.
+
+    The amount for each project is in the partner's currency; it becomes one
+    JointPayment per project, because each project's money() needs its own.
+    """
+    payment_date = forms.DateField(widget=DATE, initial=timezone.localdate)
+    method = forms.ChoiceField(choices=JointPayment.METHOD_CHOICES, initial='bank_transfer')
+    paid_currency = forms.ChoiceField(label='Paid in')
+    exchange_rate = forms.DecimalField(required=False, max_digits=14, decimal_places=4, min_value=0,
+                                       widget=forms.NumberInput(attrs={'step': '0.0001', 'min': '0'}))
+    purpose = forms.ChoiceField(choices=JointPayment.PURPOSE_CHOICES, initial='development', label='Payment for')
+    reference = forms.CharField(max_length=120, required=False, help_text='Transaction / cheque number')
+    notes = forms.CharField(max_length=255, required=False)
+    receipt = forms.FileField(required=False, help_text='Kept on the first project\'s payment.')
+
+    def __init__(self, *args, partner, rows, **kwargs):
+        super().__init__(*args, **kwargs)
+        from .models import CURRENCY_CHOICES
+        self.cur = cur = partner.currency
+        self.rows = rows
+        f = self.fields
+        f['paid_currency'].choices = [c for c in CURRENCY_CHOICES if c[0]]
+        f['paid_currency'].initial = cur
+        f['exchange_rate'].label = f'Rate (paid currency per 1 {cur})'
+        f['exchange_rate'].help_text = f'e.g. 23.45 if 1 {cur} = 23.45 INR. Ignored when paid in {cur}.'
+        for row in rows:
+            p = row['project']
+            f[f'p_{p.pk}'] = forms.DecimalField(
+                label=p.title, required=False, max_digits=14, decimal_places=2, min_value=0,
+                initial=row['due'], widget=forms.NumberInput(attrs={'step': '0.01', 'min': '0', 'data-share': '1'}))
+            row['field_name'] = f'p_{p.pk}'
+        for field in f.values():
+            field.widget.attrs.setdefault('class', 'form-control')
+
+    def amount_fields(self):
+        return [self[r['field_name']] for r in self.rows]
+
+    def clean(self):
+        data = super().clean()
+        total = Decimal('0')
+        for row in self.rows:
+            name = row['field_name']
+            amount = data.get(name) or Decimal('0')
+            if amount > row['due']:
+                self.add_error(name, f'Only {self.cur} {row["due"]:,.2f} is left to pay on this invoice for this project.')
+            total += amount
+        if total <= 0:
+            raise forms.ValidationError('Enter an amount for at least one project.')
+        if data.get('paid_currency') == self.cur:
+            data['exchange_rate'] = Decimal('1')
+        elif data.get('paid_currency') and not (data.get('exchange_rate') or 0) > 0:
+            self.add_error('exchange_rate', f'Enter how many {data["paid_currency"]} make 1 {self.cur}.')
+        data['total'] = total
+        return data

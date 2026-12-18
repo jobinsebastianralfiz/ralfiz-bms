@@ -14,8 +14,8 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from .forms import JointUpdateForm, ProjectRequestForm
-from .models import BusinessPartner, PartnerTeamMember, SeasonGreeting, JointInvoice, JointIssue, JointPayment, JointProject, JointQuote, JointUpdate
-from .views import ITEMS, send_invoice_pdf, send_item_file
+from .models import BusinessPartner, PartnerTeamMember, SeasonGreeting, JointInvoice, JointInvoiceItem, JointIssue, JointPayment, JointProject, JointQuote, JointUpdate
+from .views import ITEMS, invoices_for, send_invoice_pdf, send_item_file
 
 
 def _company():
@@ -215,7 +215,7 @@ def dashboard(request):
     partner = request.partner
     money = can_money(request)
     projects = _projects(visible_projects(request))
-    live = [p for p in projects if p.status != 'cancelled']
+    live = [p for p in projects if p.counts_for_money]
     # Running projects first, then the rest, newest first within each.
     live.sort(key=lambda p: (p.status not in JointProject.ACTIVE, p.status == 'completed'))
     for i, p in enumerate(live):
@@ -252,7 +252,7 @@ def dashboard(request):
         projects=live, upcoming=upcoming, recent=recent,
         recent_pays=[{**e, 'date': d['date']} for d in recent for e in d['events']][:3],
         balance=-t['due_to_partner'],
-        open_invoices=[i for i in _invoices(partner).filter(project__in=[p.pk for p in live]) if i.is_open] if money else [],
+        open_invoices=[i for i in visible_invoices(request, [p.pk for p in live]) if i.is_open] if money else [],
     ))
 
 
@@ -337,7 +337,7 @@ def project_detail(request, pk):
         return redirect(reverse('bizpartners_portal:project', args=[pk]) + '#updates')
     return render(request, 'bizpartners/portal/project_detail.html', _ctx(
         request, 'projects', project=project, m=project.money() if money else {},
-        invoices=_invoices(request.partner).filter(project=project) if money else [],
+        invoices=invoices_for(project, visible_invoices(request, [project])) if money else [],
         quotes=project.quotes.exclude(status='draft') if money else [], payments=project.payments.all() if money else [],
         expenses=project.expenses.all() if money else [],
         credentials=project.access_list(for_partner=True) if access else [],
@@ -351,7 +351,7 @@ def project_detail(request, pk):
 def payments(request):
     projects = visible_projects(request)
     pays = JointPayment.objects.filter(project__in=projects).select_related('project')
-    t = request.partner.totals(projects.exclude(status='cancelled').prefetch_related('payments', 'expenses'))
+    t = request.partner.totals(JointProject.billable(projects).prefetch_related('payments', 'expenses'))
     return render(request, 'bizpartners/portal/payments.html', _ctx(request, 'payments', payments=pays, t=t))
 
 
@@ -364,14 +364,29 @@ def quotes(request):
 
 def _invoices(partner):
     """What the partner may see: every invoice sent to them, and those cancelled after being sent."""
-    return (JointInvoice.objects.filter(project__partner=partner, sent_at__isnull=False).exclude(status='draft')
-            .select_related('project__partner').prefetch_related('items', 'payments'))
+    return (JointInvoice.objects.filter(partner=partner, sent_at__isnull=False).exclude(status='draft')
+            .select_related('project', 'partner').prefetch_related('items__project', 'payments'))
+
+
+def visible_invoices(request, projects=None):
+    """The partner's invoices this login may open, touching `projects` if given.
+
+    A team member sees a combined invoice only when every line is for a project they can open.
+    """
+    qs = _invoices(request.partner)
+    if projects is not None:
+        qs = qs.filter(pk__in=JointInvoice.touching(projects).values('pk'))
+    if request.member is None:
+        return qs
+    vis = visible_projects(request)
+    hidden = JointInvoiceItem.objects.filter(invoice__project__isnull=True).exclude(project__in=vis)
+    return qs.filter(Q(project__in=vis) | Q(project__isnull=True)).exclude(pk__in=hidden.values('invoice'))
 
 
 @partner_required
 @money_only
 def invoices(request):
-    items = list(_invoices(request.partner).filter(project__in=visible_projects(request)))
+    items = list(visible_invoices(request))
     live = [i for i in items if i.status == 'sent']
     return render(request, 'bizpartners/portal/invoices.html', _ctx(
         request, 'invoices', invoices=items, count=len(live), billed=sum(i.total for i in live),
@@ -381,8 +396,7 @@ def invoices(request):
 @partner_required
 @money_only
 def invoice_pdf(request, pk):
-    return send_invoice_pdf(request, get_object_or_404(
-        _invoices(request.partner).filter(project__in=visible_projects(request)), pk=pk))
+    return send_invoice_pdf(request, get_object_or_404(visible_invoices(request), pk=pk))
 
 
 @partner_required
@@ -458,11 +472,11 @@ def alerts(request):
                       'project': p.project.title, 'url': url(p.project_id, 'payments'),
                       'detail': p.payment_date.strftime('%d %b %Y')})
 
-    inv_qs = _invoices(request.partner).filter(project__in=projects) if money else JointInvoice.objects.none()
+    inv_qs = visible_invoices(request, projects) if money else JointInvoice.objects.none()
     for inv in inv_qs.filter(status='sent', sent_at__gt=seen).order_by('-sent_at')[:20]:
         items.append({'kind': 'invoice', 'at': inv.sent_at.isoformat(), 'count': 1,
                       'title': f'New invoice {inv.invoice_number}: {request.partner.currency} {sar(inv.total)}',
-                      'project': inv.project.title, 'url': reverse('bizpartners_portal:invoices'),
+                      'project': inv.project_label, 'url': reverse('bizpartners_portal:invoices'),
                       'detail': inv.title[:140]})
 
     items.sort(key=lambda r: r['at'], reverse=True)

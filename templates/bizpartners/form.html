@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 {% block title %}{{ heading }} - Ralfiz BMS{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/bizpartners.css' %}?v=9">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/bizpartners.css' %}?v=13">{% endblock %}
 {% block content %}
 <div class="page-header">
   <div><h1 class="page-title">{{ heading }}</h1>
@@ -45,7 +45,12 @@
       el.closest('[class*="col-"]').style.display = (el.dataset.deal === 'fixed') === fixed ? '' : 'none';
     });
     label.textContent = fixed ? "Ralfiz's agreed amount *" : 'Contract value (what the client pays) *';
+    if (status) document.querySelectorAll('[data-cancel]').forEach(function (el) {
+      el.closest('[class*="col-"]').style.display = status.value === 'cancelled' ? '' : 'none';
+    });
   }
+  var status = document.getElementById('id_status');
+  if (status) status.addEventListener('change', update);
   deal.addEventListener('change', update);
   update();
 })();

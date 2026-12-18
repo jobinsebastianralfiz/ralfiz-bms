@@ -35,16 +35,22 @@
     </div>
 
     <div class="subject">
+      {% if invoice.is_combined %}
+      <div class="label">Projects</div>
+      <div class="subject-title">{{ invoice.title }}</div>
+      <div class="subject-desc">{{ invoice.project_label }}</div>
+      {% else %}
       <div class="label">Project</div>
       <div class="subject-title">{{ invoice.project.title }}</div>
       {% if invoice.title != invoice.project.title %}<div class="subject-desc">{{ invoice.title }}</div>{% endif %}
+      {% endif %}
     </div>
 
     <table class="items">
       <thead><tr><th class="n">#</th><th>Description</th><th class="r">Qty</th><th class="r">Unit Price</th><th class="r">Amount ({{ cur }})</th></tr></thead>
       <tbody>
         {% for item in invoice.items.all %}
-        <tr><td class="n">{{ forloop.counter }}</td><td><div class="item-desc">{{ item.description }}</div></td>
+        <tr><td class="n">{{ forloop.counter }}</td><td><div class="item-desc">{{ item.description }}</div>{% if invoice.is_combined and item.project %}<div style="font-size:8.5pt; color:#64748b">{{ item.project.title }}</div>{% endif %}</td>
           <td class="r">{{ item.quantity|floatformat:"-2" }}</td><td class="r">{{ item.unit_price|sar }}</td><td class="r">{{ item.amount|sar }}</td></tr>
         {% endfor %}
       </tbody>
