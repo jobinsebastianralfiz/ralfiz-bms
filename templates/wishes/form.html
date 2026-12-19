@@ -2,8 +2,8 @@
 {% block title %}{% if wish %}Edit {{ wish.title }}{% else %}New greeting{% endif %} - Ralfiz BMS{% endblock %}
 {% block content %}
 <div class="page-header">
-  <div><h1 class="page-title">{% if wish %}Edit greeting{% else %}New client greeting{% endif %}</h1>
-    <p class="page-subtitle mb-0">Every client sees this on their own private page, with their name on top.</p></div>
+  <div><h1 class="page-title">{% if wish %}Edit greeting{% else %}New greeting{% endif %}</h1>
+    <p class="page-subtitle mb-0">Write it once. Next you add the people: clients, staff, friends and well-wishers, by typing their name, even if they are not in our system. Each person gets their own private page with their name on it.</p></div>
   <div class="page-actions"><a href="{% if wish %}{% url 'wishes:send' wish.pk %}{% else %}{% url 'wishes:list' %}{% endif %}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left"></i> Back</a></div>
 </div>
 <form method="post" class="card"><div class="card-body">

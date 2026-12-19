@@ -89,3 +89,16 @@ class WishTests(TestCase):
     def test_public_page_open_to_signed_out_visitors_only_staff_pages_need_login(self):
         self.assertEqual(self.public().status_code, 200)
         self.assertEqual(self.client.get(reverse('wishes:send', args=[self.wish.pk])).status_code, 302)
+
+    def test_add_anyone_by_name_from_the_send_page(self):
+        """Someone not in our client list (a well-wisher) gets their own card, listed by name."""
+        self.client.force_login(self.staff)
+        r = self.client.post(reverse('wishes:add', args=[self.wish.pk]), {'name': 'Mr Joseph', 'kind': 'friend', 'phone': '9847012345'})
+        link = WishLink.objects.get(name='Mr Joseph')
+        self.assertIsNone(link.client)
+        self.assertRedirects(r, reverse('wishes:send', args=[self.wish.pk]) + f'#l{link.pk}', fetch_redirect_response=False)
+        page = self.client.get(reverse('wishes:send', args=[self.wish.pk])).content.decode()
+        self.assertIn('Add a person', page)
+        self.assertIn('<strong>Mr Joseph</strong>', page)
+        self.assertIn('Friend / well-wisher', page)
+        self.assertIn('https://wa.me/919847012345?text=Dear%20Mr%20Joseph', page)

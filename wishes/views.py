@@ -4,7 +4,7 @@ from urllib.parse import quote
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import F
+from django.db.models import Case, F, When
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -82,7 +82,7 @@ def wish_form(request, pk=None):
 @login_required
 def wish_send(request, pk):
     wish = get_object_or_404(Wish, pk=pk)
-    links = list(wish.links.select_related('client').order_by(F('client').asc(nulls_first=True), 'name'))
+    links = list(wish.links.select_related('client').order_by(Case(When(kind='general', then=0), default=1), F('client').asc(nulls_first=True), 'name'))
     rows = []
     for link in links:
         url = _public_url(request, link)

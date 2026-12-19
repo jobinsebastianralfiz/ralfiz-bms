@@ -18,5 +18,5 @@ class WishForm(forms.ModelForm):
     def clean_whatsapp_text(self):
         text = self.cleaned_data['whatsapp_text']
         if '{link}' not in text:
-            raise forms.ValidationError('Keep {link} in the text, or the client gets no link.')
+            raise forms.ValidationError('Keep {link} in the text, or they get no link.')
         return text

@@ -80,6 +80,8 @@
   .holly::before, .holly::after { content: ""; height: .25cqw; flex: 0 0 calc(14 * var(--u)); background: linear-gradient(90deg, transparent, rgba(201,154,62,.8)); }
   .holly::after { background: linear-gradient(90deg, rgba(201,154,62,.8), transparent); }
   .holly svg { width: calc(10 * var(--u)); height: calc(10 * var(--u)); flex: none; }
+  .back-art { display: block; width: calc(52 * var(--u)); max-width: 100%; height: auto; margin: 0 auto calc(2 * var(--u)); mix-blend-mode: multiply;
+    -webkit-mask-image: radial-gradient(closest-side, #000 78%, transparent 100%); mask-image: radial-gradient(closest-side, #000 78%, transparent 100%); }
   .dear { margin: 0 0 calc(2.4 * var(--u)); font-family: "Great Vibes", cursive; font-size: calc(9 * var(--u)); color: var(--red); line-height: 1.05; }
   .msg { flex: 0 1 auto; min-height: 0; overflow: auto; font-size: calc(3.35 * var(--u)); line-height: 1.7; color: #3f2e1a; }
   .msg p { margin: 0 0 calc(2.2 * var(--u)); }
@@ -169,9 +171,15 @@
     .front-bottom { grid-column: 2; grid-row: 3; align-self: start; margin-top: calc(6 * var(--u)); padding-right: calc(4 * var(--u)); }
     .merry { font-size: calc(17 * var(--u)); margin-top: calc(4 * var(--u)); }
     .back { flex-direction: row; }
-    .letter { flex: 1.25 1 0; justify-content: center; padding: calc(9 * var(--u)) calc(11 * var(--u)) calc(6 * var(--u)); }
-    .letter .turn { left: calc(11 * var(--u)); bottom: calc(5 * var(--u)); }
-    .contact { flex: 1 1 0; display: flex; flex-direction: column; justify-content: center; padding: calc(8 * var(--u)) calc(8 * var(--u)); }
+    .letter { flex: 1.7 1 0; display: grid; grid-template-columns: 1.05fr 1fr; grid-auto-rows: auto; align-content: center; column-gap: calc(4 * var(--u));
+      padding: calc(9 * var(--u)) calc(8 * var(--u)) calc(9 * var(--u)) calc(10 * var(--u)); }
+    .letter > * { grid-column: 1; }
+    .letter .back-art { grid-column: 2; grid-row: 1 / span 4; align-self: center; width: 118%; max-width: none; margin: 0 0 0 -9%; }
+    .letter .dear { font-size: calc(10 * var(--u)); }
+    .letter .msg { font-size: calc(3.2 * var(--u)); }
+    .letter .turn { left: calc(10 * var(--u)); bottom: calc(4 * var(--u)); }
+    .contact { flex: 1 1 0; display: flex; flex-direction: column; justify-content: center; padding: calc(8 * var(--u)) calc(7 * var(--u)); }
+    .contact h2 { font-size: calc(5.4 * var(--u)) !important; }
     .contact h2 { font-size: calc(6 * var(--u)); }
     .chips { grid-template-columns: 1fr; }
   }
@@ -216,7 +224,7 @@
       <section class="face back" aria-label="Our note">
         <div class="letter">
           {% if over %}<p class="over-note">The season has passed, but our thanks have not.</p>{% endif %}
-          <div class="holly" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="#2f6b3a" d="M12 12c-2-3-6-4-9-2 2 0 3 2 2 3 2 0 3 1 3 3 1-2 3-3 4-4Z"/><path fill="#245a2f" d="M12 12c2-3 6-4 9-2-2 0-3 2-2 3-2 0-3 1-3 3-1-2-3-3-4-4Z"/><circle cx="12" cy="11" r="2.2" fill="#c8202f"/><circle cx="9.8" cy="13" r="1.8" fill="#b3172b"/><circle cx="14.2" cy="13" r="1.8" fill="#d42a3a"/></svg></div>
+          <img class="back-art" src="{% static 'img/wish-santa-watercolor.jpg' %}?v=2" alt="Santa with his sack of gifts beside a Christmas tree">
           <p class="dear">{% if name %}Dear {{ name }},{% else %}Dear friend,{% endif %}</p>
           <div class="msg">{% for p in paragraphs %}<p>{{ p|linebreaksbr }}</p>{% endfor %}</div>
           <p class="sign">{{ wish.sign_off }}</p>
