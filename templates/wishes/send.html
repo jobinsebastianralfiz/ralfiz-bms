@@ -7,20 +7,34 @@
   <div class="page-actions">
     <a href="{% url 'wishes:edit' wish.pk %}" class="btn btn-outline-secondary"><i class="fas fa-pen"></i> Edit text</a>
     {% if missing %}<form method="post" action="{% url 'wishes:make_links' wish.pk %}" style="display:inline">{% csrf_token %}
-      <button class="btn btn-outline-primary" type="submit" title="Adds every active client in the system, each with their own link"><i class="fas fa-users"></i> Add all {{ missing }} client{{ missing|pluralize }} from our list</button></form>{% endif %}
+      <button class="btn btn-outline-primary" type="submit" title="Adds every active client in the system, each with their own link"><i class="fas fa-users"></i> Add all {{ missing }} client{{ missing|pluralize }}</button></form>{% endif %}
+    {% for g in groups %}{% if g.missing %}<form method="post" action="{% url 'wishes:add_group' wish.pk g.kind %}" style="display:inline">{% csrf_token %}
+      <button class="btn btn-outline-primary" type="submit" title="A card for each, with their own link"><i class="fas fa-id-badge"></i> Add all {{ g.missing }} {{ g.label }}</button></form>{% endif %}{% endfor %}
+    {% if groups.0.missing_former or groups.1.missing_former or groups.2.missing_former %}
+    <details class="former-pick"><summary class="btn btn-outline-secondary"><i class="fas fa-clock-rotate-left"></i> Former people</summary>
+      <div class="former-menu">
+      {% for g in groups %}{% if g.missing_former %}<form method="post" action="{% url 'wishes:add_group' wish.pk g.kind %}">{% csrf_token %}<input type="hidden" name="former" value="1">
+        <button class="btn btn-sm btn-light w-100 text-start" type="submit">Add all {{ g.missing_former }} former {{ g.label }}</button></form>{% endif %}{% endfor %}
+        <small class="text-muted d-block mt-1">People who have left. Each gets their own card.</small>
+      </div></details>{% endif %}
+<style>.former-pick{display:inline-block;position:relative}.former-pick summary{list-style:none}.former-pick summary::-webkit-details-marker{display:none}
+.former-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:20;min-width:250px;display:grid;gap:.35rem;padding:.6rem;background:#fff;border:1px solid #e5e7eb;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.12)}</style>
   </div>
 </div>
 <div class="card mb-3" id="addPerson"><div class="card-body">
   <h2 class="h6 mb-1"><i class="fas fa-user-plus text-danger"></i> Add a person</h2>
   <p class="text-muted small mb-2">Anyone at all: a client who is not in our system, staff, a friend or a well-wisher. They get their own card with their name on it.</p>
-  <form method="post" action="{% url 'wishes:add' wish.pk %}" class="row g-2 align-items-end">{% csrf_token %}
-    <div class="col-md-4"><label class="form-label small mb-1">Name on the card</label><input name="name" class="form-control" placeholder="e.g. Ajith" required maxlength="120" autofocus></div>
+  <form method="post" action="{% url 'wishes:add' wish.pk %}" class="row g-2 align-items-end" id="addForm">{% csrf_token %}<input type="hidden" name="client" value="">
+    <div class="col-md-4"><label class="form-label small mb-1">Name on the card <span class="text-muted" id="pickHint"></span></label><input name="name" class="form-control" placeholder="Type a name" required maxlength="120" autocomplete="off" autofocus></div>
     <div class="col-md-3"><label class="form-label small mb-1">Who is it</label><select name="kind" class="form-select">
-      <option value="client">Client</option><option value="staff">Staff</option><option value="friend" selected>Friend / well-wisher</option></select></div>
+      <option value="client">Client</option><option value="staff">Staff</option><option value="intern">Intern</option><option value="student">Project student</option><option value="friend" selected>Friend / well-wisher</option></select></div>
     <div class="col-md-3"><label class="form-label small mb-1">WhatsApp number <span class="text-muted">(optional)</span></label><input name="phone" class="form-control" placeholder="98950 00000" inputmode="tel" maxlength="20"></div>
     <div class="col-md-2"><button class="btn btn-danger w-100" type="submit"><i class="fas fa-wand-magic-sparkles"></i> Make card</button></div>
   </form>
 </div></div>
+{% for g in groups %}<datalist id="dl-{{ g.kind }}" data-label="{{ g.label }}">{% for p in g.people %}<option value="{{ p.name }}" data-phone="{{ p.phone }}"></option>{% endfor %}{% for p in g.former %}<option value="{{ p.name }}" data-phone="{{ p.phone }}">former</option>{% endfor %}</datalist>
+{% endfor %}
+<datalist id="dl-client" data-label="clients">{% for c in clients %}<option value="{{ c.name }}" data-phone="{{ c.phone }}" data-id="{{ c.id }}">{{ c.company }}</option>{% endfor %}</datalist>
 <div class="alert alert-info" style="font-size:.9rem">
   <i class="fas fa-shield-halved"></i> <span>Each link has a long random code, so nobody can guess another person's page. If a link goes to the wrong person, press <strong>New link</strong> and the old one stops working. Opening a link while you are signed in here is not counted.</span>
 </div>
@@ -52,6 +66,33 @@
 {% endblock %}
 {% block extra_js %}
 <script>
+(function () {  // Staff or Client: the name box suggests people from our lists and fills their number
+  var f = document.getElementById('addForm'); if (!f) return;
+  var kind = f.querySelector('[name=kind]'), name = f.querySelector('[name=name]'), phone = f.querySelector('[name=phone]'),
+      client = f.querySelector('[name=client]'), hint = document.getElementById('pickHint');
+  function lists() {
+    var dl = document.getElementById('dl-' + kind.value), id = dl ? dl.id : '';
+    var n = dl ? dl.options.length : 0;
+    if (id && n) name.setAttribute('list', id); else name.removeAttribute('list');
+    hint.textContent = n ? '· pick from ' + n + ' ' + dl.dataset.label : '';
+    client.value = '';
+  }
+  function pick() {
+    client.value = '';
+    var id = name.getAttribute('list'); if (!id) return;
+    var opts = document.getElementById(id).options;
+    for (var i = 0; i < opts.length; i++) {
+      if (opts[i].value === name.value) {
+        if (opts[i].dataset.phone) phone.value = opts[i].dataset.phone;
+        if (opts[i].dataset.id) client.value = opts[i].dataset.id;
+        return;
+      }
+    }
+  }
+  kind.addEventListener('change', function () { lists(); name.focus(); });
+  name.addEventListener('input', pick);
+  lists();
+})();
 document.addEventListener('click', function (e) {
   var c = e.target.closest('[data-copy]');
   if (c) {

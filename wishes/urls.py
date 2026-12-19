@@ -15,5 +15,6 @@ urlpatterns = [
     path('greetings/clients/quick/', views.wish_quick_add, name='quick'),
     path('greetings/clients/<uuid:pk>/add/', views.wish_quick_add, name='add'),
     path('greetings/clients/<uuid:pk>/make-links/', views.wish_make_links, name='make_links'),
+    path('greetings/clients/<uuid:pk>/add/<str:group>/', views.wish_add_group, name='add_group'),
     path('greetings/clients/<uuid:pk>/links/<uuid:link_pk>/', views.wish_link_update, name='link_update'),
 ]

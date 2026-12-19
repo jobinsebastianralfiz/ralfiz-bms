@@ -76,7 +76,7 @@ class WishTests(TestCase):
         self.client.post(url)
         self.assertEqual(self.wish.links.filter(kind='client', client__isnull=False).count(), 1)
         page = self.client.get(reverse('wishes:send', args=[self.wish.pk]))
-        self.assertContains(page, 'https://wa.me/919876543210?text=Dear%20Riya')
+        self.assertContains(page, 'https://api.whatsapp.com/send?phone=919876543210&amp;text=Dear%20Riya')
 
     def test_dashboard_quick_send_by_name(self):
         self.client.force_login(self.staff)
@@ -86,7 +86,7 @@ class WishTests(TestCase):
         link = WishLink.objects.get(name='Fathima')
         self.assertEqual((link.kind, link.wish), ('staff', self.wish))
         self.assertTrue(d['url'].endswith(f'/w/{link.token}/'))
-        self.assertTrue(d['wa'].startswith('https://wa.me/919876543210?text=Dear%20Fathima'))
+        self.assertTrue(d['wa'].startswith('https://api.whatsapp.com/send?phone=919876543210&text=Dear%20Fathima'))
         self.assertEqual(self.client.post(reverse('wishes:quick'), {'name': ''}, HTTP_X_REQUESTED_WITH='fetch').status_code, 400)
 
     def test_public_page_open_to_signed_out_visitors_only_staff_pages_need_login(self):
@@ -104,7 +104,7 @@ class WishTests(TestCase):
         self.assertIn('Add a person', page)
         self.assertIn('<strong>Mr Joseph</strong>', page)
         self.assertIn('Friend / well-wisher', page)
-        self.assertIn('https://wa.me/919847012345?text=Dear%20Mr%20Joseph', page)
+        self.assertIn('https://api.whatsapp.com/send?phone=919847012345&amp;text=Dear%20Mr%20Joseph', page)
 
     def test_old_long_links_still_open(self):
         old = WishLink.objects.create(wish=self.wish, name='Old', token='A' * 24)
@@ -140,3 +140,53 @@ class WishTests(TestCase):
         self.wish.message_friend = ''
         self.wish.save()
         self.assertIn('trusting us with your work', self.public(friend.token).content.decode())
+
+    def test_staff_list_and_add_all_staff(self):
+        from core.models import TeamMember
+        from employees.models import Employee
+        u = User.objects.create_user('neha', first_name='Neha', last_name='K')
+        Employee.objects.create(user=u, employee_id='EMP9', employment_type='permanent', phone='9800011122')
+        TeamMember.objects.create(name='Rahul', phone='9800033344')
+        TeamMember.objects.create(name='Gone', is_active=False)
+        self.client.force_login(self.staff)
+        page = self.client.get(reverse('wishes:send', args=[self.wish.pk])).content.decode()
+        self.assertIn('<option value="Neha K" data-phone="9800011122">', page)
+        self.assertIn('<option value="Rahul"', page)
+        self.assertIn('<option value="Gone" data-phone="">former</option>', page)  # people who left can be picked too
+        self.assertIn('Add all 2 staff', page)
+        self.client.post(reverse('wishes:add_group', args=[self.wish.pk, 'staff']))
+        self.client.post(reverse('wishes:add_group', args=[self.wish.pk, 'staff']))  # twice makes no copies
+        self.assertEqual(sorted(WishLink.objects.filter(kind='staff').values_list('name', 'phone')),
+                         [('Neha K', '9800011122'), ('Rahul', '9800033344')])
+
+    def test_picking_a_client_links_them_and_never_twice(self):
+        c = Client.objects.create(name='Ajith Kumar', phone='9895000000')
+        self.client.force_login(self.staff)
+        self.client.post(reverse('wishes:add', args=[self.wish.pk]), {'name': 'Ajith Kumar', 'kind': 'client', 'client': c.pk})
+        self.client.post(reverse('wishes:add', args=[self.wish.pk]), {'name': 'Ajith Kumar', 'kind': 'client', 'client': c.pk})
+        self.assertEqual(WishLink.objects.filter(client=c).count(), 1)
+
+    def test_interns_and_project_students_are_their_own_groups(self):
+        from employees.models import Employee
+        for uname, etype, status in (('anu', 'intern', 'active'), ('basil', 'project', 'active'),
+                                     ('chris', 'fulltime', 'active'), ('dev', 'intern', 'inactive')):
+            u = User.objects.create_user(uname, first_name=uname.title())
+            Employee.objects.create(user=u, employee_id=uname, employment_type=etype, status=status)
+        self.client.force_login(self.staff)
+        page = self.client.get(reverse('wishes:send', args=[self.wish.pk])).content.decode()
+        self.assertIn('Add all 1 interns', page)
+        self.assertIn('Add all 1 project students', page)
+        self.assertIn('Add all 1 former interns', page)
+        for g in ('staff', 'intern', 'student'):
+            self.client.post(reverse('wishes:add_group', args=[self.wish.pk, g]))
+        self.assertFalse(WishLink.objects.filter(name='Dev').exists())  # former ones only when asked
+        self.client.post(reverse('wishes:add_group', args=[self.wish.pk, 'intern']), {'former': '1'})
+        self.assertEqual(dict(WishLink.objects.exclude(name='Ajith').values_list('name', 'kind')),
+                         {'Anu': 'intern', 'Basil': 'student', 'Chris': 'staff', 'Dev': 'intern'})
+        self.assertEqual(self.client.post(reverse('wishes:add_group', args=[self.wish.pk, 'client'])).status_code, 404)
+        self.client.logout()
+        ip = self.public(WishLink.objects.get(name='Anu').token).content.decode()
+        sp = self.public(WishLink.objects.get(name='Basil').token).content.decode()
+        self.assertIn('learn, build and grow with us', ip)
+        self.assertIn('choosing Ralfiz for your academic project', sp)
+        self.assertNotIn("Let's build something", ip + sp)

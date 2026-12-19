@@ -36,6 +36,17 @@ class Wish(models.Model):
         default='Thank you for all the hard work, ideas and care you gave this year. Everything we built, we built '
                 'together, and we are proud to have you on the team.\n\nMay this Christmas bring you rest, joy and '
                 'time with the people you love, and may the new year bring you growth and many new wins.')
+    message_intern = models.TextField(
+        'Message for interns', max_length=900, blank=True,
+        default='Thank you for the curiosity, effort and energy you brought to Ralfiz this year. It has been a joy '
+                'to watch you learn, build and grow with us.\n\nMay this Christmas bring you rest and happy moments '
+                'with your family, and may the new year bring you new skills, confidence and great opportunities.')
+    message_student = models.TextField(
+        'Message for project students', max_length=900, blank=True,
+        default='Thank you for choosing Ralfiz for your academic project. Watching your idea turn into working '
+                'software has been a joy for our whole team.\n\nMay this Christmas bring you peace and happy '
+                'moments with your family, and may the new year bring you top marks, new skills and a bright start '
+                'to your career.')
     sign_off = models.CharField(max_length=120, default='With warm wishes, Team Ralfiz Technologies')
     theme = models.CharField(max_length=20, choices=THEME_CHOICES, default='christmas')
     whatsapp_text = models.CharField(
@@ -62,7 +73,8 @@ class Wish(models.Model):
 
     def message_for(self, kind):
         """Clients (and the general link) get the work message; friends and staff get their own."""
-        text = {'friend': self.message_friend, 'staff': self.message_staff}.get(kind, '')
+        text = {'friend': self.message_friend, 'staff': self.message_staff,
+                'intern': self.message_intern, 'student': self.message_student}.get(kind, '')
         return text.strip() or self.message
 
     @property
@@ -72,7 +84,9 @@ class Wish(models.Model):
 
 class WishLink(models.Model):
     """One private link: for a client, a staff member, a friend, or a general one to share anywhere."""
-    KIND_CHOICES = [('client', 'Client'), ('staff', 'Staff'), ('friend', 'Friend'), ('general', 'General link')]
+    KIND_CHOICES = [('client', 'Client'), ('staff', 'Staff'), ('intern', 'Intern'), ('student', 'Project student'),
+                    ('friend', 'Friend'), ('general', 'General link')]
+    TEAM_KINDS = ('staff', 'intern', 'student')  # our own people: no 'work with us' box on their card
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     kind = models.CharField(max_length=10, choices=KIND_CHOICES, default='friend')
     phone = models.CharField(max_length=20, blank=True, help_text='WhatsApp number, for the send button.')

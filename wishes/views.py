@@ -12,7 +12,8 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from core.models import Client, CompanySettings
+from core.models import Client, CompanySettings, TeamMember
+from employees.models import Employee
 
 from .forms import WishForm
 from .models import Wish, WishLink
@@ -36,7 +37,35 @@ def _wa_number(raw):
 def _whatsapp(wish, link, url):
     phone = _wa_number(link.phone or (link.client.whatsapp or link.client.phone if link.client else ''))
     text = wish.whatsapp_text.replace('{name}', link.name or 'friend').replace('{link}', url)
-    return {'phone': phone, 'wa': f'https://wa.me/{phone}?text={quote(text)}' if phone else f'https://wa.me/?text={quote(text)}'}
+    # api.whatsapp.com keeps emoji such as the tree intact; the wa.me short form turns them into a broken box.
+    base = f'https://api.whatsapp.com/send?phone={phone}&text=' if phone else 'https://api.whatsapp.com/send?text='
+    return {'phone': phone, 'wa': base + quote(text)}
+
+
+GROUP_TYPES = {'intern': ['intern'], 'student': ['project']}  # Employee.employment_type for each group
+
+
+CURRENT = ('active', 'on_leave')
+
+
+def _people(group, former=False):
+    """People of one group: 'staff' (employees and team members), 'intern' or 'student'.
+    former=True gives those who have left (inactive or terminated) instead of the current ones."""
+    people = {}
+    emps = Employee.objects.select_related('user')
+    emps = emps.exclude(status__in=CURRENT) if former else emps.filter(status__in=CURRENT)
+    if group in GROUP_TYPES:
+        emps = emps.filter(employment_type__in=GROUP_TYPES[group])
+    else:
+        emps = emps.exclude(employment_type__in=sum(GROUP_TYPES.values(), []))
+    for e in emps:
+        people[('u', e.user_id)] = (e.user.get_full_name() or e.user.username, e.phone)
+    if group == 'staff':
+        interns = set(Employee.objects.filter(employment_type__in=sum(GROUP_TYPES.values(), [])).values_list('user_id', flat=True))
+        for t in TeamMember.objects.filter(is_active=not former):
+            if t.user_id not in interns:
+                people.setdefault(('u', t.user_id) if t.user_id else ('t', t.pk), (t.name, t.phone))
+    return sorted(({'name': n, 'phone': p or ''} for n, p in people.values() if n), key=lambda d: d['name'].lower())
 
 
 def _pretty_phone(raw):
@@ -90,8 +119,17 @@ def wish_send(request, pk):
         rows.append({'link': link, 'url': url, **_whatsapp(wish, link, url)})
     have = {l.client_id for l in links if l.client_id}
     missing = Client.objects.filter(is_active=True).exclude(pk__in=have).count()
+    groups = []
+    for kind, label in (('staff', 'staff'), ('intern', 'interns'), ('student', 'project students')):
+        people, gone = _people(kind), _people(kind, former=True)
+        have_names = {l.name.strip().lower() for l in links if l.kind == kind}
+        groups.append({'kind': kind, 'label': label, 'people': people, 'former': gone,
+                       'missing': sum(1 for p in people if p['name'].strip().lower() not in have_names),
+                       'missing_former': sum(1 for p in gone if p['name'].strip().lower() not in have_names)})
+    clients = [{'id': c.pk, 'name': c.name, 'company': c.company_name, 'phone': c.whatsapp or c.phone}
+               for c in Client.objects.filter(is_active=True).order_by('name')]
     return render(request, 'wishes/send.html', {
-        'wish': wish, 'rows': rows, 'missing': missing,
+        'wish': wish, 'rows': rows, 'missing': missing, 'groups': groups, 'clients': clients,
         'opened': sum(1 for l in links if l.opens), 'total': len(links)})
 
 
@@ -110,6 +148,21 @@ def wish_make_links(request, pk):
 
 @login_required
 @require_POST
+def wish_add_group(request, pk, group):
+    """A card for everyone in a group (staff, interns, project students) who has none yet."""
+    if group not in WishLink.TEAM_KINDS:
+        raise Http404
+    wish = get_object_or_404(Wish, pk=pk)
+    have = {n.strip().lower() for n in wish.links.filter(kind=group).values_list('name', flat=True)}
+    new = [WishLink(wish=wish, kind=group, name=p['name'], phone=p['phone'][:20])
+           for p in _people(group, former=request.POST.get('former') == '1') if p['name'].strip().lower() not in have]
+    WishLink.objects.bulk_create(new)
+    messages.success(request, f'{len(new)} card{"s" if len(new) != 1 else ""} made.')
+    return redirect('wishes:send', pk=pk)
+
+
+@login_required
+@require_POST
 def wish_quick_add(request, pk=None):
     """Type a name (and a WhatsApp number): a private card for anyone. JSON for the dashboard box."""
     wish = get_object_or_404(Wish, pk=pk) if pk else current_wish()
@@ -121,8 +174,18 @@ def wish_quick_add(request, pk=None):
             return JsonResponse({'detail': msg}, status=400)
         messages.error(request, msg)
         return redirect('wishes:list')
-    kind = request.POST.get('kind') if request.POST.get('kind') in ('client', 'staff', 'friend') else 'friend'
-    link = WishLink.objects.create(wish=wish, name=name, kind=kind, phone=request.POST.get('phone', '').strip()[:20])
+    kind = request.POST.get('kind') if request.POST.get('kind') in ('client', 'staff', 'intern', 'student', 'friend') else 'friend'
+    client = None
+    if kind == 'client' and request.POST.get('client'):  # picked from our client list
+        client = Client.objects.filter(pk=request.POST['client']).first()
+        old = wish.links.filter(client=client).first() if client else None
+        if old:
+            if ajax:
+                return JsonResponse({'detail': f'{name} already has a card.'}, status=400)
+            messages.info(request, f'{name} already has a card. It is highlighted below.')
+            return redirect(reverse('wishes:send', args=[wish.pk]) + f'#l{old.pk}')
+    link = WishLink.objects.create(wish=wish, name=name, kind=kind, client=client,
+                                   phone=request.POST.get('phone', '').strip()[:20])
     url = _public_url(request, link)
     if ajax:
         return JsonResponse({'name': name, 'url': url, 'manage': reverse('wishes:send', args=[wish.pk]), **_whatsapp(wish, link, url)})
@@ -183,7 +246,7 @@ def public_wish(request, token):
         'wish': wish, 'link': link, 'name': link.name, 'company': company,
         'logo': company.logo_data_uri, 'over': wish.is_over,
         'paragraphs': [p.strip() for p in wish.message_for(link.kind).split('\n\n') if p.strip()],
-        'show_contact': link.kind != 'staff',  # our own team does not need the 'work with us' box
+        'show_contact': link.kind not in WishLink.TEAM_KINDS,  # our own people do not need the 'work with us' box
         'reply_wa': _wa_number(company.phone),
         'og_image': request.build_absolute_uri('/static/img/wish-christmas-og.jpg'),
         'phone': company.phone, 'phone_wa': _wa_number(company.phone), 'email': company.email,
