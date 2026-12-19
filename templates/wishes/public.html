@@ -232,7 +232,7 @@
         </div>
         {% if wish.contact_line and show_contact %}
         <div class="contact">
-          {% if link.kind == 'friend' %}<p class="kick-s">Stay in touch</p>
+          {% if link.kind == 'friend' or link.former %}<p class="kick-s">Stay in touch</p>
           <h2>Let's catch up in {{ year }}</h2>
           <p>Call or message us any time. And if you ever need a website, an app or business software, we are here for you.</p>
           {% else %}<p class="kick-s">Work with us</p>

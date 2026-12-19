@@ -24,7 +24,7 @@
 <div class="card mb-3" id="addPerson"><div class="card-body">
   <h2 class="h6 mb-1"><i class="fas fa-user-plus text-danger"></i> Add a person</h2>
   <p class="text-muted small mb-2">Anyone at all: a client who is not in our system, staff, a friend or a well-wisher. They get their own card with their name on it.</p>
-  <form method="post" action="{% url 'wishes:add' wish.pk %}" class="row g-2 align-items-end" id="addForm">{% csrf_token %}<input type="hidden" name="client" value="">
+  <form method="post" action="{% url 'wishes:add' wish.pk %}" class="row g-2 align-items-end" id="addForm">{% csrf_token %}<input type="hidden" name="client" value=""><input type="hidden" name="former" value="">
     <div class="col-md-4"><label class="form-label small mb-1">Name on the card <span class="text-muted" id="pickHint"></span></label><input name="name" class="form-control" placeholder="Type a name" required maxlength="120" autocomplete="off" autofocus></div>
     <div class="col-md-3"><label class="form-label small mb-1">Who is it</label><select name="kind" class="form-select">
       <option value="client">Client</option><option value="staff">Staff</option><option value="intern">Intern</option><option value="student">Project student</option><option value="friend" selected>Friend / well-wisher</option></select></div>
@@ -44,11 +44,11 @@
     <tbody>
     {% for r in rows %}{% with l=r.link %}
       <tr id="l{{ l.pk }}">
-        <td>{% if l.client %}<strong>{{ l.client.company_name|default:l.client.name }}</strong><div class="text-muted small">{{ l.client.whatsapp|default:l.client.phone|default:"no phone" }}</div>{% elif l.kind == 'general' %}<strong>General link</strong><div class="text-muted small">for social media or anyone</div>{% else %}<strong>{{ l.name|default:"(no name)" }}</strong> <span class="badge bg-light text-dark border">{% if l.kind == 'friend' %}Friend / well-wisher{% else %}{{ l.get_kind_display }}{% endif %}</span><div class="text-muted small">{{ l.phone|default:"no phone" }}</div>{% endif %}</td>
+        <td>{% if l.client %}<strong>{{ l.client.company_name|default:l.client.name }}</strong><div class="text-muted small">{{ l.client.whatsapp|default:l.client.phone|default:"no phone" }}</div>{% elif l.kind == 'general' %}<strong>General link</strong><div class="text-muted small">for social media or anyone</div>{% else %}<strong>{{ l.name|default:"(no name)" }}</strong> <span class="badge bg-light text-dark border">{% if l.kind == 'friend' %}Friend / well-wisher{% elif l.former %}Former {{ l.get_kind_display|lower }}{% else %}{{ l.get_kind_display }}{% endif %}</span><div class="text-muted small">{{ l.phone|default:"no phone" }}</div>{% endif %}</td>
         <td><form method="post" action="{% url 'wishes:link_update' wish.pk l.pk %}" style="display:flex; gap:.35rem">{% csrf_token %}
           <input name="name" value="{{ l.name }}" class="form-control form-control-sm" style="max-width:190px" placeholder="{% if l.client %}Dear …{% else %}no name{% endif %}">
           <button class="btn btn-sm btn-outline-secondary" title="Save name"><i class="fas fa-check"></i></button></form></td>
-        <td>{% if l.opens %}<span class="badge bg-success">Opened {{ l.opens }}×</span><div class="text-muted small">{{ l.last_opened_at|date:"j M, H:i" }}</div>
+        <td data-status>{% if l.opens %}<span class="badge bg-success">Opened {{ l.opens }}×</span><div class="text-muted small">{{ l.last_opened_at|date:"j M, H:i" }}</div>
             {% elif l.sent_at %}<span class="badge bg-warning text-dark">Sent</span>{% else %}<span class="text-muted small">Not yet</span>{% endif %}</td>
         <td><div style="display:flex; gap:.35rem; flex-wrap:wrap">
           <a href="{{ r.wa }}" target="_blank" rel="noopener" class="btn btn-sm btn-success" data-mark-sent="{% url 'wishes:link_update' wish.pk l.pk %}"><i class="fab fa-whatsapp"></i> WhatsApp{% if not r.phone and l.kind != 'general' %} (pick chat){% endif %}</a>
@@ -77,14 +77,16 @@
     hint.textContent = n ? '· pick from ' + n + ' ' + dl.dataset.label : '';
     client.value = '';
   }
+  var former = f.querySelector('[name=former]');
   function pick() {
-    client.value = '';
+    client.value = ''; former.value = '';
     var id = name.getAttribute('list'); if (!id) return;
     var opts = document.getElementById(id).options;
     for (var i = 0; i < opts.length; i++) {
       if (opts[i].value === name.value) {
         if (opts[i].dataset.phone) phone.value = opts[i].dataset.phone;
         if (opts[i].dataset.id) client.value = opts[i].dataset.id;
+        if (opts[i].textContent === 'former') former.value = '1';
         return;
       }
     }
@@ -104,7 +106,10 @@ document.addEventListener('click', function (e) {
     var fd = new FormData();
     fd.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
     fd.append('action', 'sent');
-    fetch(w.dataset.markSent, {method: 'POST', body: fd, credentials: 'same-origin', redirect: 'manual'});
+    var cell = w.closest('tr').querySelector('[data-status]');
+    fetch(w.dataset.markSent, {method: 'POST', body: fd, credentials: 'same-origin', headers: {'X-Requested-With': 'fetch'}})
+      .then(function (r) { return r.json(); })
+      .then(function (d) { if (d.sent && !d.opens && cell) cell.innerHTML = '<span class="badge bg-warning text-dark">Sent</span><div class="text-muted small">just now</div>'; });
   }
 });
 </script>

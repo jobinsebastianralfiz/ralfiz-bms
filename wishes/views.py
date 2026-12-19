@@ -154,8 +154,9 @@ def wish_add_group(request, pk, group):
         raise Http404
     wish = get_object_or_404(Wish, pk=pk)
     have = {n.strip().lower() for n in wish.links.filter(kind=group).values_list('name', flat=True)}
-    new = [WishLink(wish=wish, kind=group, name=p['name'], phone=p['phone'][:20])
-           for p in _people(group, former=request.POST.get('former') == '1') if p['name'].strip().lower() not in have]
+    former = request.POST.get('former') == '1'
+    new = [WishLink(wish=wish, kind=group, name=p['name'], phone=p['phone'][:20], former=former)
+           for p in _people(group, former=former) if p['name'].strip().lower() not in have]
     WishLink.objects.bulk_create(new)
     messages.success(request, f'{len(new)} card{"s" if len(new) != 1 else ""} made.')
     return redirect('wishes:send', pk=pk)
@@ -185,10 +186,12 @@ def wish_quick_add(request, pk=None):
             messages.info(request, f'{name} already has a card. It is highlighted below.')
             return redirect(reverse('wishes:send', args=[wish.pk]) + f'#l{old.pk}')
     link = WishLink.objects.create(wish=wish, name=name, kind=kind, client=client,
+                                   former=kind in WishLink.TEAM_KINDS and request.POST.get('former') == '1',
                                    phone=request.POST.get('phone', '').strip()[:20])
     url = _public_url(request, link)
     if ajax:
-        return JsonResponse({'name': name, 'url': url, 'manage': reverse('wishes:send', args=[wish.pk]), **_whatsapp(wish, link, url)})
+        return JsonResponse({'name': name, 'url': url, 'manage': reverse('wishes:send', args=[wish.pk]),
+                             'sent_url': reverse('wishes:link_update', args=[wish.pk, link.pk]), **_whatsapp(wish, link, url)})
     messages.success(request, f'Card for {name} made. Send it below.')
     return redirect(reverse('wishes:send', args=[wish.pk]) + f'#l{link.pk}')
 
@@ -200,6 +203,8 @@ def wish_link_update(request, pk, link_pk):
     if request.POST.get('action') == 'sent':
         link.sent_at = timezone.now()
         link.save(update_fields=['sent_at'])
+        if request.headers.get('x-requested-with') == 'fetch':
+            return JsonResponse({'sent': True, 'opens': link.opens})
         return redirect(reverse('wishes:send', args=[pk]) + f'#l{link.pk}')
     if request.POST.get('action') == 'new_token':
         from .models import new_token
@@ -245,8 +250,8 @@ def public_wish(request, token):
     resp = render(request, 'wishes/public.html', {
         'wish': wish, 'link': link, 'name': link.name, 'company': company,
         'logo': company.logo_data_uri, 'over': wish.is_over,
-        'paragraphs': [p.strip() for p in wish.message_for(link.kind).split('\n\n') if p.strip()],
-        'show_contact': link.kind not in WishLink.TEAM_KINDS,  # our own people do not need the 'work with us' box
+        'paragraphs': [p.strip() for p in wish.message_for(link.kind, link.former).split('\n\n') if p.strip()],
+        'show_contact': link.former or link.kind not in WishLink.TEAM_KINDS,  # our own people do not need the 'work with us' box
         'reply_wa': _wa_number(company.phone),
         'og_image': request.build_absolute_uri('/static/img/wish-christmas-og.jpg'),
         'phone': company.phone, 'phone_wa': _wa_number(company.phone), 'email': company.email,

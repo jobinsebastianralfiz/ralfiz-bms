@@ -190,3 +190,31 @@ class WishTests(TestCase):
         self.assertIn('learn, build and grow with us', ip)
         self.assertIn('choosing Ralfiz for your academic project', sp)
         self.assertNotIn("Let's build something", ip + sp)
+
+    def test_people_who_left_get_the_former_message(self):
+        from employees.models import Employee
+        u = User.objects.create_user('dev', first_name='Dev')
+        Employee.objects.create(user=u, employee_id='dev', employment_type='intern', status='inactive')
+        self.client.force_login(self.staff)
+        self.client.post(reverse('wishes:add_group', args=[self.wish.pk, 'intern']), {'former': '1'})
+        self.client.post(reverse('wishes:add', args=[self.wish.pk]), {'name': 'Old Staff', 'kind': 'staff', 'former': '1'})
+        self.client.post(reverse('wishes:add', args=[self.wish.pk]), {'name': 'Pal', 'kind': 'friend', 'former': '1'})
+        self.assertEqual(dict(WishLink.objects.filter(name__in=['Dev', 'Old Staff', 'Pal']).values_list('name', 'former')),
+                         {'Dev': True, 'Old Staff': True, 'Pal': False})  # 'former' only means something for our team
+        self.assertIn('Former intern', self.client.get(reverse('wishes:send', args=[self.wish.pk])).content.decode())
+        self.client.logout()
+        page = self.public(WishLink.objects.get(name='Dev').token).content.decode()
+        self.assertIn('a real pleasure to have you with us', page)
+        self.assertNotIn('learn, build and grow with us', page)
+        self.assertIn('Stay in touch', page)
+
+    def test_whatsapp_button_marks_sent(self):
+        self.client.force_login(self.staff)
+        d = self.client.post(reverse('wishes:quick'), {'name': 'Riya'}, HTTP_X_REQUESTED_WITH='fetch').json()
+        link = WishLink.objects.get(name='Riya')
+        self.assertEqual(d['sent_url'], reverse('wishes:link_update', args=[self.wish.pk, link.pk]))
+        r = self.client.post(d['sent_url'], {'action': 'sent'}, HTTP_X_REQUESTED_WITH='fetch')
+        self.assertEqual(r.json(), {'sent': True, 'opens': 0})
+        link.refresh_from_db()
+        self.assertIsNotNone(link.sent_at)
+        self.assertContains(self.client.get(reverse('wishes:send', args=[self.wish.pk])), 'bg-warning text-dark">Sent<')

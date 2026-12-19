@@ -55,10 +55,17 @@
         url = res.d.url;
         done.querySelector('.qw-msg span').textContent = res.d.name + '\u2019s card is ready.';
         done.querySelector('.qw-wa').href = res.d.wa;
+        done.querySelector('.qw-wa').dataset.sentUrl = res.d.sent_url;
         done.querySelector('.qw-view').href = url;
         form.hidden = true; done.hidden = false;
       })
       .finally(function () { btn.disabled = false; });
+  });
+  box.querySelector('.qw-wa').addEventListener('click', function () {  // note it as sent; WhatsApp opens as usual
+    var fd = new FormData(); fd.append('csrfmiddlewaretoken', form.querySelector('[name=csrfmiddlewaretoken]').value); fd.append('action', 'sent');
+    var msg = done.querySelector('.qw-msg span'), a = this;
+    fetch(a.dataset.sentUrl, {method: 'POST', body: fd, credentials: 'same-origin', headers: {'X-Requested-With': 'fetch'}})
+      .then(function (r) { if (r.ok) msg.textContent = msg.textContent.replace('is ready.', 'was sent.'); });
   });
   box.querySelector('.qw-copy').addEventListener('click', function () {
     var b = this; navigator.clipboard.writeText(url).then(function () { b.innerHTML = '<i class="fas fa-check"></i> Copied'; });

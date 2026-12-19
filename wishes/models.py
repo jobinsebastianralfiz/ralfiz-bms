@@ -47,6 +47,12 @@ class Wish(models.Model):
                 'software has been a joy for our whole team.\n\nMay this Christmas bring you peace and happy '
                 'moments with your family, and may the new year bring you top marks, new skills and a bright start '
                 'to your career.')
+    message_former = models.TextField(
+        'Message for former staff, interns and students', max_length=900, blank=True,
+        default='It was a real pleasure to have you with us at Ralfiz. The work you did and the time we shared are '
+                'still a part of who we are today, and we often think of you.\n\nMay this Christmas bring you peace, '
+                'joy and warm moments with the people you love, and may the new year bring you every success on '
+                'the road ahead.')
     sign_off = models.CharField(max_length=120, default='With warm wishes, Team Ralfiz Technologies')
     theme = models.CharField(max_length=20, choices=THEME_CHOICES, default='christmas')
     whatsapp_text = models.CharField(
@@ -71,8 +77,10 @@ class Wish(models.Model):
     def opened_count(self):
         return sum(1 for link in self.links.all() if link.opens)
 
-    def message_for(self, kind):
-        """Clients (and the general link) get the work message; friends and staff get their own."""
+    def message_for(self, kind, former=False):
+        """Clients (and the general link) get the work message; friends, our team and people who left get their own."""
+        if former and self.message_former.strip():
+            return self.message_former.strip()
         text = {'friend': self.message_friend, 'staff': self.message_staff,
                 'intern': self.message_intern, 'student': self.message_student}.get(kind, '')
         return text.strip() or self.message
@@ -90,6 +98,7 @@ class WishLink(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     kind = models.CharField(max_length=10, choices=KIND_CHOICES, default='friend')
     phone = models.CharField(max_length=20, blank=True, help_text='WhatsApp number, for the send button.')
+    former = models.BooleanField(default=False, help_text='Used to work or study with us; gets the former message.')
     wish = models.ForeignKey(Wish, on_delete=models.CASCADE, related_name='links')
     client = models.ForeignKey('core.Client', on_delete=models.CASCADE, null=True, blank=True, related_name='wish_links')
     name = models.CharField(max_length=120, blank=True, help_text='Shown as "Dear …". Blank = no name.')
