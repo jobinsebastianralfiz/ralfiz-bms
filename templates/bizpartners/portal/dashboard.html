@@ -18,12 +18,41 @@
 {% include 'bizpartners/portal/_greeting.html' %}
 {% include 'bizpartners/portal/_whats_new.html' %}
 
-{% for project in cancelled %}{% with m=project.m %}
-<div class="pp-cancelled">
-  <a class="pp-cancelled-link" href="{% url 'bizpartners_portal:project' project.pk %}">{{ project.title }} <i class="fas fa-arrow-right"></i></a>
-  {% include 'bizpartners/_cancelled.html' with staff=False from_dashboard=True %}
+{% for project in cancelled %}{% with m=project.m cur=project.currency %}
+<div class="pp-cancel-banner">
+  <span class="pp-cancel-banner-ico" aria-hidden="true"><i class="fas fa-ban"></i></span>
+  <div class="pp-cancel-banner-text">
+    <strong>{{ project.title }} was cancelled by your client</strong>
+    <span>{% if not project.wants_offer or hide_money %}We have shared a note and the details.
+      {% elif m.has_cancel_charge and project.offer_amount == project.cancel_amount %}Agreed: {{ cur }} {{ project.cancel_amount|sar }} for the work done. Thank you.
+      {% elif project.offer_amount is not None %}You offered {{ cur }} {{ project.offer_amount|sar }}. We will confirm the final amount.
+      {% else %}Please tell us what amount you can offer for the work done.{% endif %}</span>
+  </div>
+  <button type="button" class="pp-cancel-banner-btn" data-open-dialog="ppCancel{{ forloop.counter }}">
+    {% if project.wants_offer and not hide_money and project.offer_amount is None %}View &amp; offer{% else %}View details{% endif %} <i class="fas fa-arrow-right"></i></button>
 </div>
+<dialog class="ji-modal pp-cancel-modal" id="ppCancel{{ forloop.counter }}" aria-labelledby="ppCancelTitle{{ forloop.counter }}">
+  <div class="ji-modal-shell">
+    <div class="ji-modal-head">
+      <h3 id="ppCancelTitle{{ forloop.counter }}">{{ project.title }}</h3>
+      <button type="button" class="ji-x" data-close-dialog aria-label="Close" style="border:0;background:none;font-size:1.1rem;color:#64748b"><i class="fas fa-xmark"></i></button>
+    </div>
+    <div class="ji-modal-body">
+      {% include 'bizpartners/_cancelled.html' with staff=False from_dashboard=True %}
+      <a class="pp-cancelled-link" href="{% url 'bizpartners_portal:project' project.pk %}">Open the project page <i class="fas fa-arrow-right"></i></a>
+    </div>
+  </div>
+</dialog>
 {% endwith %}{% endfor %}
+{% if cancelled %}<script>
+document.addEventListener('click', function (e) {
+  var open = e.target.closest('[data-open-dialog]');
+  if (open) { var d = document.getElementById(open.dataset.openDialog); if (d && d.showModal) d.showModal(); return; }
+  var close = e.target.closest('[data-close-dialog]');
+  if (close) { close.closest('dialog').close(); return; }
+  if (e.target.matches && e.target.matches('dialog.pp-cancel-modal')) e.target.close();  // click on the backdrop
+});
+</script>{% endif %}
 
 <section class="pp-cards four" aria-label="Projects">
   {% for p in cards %}

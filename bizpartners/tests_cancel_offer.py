@@ -134,3 +134,13 @@ class CancelMessageAndOffer(TestCase):
                                      {'amount': '900', 'next': 'dashboard'})
         self.assertEqual(r.url, f'{dash}#cancel-offer-{self.p.pk}')
         self.assertContains(self.partner_client.get(dash), 'You offered SAR 900.00')
+
+    def test_dashboard_banner_text_follows_the_offer(self):
+        dash = reverse('bizpartners_portal:dashboard')
+        self.edit(ask_offer='on')
+        page = self.partner_client.get(dash)
+        self.assertContains(page, 'Nous was cancelled by your client')
+        self.assertContains(page, 'Please tell us what amount you can offer')
+        self.assertContains(page, 'View &amp; offer')
+        self.offer('900')
+        self.assertContains(self.partner_client.get(dash), 'You offered SAR 900.00. We will confirm')
