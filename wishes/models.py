@@ -11,7 +11,9 @@ from django.utils import timezone
 
 
 def new_token():
-    return secrets.token_urlsafe(18)  # 24 characters, 144 bits
+    # 12 characters, 72 random bits: short enough for a neat link, far too many to guess
+    # (and wrong guesses are throttled). Older 24-character links keep working.
+    return secrets.token_urlsafe(9)
 
 
 class Wish(models.Model):
@@ -24,6 +26,16 @@ class Wish(models.Model):
         default='Thank you for trusting us with your work this year. Every project we built together taught us '
                 'something, and we are grateful to have you with us.\n\nMay this Christmas bring peace, joy and '
                 'warm moments with the people you love, and may the new year bring you growth and success.')
+    message_friend = models.TextField(
+        'Message for friends and well-wishers', max_length=900,
+        default='Thank you for being such a warm part of our journey this year. Your kind words, support and good '
+                'wishes have meant more to us than you know.\n\nMay this Christmas fill your home with peace, '
+                'laughter and love, and may the new year bring you good health, happiness and every success.')
+    message_staff = models.TextField(
+        'Message for staff', max_length=900,
+        default='Thank you for all the hard work, ideas and care you gave this year. Everything we built, we built '
+                'together, and we are proud to have you on the team.\n\nMay this Christmas bring you rest, joy and '
+                'time with the people you love, and may the new year bring you growth and many new wins.')
     sign_off = models.CharField(max_length=120, default='With warm wishes, Team Ralfiz Technologies')
     theme = models.CharField(max_length=20, choices=THEME_CHOICES, default='christmas')
     whatsapp_text = models.CharField(
@@ -47,6 +59,11 @@ class Wish(models.Model):
     @property
     def opened_count(self):
         return sum(1 for link in self.links.all() if link.opens)
+
+    def message_for(self, kind):
+        """Clients (and the general link) get the work message; friends and staff get their own."""
+        text = {'friend': self.message_friend, 'staff': self.message_staff}.get(kind, '')
+        return text.strip() or self.message
 
     @property
     def is_over(self):

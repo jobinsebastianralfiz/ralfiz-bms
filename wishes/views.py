@@ -3,9 +3,10 @@ from datetime import date
 from urllib.parse import quote
 
 from django.contrib import messages
+from django.core.cache import cache
 from django.contrib.auth.decorators import login_required
 from django.db.models import Case, F, When
-from django.http import Http404, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -162,8 +163,14 @@ def wish_delete(request, pk):
 # ---- public ------------------------------------------------------------------------------
 
 def public_wish(request, token):
-    link = WishLink.objects.select_related('wish').filter(token=token).first()
-    if link is None or len(token) < 20:
+    # Someone trying codes one after another gets shut out for an hour.
+    ip = (request.META.get('HTTP_X_FORWARDED_FOR', '').split(',')[0].strip() or request.META.get('REMOTE_ADDR', ''))
+    misses_key = f'wish-miss:{ip}'
+    if cache.get(misses_key, 0) >= 30:
+        return HttpResponse('Too many tries. Please use the link you were sent.', status=429, content_type='text/plain')
+    link = WishLink.objects.select_related('wish').filter(token=token).first() if len(token) >= 12 else None
+    if link is None:
+        cache.set(misses_key, cache.get(misses_key, 0) + 1, 3600)
         raise Http404
     wish = link.wish
     preview = request.user.is_authenticated  # our own team checking the link: not counted as opened
@@ -175,7 +182,8 @@ def public_wish(request, token):
     resp = render(request, 'wishes/public.html', {
         'wish': wish, 'link': link, 'name': link.name, 'company': company,
         'logo': company.logo_data_uri, 'over': wish.is_over,
-        'paragraphs': [p.strip() for p in wish.message.split('\n\n') if p.strip()],
+        'paragraphs': [p.strip() for p in wish.message_for(link.kind).split('\n\n') if p.strip()],
+        'show_contact': link.kind != 'staff',  # our own team does not need the 'work with us' box
         'reply_wa': _wa_number(company.phone),
         'og_image': request.build_absolute_uri('/static/img/wish-christmas-og.jpg'),
         'phone': company.phone, 'phone_wa': _wa_number(company.phone), 'email': company.email,
@@ -188,4 +196,12 @@ def public_wish(request, token):
     resp['X-Robots-Tag'] = 'noindex, nofollow, noarchive'
     resp['Referrer-Policy'] = 'no-referrer'
     resp['Cache-Control'] = 'private, no-store'
+    # Locked down: the card loads only our own files and Google Fonts, cannot send data anywhere,
+    # cannot post a form and cannot be framed inside another site.
+    resp['Content-Security-Policy'] = (
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; form-action 'none'; "
+        "frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
+    resp['X-Frame-Options'] = 'DENY'
+    resp['X-Content-Type-Options'] = 'nosniff'
     return resp

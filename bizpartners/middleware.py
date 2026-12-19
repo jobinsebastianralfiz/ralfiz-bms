@@ -6,7 +6,7 @@ from django.shortcuts import redirect
 # @login_required, so without this a partner could open any record by URL.
 OPEN_PREFIXES = (
     '/partner/', '/static/', '/media/', '/logout/', '/favicon', '/robots.txt',
-    '/wish/',  # season greeting links for clients
+    '/wish/', '/w/',  # season greeting links
     '/card/',  # our public business card, shared from the partner dashboard
     '/privacy/', '/terms/', '/.well-known/',
 )

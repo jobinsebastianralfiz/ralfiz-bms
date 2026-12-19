@@ -5,7 +5,8 @@ from . import views
 app_name = 'wishes'
 
 urlpatterns = [
-    path('wish/<str:token>/', views.public_wish, name='public'),
+    path('w/<str:token>/', views.public_wish, name='public'),
+    path('wish/<str:token>/', views.public_wish, name='public_long'),  # links sent before the short form
     path('greetings/clients/', views.wish_list, name='list'),
     path('greetings/clients/new/', views.wish_form, name='create'),
     path('greetings/clients/<uuid:pk>/', views.wish_send, name='send'),

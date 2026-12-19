@@ -1,6 +1,7 @@
 from datetime import date, timedelta
 
 from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -12,6 +13,7 @@ from .models import Wish, WishLink
 
 class WishTests(TestCase):
     def setUp(self):
+        cache.clear()
         self.staff = User.objects.create_superuser('boss', 'b@x.in', 'pass12345')
         self.wish = Wish.objects.create(ends_on=timezone.localdate() + timedelta(days=20))
         self.link = WishLink.objects.create(wish=self.wish, name='Ajith', kind='client')
@@ -32,6 +34,7 @@ class WishTests(TestCase):
         self.assertIsNotNone(self.link.first_opened_at)
 
     def test_wrong_or_short_tokens_404(self):
+        self.assertEqual(len(self.link.token), 12)
         self.assertEqual(self.public('x' * 24).status_code, 404)
         self.assertEqual(self.public(self.link.token[:10]).status_code, 404)
 
@@ -82,7 +85,7 @@ class WishTests(TestCase):
         d = r.json()
         link = WishLink.objects.get(name='Fathima')
         self.assertEqual((link.kind, link.wish), ('staff', self.wish))
-        self.assertTrue(d['url'].endswith(f'/wish/{link.token}/'))
+        self.assertTrue(d['url'].endswith(f'/w/{link.token}/'))
         self.assertTrue(d['wa'].startswith('https://wa.me/919876543210?text=Dear%20Fathima'))
         self.assertEqual(self.client.post(reverse('wishes:quick'), {'name': ''}, HTTP_X_REQUESTED_WITH='fetch').status_code, 400)
 
@@ -102,3 +105,38 @@ class WishTests(TestCase):
         self.assertIn('<strong>Mr Joseph</strong>', page)
         self.assertIn('Friend / well-wisher', page)
         self.assertIn('https://wa.me/919847012345?text=Dear%20Mr%20Joseph', page)
+
+    def test_old_long_links_still_open(self):
+        old = WishLink.objects.create(wish=self.wish, name='Old', token='A' * 24)
+        self.assertEqual(self.client.get(f'/wish/{old.token}/').status_code, 200)
+
+    def test_guessing_codes_gets_shut_out(self):
+        for _ in range(30):
+            self.public('z' * 12)
+        self.assertEqual(self.public('z' * 12).status_code, 429)
+        self.assertEqual(self.public().status_code, 429)  # even a real code, from that address, for an hour
+
+    def test_card_page_is_locked_down(self):
+        r = self.public()
+        csp = r['Content-Security-Policy']
+        for rule in ("connect-src 'none'", "form-action 'none'", "frame-ancestors 'none'", "default-src 'self'"):
+            self.assertIn(rule, csp)
+        self.assertEqual(r['X-Frame-Options'], 'DENY')
+        self.assertNotIn('sessionid', r.cookies)  # opening a card never starts a session
+        self.assertEqual(self.client.get(reverse('wishes:send', args=[self.wish.pk])).status_code, 302)  # nothing else opens
+
+    def test_friends_and_staff_get_their_own_message(self):
+        friend = WishLink.objects.create(wish=self.wish, name='Joseph', kind='friend')
+        staff = WishLink.objects.create(wish=self.wish, name='Fathima', kind='staff')
+        client_page = self.public().content.decode()
+        friend_page = self.public(friend.token).content.decode()
+        staff_page = self.public(staff.token).content.decode()
+        self.assertIn('trusting us with your work', client_page)
+        self.assertIn('warm part of our journey', friend_page)
+        self.assertNotIn('your work this year', friend_page)
+        self.assertIn("Let's catch up", friend_page)
+        self.assertIn('proud to have you on the team', staff_page)
+        self.assertNotIn("Let's build something", staff_page)
+        self.wish.message_friend = ''
+        self.wish.save()
+        self.assertIn('trusting us with your work', self.public(friend.token).content.decode())
