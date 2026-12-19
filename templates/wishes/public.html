@@ -155,6 +155,13 @@
     .front::after { inset: calc(3 * var(--u)); }
     .letter { padding-top: max(calc(10 * var(--u)), calc(env(safe-area-inset-top) + 5 * var(--u))); }
     .contact { padding-bottom: max(calc(8 * var(--u)), calc(env(safe-area-inset-bottom) + 4 * var(--u))); }
+    /* the back reads as one page: the whole letter shows, and a small phone scrolls the page, not a box */
+    .back { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+    .letter { flex: 1 0 auto; justify-content: center; min-height: 0; padding-bottom: calc(12 * var(--u)); }
+    .msg { flex: none; overflow: visible; }
+    .back-art { width: auto; max-width: 70%; max-height: 24svh; object-fit: contain; }
+    .dear { font-size: calc(7.6 * var(--u)); }
+    .contact { flex: none; }
   }
 
   /* laptops and wide screens: lie the card on its side, moving tree left, words right */
