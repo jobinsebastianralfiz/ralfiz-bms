@@ -304,3 +304,18 @@ html:has(dialog.ji-modal[open]) { overflow: hidden; }
 .bp-cancel-note { background: #fffbeb; border-radius: 10px; padding: .75rem .9rem; font-size: .9rem; color: #451a03; }
 .bp-cancel-note p { margin: 0 0 .45rem; }
 .bp-cancel-note p:last-child { margin-bottom: 0; }
+.bp-cancel-msg p { margin: 0 0 .45rem; }
+.bp-cancel-msg p:last-child { margin-bottom: 0; }
+.bp-offer { margin-top: .9rem; padding: .85rem .95rem; border: 1px dashed #f59e0b; border-radius: 10px; background: #fff; }
+.bp-offer-title { font-size: 1rem; font-weight: 700; color: #0f172a; margin: 0 0 .5rem; }
+.bp-offer-sent { font-size: .88rem; color: #166534; margin: 0 0 .6rem; }
+.bp-offer-note { font-size: .88rem; color: #334155; margin: .3rem 0 .5rem; white-space: normal; }
+.bp-offer-form { display: grid; gap: .35rem; max-width: 420px; }
+.bp-offer-form label { font-size: .82rem; font-weight: 600; color: #475569; margin-top: .2rem; }
+.bp-offer-form .btn { justify-self: start; margin-top: .4rem; }
+.bp-offer-in { margin-top: .5rem; padding: .6rem .75rem; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; font-size: .88rem; }
+.bp-offer-in .btn { margin-top: .4rem; }
+.bp-ai-draft { background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 10px; padding: .75rem .9rem; }
+.bp-ai-draft-head { font-weight: 700; color: #5b21b6; margin-bottom: .4rem; }
+.bp-ai-draft-head i { margin-right: .35rem; }
+.bp-offer-form textarea, .bp-offer-form input { font-family: inherit; }

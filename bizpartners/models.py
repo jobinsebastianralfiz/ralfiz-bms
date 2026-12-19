@@ -189,6 +189,16 @@ class JointProject(models.Model):
     cancel_reason = models.TextField(blank=True, verbose_name='Why the amount changed',
                                      help_text='Shown to the partner, e.g. "Client cancelled after the design and login screens."')
     cancelled_on = models.DateField(null=True, blank=True, verbose_name='Cancelled on')
+    cancel_note = models.TextField(
+        blank=True, verbose_name='Our message to the partner',
+        help_text='Shown to the partner under the amounts. Blank = our standard note.')
+    ask_offer = models.BooleanField(
+        default=False, verbose_name='Ask the partner what amount they can offer',
+        help_text='The partner gets a box to type an amount and a note. You decide the final amount here.')
+    offer_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True,
+                                       validators=[MinValueValidator(ZERO)])
+    offer_note = models.TextField(blank=True)
+    offered_at = models.DateTimeField(null=True, blank=True)
     start_date = models.DateField(null=True, blank=True)
     deadline = models.DateField(null=True, blank=True)
     completed_date = models.DateField(null=True, blank=True)
@@ -270,6 +280,23 @@ class JointProject(models.Model):
     @property
     def is_cancelled(self):
         return self.status == 'cancelled'
+
+    DEFAULT_CANCEL_NOTE = (
+        'We are truly disappointed to hear that this project will not go ahead. Thank you for the trust '
+        'you placed in us and for the chance to work on it.\n\n'
+        'The code base built so far is kept safely with us. If the client changes their mind, or you need '
+        'anything picked up later, we can carry on from where we stopped. For any further help, just send '
+        'us a message here.\n\n'
+        'We wish you and your client all the very best.')
+
+    @property
+    def cancel_message(self):
+        return self.cancel_note.strip() or self.DEFAULT_CANCEL_NOTE
+
+    @property
+    def wants_offer(self):
+        """The partner is asked to name an amount for the work done."""
+        return self.is_cancelled and self.ask_offer
 
     @property
     def has_cancel_charge(self):

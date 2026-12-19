@@ -407,6 +407,22 @@ def notify_project_request(project):
         logger.exception('Could not notify owners about the project request %s', project.pk)
 
 
+def notify_cancel_offer(project):
+    """Tell the owners (app + push) a partner offered an amount for a cancelled project. Never blocks."""
+    try:
+        from employees.models import Employee, Notification
+        from employees.utils import send_push_notification
+
+        title = f'{project.partner.display_name} offered {project.currency} {project.offer_amount:,.0f}'
+        body = f'{project.title} (cancelled): their offer for the work done'
+        data = {'kind': 'joint_cancel_offer', 'project_id': str(project.pk)}
+        for owner in Employee.objects.filter(status='active', role__in=('owner', 'partner')):
+            Notification.objects.create(employee=owner, title=title, body=body, notification_type='general', data=data)
+            send_push_notification(owner, title, body, data)
+    except Exception:  # noqa: BLE001
+        logger.exception('Could not notify owners about the offer on %s', project.pk)
+
+
 def _notify_owners(project, issues, user):
     """Tell the owners the partner added issues. Never blocks the save."""
     try:

@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static sar %}
 {% block title %}{{ heading }} - Ralfiz BMS{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/bizpartners.css' %}?v=13">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/bizpartners.css' %}?v=15">{% endblock %}
 {% block content %}
 <div class="page-header">
   <div><h1 class="page-title">{{ heading }}</h1>
@@ -13,6 +13,19 @@
   {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
   <div class="card"><div class="card-body"><div class="row">
     {% for field in form %}
+    {% if field.name == 'cancel_reason' and form.instance.pk %}
+    <div class="col-12" style="padding:.5rem">
+      <div class="bp-ai-draft" data-cancel-ai="{% url 'bizpartners:project_cancel_ai' form.instance.pk %}">
+        <div class="bp-ai-draft-head"><i class="fas fa-wand-magic-sparkles"></i> Draft the partner's messages with Claude</div>
+        <label class="form-label" for="bpCancelNotes" style="font-size:.85rem">A few rough words (optional): what was done, why this amount</label>
+        <textarea id="bpCancelNotes" class="form-control" rows="2" maxlength="3000" data-cancel="1" placeholder="e.g. design + login + dashboard finished, client stopped before payments module"></textarea>
+        <div style="display:flex; gap:.6rem; align-items:center; margin-top:.5rem; flex-wrap:wrap">
+          <button type="button" class="btn btn-sm btn-outline-primary" id="bpCancelAiBtn"><i class="fas fa-wand-magic-sparkles"></i> Draft with Claude</button>
+          <small class="text-muted" id="bpCancelAiMsg" aria-live="polite">Fills "Why the amount changed" and "Our message to the partner". Check them, then Save.</small>
+        </div>
+      </div>
+    </div>
+    {% endif %}
     <div class="{% if field.field.widget.input_type == 'checkbox' %}col-12{% elif field.field.widget.attrs.rows %}col-12{% else %}col-md-6{% endif %}" style="padding:.5rem">
       {% if field.field.widget.input_type == 'checkbox' %}
         <label style="display:flex; gap:.5rem; align-items:center">{{ field }} {{ field.label }}</label>
@@ -22,6 +35,13 @@
       {% endif %}
       {% if field.help_text %}<small class="text-muted" style="display:block; margin-top:.2rem">{{ field.help_text }}</small>{% endif %}
       {% for e in field.errors %}<div style="color:#dc3545; font-size:.82rem">{{ e }}</div>{% endfor %}
+      {% if field.name == 'cancel_amount' and form.instance.offer_amount is not None %}{% with p=form.instance %}
+      <div class="bp-offer-in" data-cancel="1">
+        <div><strong>{{ p.partner.display_name }} offered {{ p.currency }} {{ p.offer_amount|sar }}</strong>
+          <small class="text-muted">· {{ p.offered_at|date:"j M Y, H:i" }}</small></div>
+        {% if p.offer_note %}<div class="bp-offer-note">{{ p.offer_note|linebreaksbr }}</div>{% endif %}
+        <button type="button" class="btn btn-sm btn-outline-success" data-use-offer="{{ p.offer_amount }}"><i class="fas fa-check"></i> Use this amount</button>
+      </div>{% endwith %}{% endif %}
     </div>
     {% endfor %}
   </div>
@@ -56,6 +76,41 @@
 })();
 </script>
 {% endif %}
+<script>
+(function () {
+  var box = document.querySelector('[data-cancel-ai]');
+  document.querySelectorAll('[data-use-offer]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var amt = document.getElementById('id_cancel_amount');
+      amt.value = b.dataset.useOffer; amt.focus();
+      b.innerHTML = '<i class="fas fa-check"></i> Filled in. Press Save to agree it';
+    });
+  });
+  if (!box) return;
+  var btn = document.getElementById('bpCancelAiBtn'), msg = document.getElementById('bpCancelAiMsg');
+  function val(id) { var el = document.getElementById(id); return el ? el.value : ''; }
+  btn.addEventListener('click', function () {
+    var fd = new FormData();
+    fd.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
+    fd.append('contract_value', val('id_contract_value'));
+    fd.append('cancel_amount', val('id_cancel_amount'));
+    fd.append('notes', val('bpCancelNotes'));
+    var ask = document.getElementById('id_ask_offer');
+    fd.append('ask_offer', ask && ask.checked ? '1' : '');
+    btn.disabled = true; msg.textContent = 'Claude is writing\u2026';
+    fetch(box.dataset.cancelAi, {method: 'POST', body: fd, credentials: 'same-origin'})
+      .then(function (r) { return r.json().then(function (d) { return {ok: r.ok, d: d}; }); })
+      .then(function (res) {
+        if (!res.ok) { msg.textContent = res.d.detail || 'Could not draft this time.'; return; }
+        if (res.d.reason) document.getElementById('id_cancel_reason').value = res.d.reason;
+        if (res.d.note) document.getElementById('id_cancel_note').value = res.d.note;
+        msg.textContent = 'Drafted. Read both boxes, change anything you like, then Save.';
+      })
+      .catch(function () { msg.textContent = 'Could not reach the server. Try again.'; })
+      .finally(function () { btn.disabled = false; });
+  });
+})();
+</script>
 {% if form.converter %}
 <script>
 (function () {

@@ -7,7 +7,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.http import FileResponse, Http404, HttpResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -135,6 +135,38 @@ def project_form(request, partner_pk=None, pk=None):
         'heading': f'Edit {project.title}' if project else f'New joint project with {partner.display_name}',
         'back': reverse('bizpartners:project', args=[project.pk]) if project else reverse('bizpartners:detail', args=[partner.pk]),
     })
+
+
+def _decimal(value):
+    try:
+        d = Decimal(str(value).replace(',', '').strip())
+    except Exception:  # noqa: BLE001 - blank or not a number
+        return None
+    return d if d.is_finite() and d >= 0 else None
+
+
+CANCEL_AI_PER_HOUR = 30
+
+
+@login_required
+@require_POST
+def project_cancel_ai(request, pk):
+    """'Draft with Claude' on the edit page: the two cancellation texts as JSON. Saves nothing."""
+    from django.core.cache import cache
+    from .cancel_ai import CancelAIError, draft_cancel_texts
+    project = get_object_or_404(JointProject.objects.select_related('partner'), pk=pk)
+    key = f'bp-cancel-ai:{request.user.pk}'
+    used = cache.get(key, 0)
+    if used >= CANCEL_AI_PER_HOUR:
+        return JsonResponse({'detail': 'The AI helper has been used a lot this hour. Try again later.'}, status=429)
+    cache.set(key, used + 1, 3600)
+    p = request.POST
+    try:
+        out = draft_cancel_texts(project, original=_decimal(p.get('contract_value')), amount=_decimal(p.get('cancel_amount')),
+                                 notes=p.get('notes', ''), ask_offer=p.get('ask_offer') in ('1', 'true', 'on'))
+    except CancelAIError as exc:
+        return JsonResponse({'detail': str(exc)}, status=400)
+    return JsonResponse(out)
 
 
 @login_required

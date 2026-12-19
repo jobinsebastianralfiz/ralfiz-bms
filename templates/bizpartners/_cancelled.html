@@ -13,9 +13,34 @@ to the partner. Needs project, m, staff; hide_money hides the amounts from a tea
   {% if project.cancel_reason %}<p class="bp-cancel-why">{{ project.cancel_reason|linebreaksbr }}</p>{% endif %}
   <div class="bp-cancel-note">
     {% if staff %}<small class="bp-muted" style="display:block; margin-bottom:.3rem">What the partner sees:</small>{% endif %}
-    <p>We are truly disappointed to hear that this project will not go ahead. Thank you for the trust you placed in us and for the chance to work on it.</p>
-    <p>The code base built so far is kept safely with us. If the client changes their mind, or you need anything picked up later, we can carry on from where we stopped. For any further help, just send us a message here.</p>
-    <p>We wish you and your client all the very best.</p>
+    <div class="bp-cancel-msg">{{ project.cancel_message|linebreaks }}</div>
   </div>
+  {% if project.wants_offer and not hide_money %}
+  <div class="bp-offer" id="cancel-offer">
+    {% if staff %}
+      <small class="bp-muted" style="display:block; margin-bottom:.3rem">The partner is asked what they can offer.</small>
+      {% if project.offer_amount is not None %}
+      <p style="margin:0"><strong>They offered {{ cur }} {{ project.offer_amount|sar }}</strong> <span class="bp-muted">· {{ project.offered_at|date:"j M Y" }}</span></p>
+      {% if project.offer_note %}<p class="bp-offer-note">{{ project.offer_note|linebreaksbr }}</p>{% endif %}
+      <a class="btn btn-sm btn-outline-success" href="{% url 'bizpartners:project_edit' project.pk %}"><i class="fas fa-check"></i> Agree an amount</a>
+      {% else %}<p class="bp-muted" style="margin:0">No offer yet.</p>{% endif %}
+    {% elif m.has_cancel_charge and project.offer_amount == project.cancel_amount %}
+      <p class="bp-offer-sent" style="margin:0"><i class="fas fa-circle-check"></i> Agreed: {{ cur }} {{ project.cancel_amount|sar }} for the work done, as you offered. Thank you.</p>
+    {% else %}
+      <h3 class="bp-offer-title">What amount can you offer for the work done?</h3>
+      {% if project.offer_amount is not None %}
+      <p class="bp-offer-sent"><i class="fas fa-circle-check"></i> You offered {{ cur }} {{ project.offer_amount|sar }} on {{ project.offered_at|date:"j M Y" }}. We will confirm the final amount here. You can change your offer below.</p>
+      {% endif %}
+      <form method="post" action="{% url 'bizpartners_portal:project_offer' project.pk %}" class="bp-offer-form">
+        {% csrf_token %}
+        <label for="bpOfferAmt">Amount ({{ cur }})</label>
+        <input id="bpOfferAmt" name="amount" type="number" min="0" step="0.01" max="{{ project.contract_value|stringformat:'s' }}" required class="form-control" value="{% if project.offer_amount is not None %}{{ project.offer_amount|stringformat:'s' }}{% endif %}">
+        <label for="bpOfferNote">A note for us (optional)</label>
+        <textarea id="bpOfferNote" name="note" rows="2" maxlength="2000" class="form-control">{{ project.offer_note }}</textarea>
+        <button type="submit" class="btn btn-primary"><i class="fas fa-paper-plane"></i> {% if project.offer_amount is not None %}Update my offer{% else %}Send my offer{% endif %}</button>
+      </form>
+    {% endif %}
+  </div>
+  {% endif %}
 </section>
 {% endwith %}{% endif %}

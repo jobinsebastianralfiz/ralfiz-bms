@@ -348,6 +348,39 @@ def project_detail(request, pk):
 
 @partner_required
 @money_only
+@require_POST
+def project_offer(request, pk):
+    """A cancelled project: the partner names the amount they can pay for the work done."""
+    from decimal import Decimal, InvalidOperation
+    project = get_object_or_404(visible_projects(request), pk=pk)
+    back = reverse('bizpartners_portal:project', args=[pk])
+    if not project.wants_offer:
+        messages.error(request, 'This project is not asking for an offer any more.')
+        return redirect(back)
+    try:
+        amount = Decimal(request.POST.get('amount', '').replace(',', '').strip())
+    except InvalidOperation:
+        amount = None
+    if amount is None or not amount.is_finite() or amount < 0:
+        messages.error(request, 'Type the amount as a number, for example 40000.')
+        return redirect(back + '#cancel-offer')
+    if amount > project.contract_value:
+        messages.error(request, f'That is more than the original amount ({project.currency} {project.contract_value:,.2f}).')
+        return redirect(back + '#cancel-offer')
+    note = request.POST.get('note', '').strip()[:2000]
+    project.offer_amount, project.offer_note, project.offered_at = amount.quantize(Decimal('0.01')), note, timezone.now()
+    project.save(update_fields=['offer_amount', 'offer_note', 'offered_at'])
+    JointUpdate.objects.create(
+        project=project, author=request.user, from_partner=True,
+        message=f'Our offer for the work done: {project.currency} {project.offer_amount:,.2f}' + (f'\n\n{note}' if note else ''))
+    from .issue_views import notify_cancel_offer
+    notify_cancel_offer(project)
+    messages.success(request, 'Thank you. Your offer has been sent to the Ralfiz team.')
+    return redirect(back + '#cancel-offer')
+
+
+@partner_required
+@money_only
 def payments(request):
     projects = visible_projects(request)
     pays = JointPayment.objects.filter(project__in=projects).select_related('project')

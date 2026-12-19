@@ -38,6 +38,7 @@ urlpatterns = [
     path('<uuid:partner_pk>/invoice/<uuid:pk>/pay/', views.combined_invoice_pay, name='partner_bill_pay'),
     path('projects/<uuid:pk>/', views.project_detail, name='project'),
     path('projects/<uuid:pk>/edit/', views.project_form, name='project_edit'),
+    path('projects/<uuid:pk>/edit/cancel-ai/', views.project_cancel_ai, name='project_cancel_ai'),
     path('projects/<uuid:pk>/delete/', views.project_delete, name='project_delete'),
     path('issues/alerts/', iv.issue_alerts, name='issue_alerts'),
     # Issue list. Before the <str:kind> routes, so "issues" is never read as a kind.

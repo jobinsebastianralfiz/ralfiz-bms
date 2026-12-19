@@ -34,13 +34,14 @@ class BusinessPartnerForm(_Styled):
 class JointProjectForm(_Styled):
     class Meta:
         model = JointProject
-        fields = ['title', 'client_name', 'status', 'cancelled_on', 'cancel_amount', 'cancel_reason',
+        fields = ['title', 'client_name', 'status', 'cancelled_on', 'cancel_amount', 'cancel_reason', 'cancel_note', 'ask_offer',
                   'progress', 'deal_type', 'contract_value', 'partner_share_percent', 'amc_amount', 'amc_cycle', 'amc_start_date', 'server_amount',
                   'server_cycle', 'server_start_date', 'recurring_end_date',
                   'start_date', 'deadline', 'completed_date', 'linked_project', 'repo_url', 'live_url',
                   'description', 'notes', 'internal_notes']
         widgets = {'start_date': DATE, 'deadline': DATE, 'completed_date': DATE, 'amc_start_date': DATE,
-                   'cancelled_on': DATE, 'cancel_reason': forms.Textarea(attrs={'rows': 2}),
+                   'cancelled_on': DATE, 'cancel_reason': forms.Textarea(attrs={'rows': 3}),
+                   'cancel_note': forms.Textarea(attrs={'rows': 6}),
                    'server_start_date': DATE, 'recurring_end_date': DATE}
         labels = {'notes': 'Notes for the partner'}
 
@@ -58,13 +59,22 @@ class JointProjectForm(_Styled):
             self.fields[name].required = False
         for name in self.CANCEL_ONLY:
             self.fields[name].widget.attrs['data-cancel'] = '1'
+        # Show the standard note so staff see what the partner reads, and can change it.
+        if not (self.instance and self.instance.cancel_note):
+            self.initial['cancel_note'] = JointProject.DEFAULT_CANCEL_NOTE
 
-    CANCEL_ONLY = ('cancelled_on', 'cancel_amount', 'cancel_reason')
+    CANCEL_ONLY = ('cancelled_on', 'cancel_amount', 'cancel_reason', 'cancel_note', 'ask_offer')
+
+    def clean_cancel_note(self):
+        note = (self.cleaned_data.get('cancel_note') or '').strip()
+        # Unchanged standard text is stored blank, so a later wording change reaches old projects too.
+        same = ' '.join(note.split()) == ' '.join(JointProject.DEFAULT_CANCEL_NOTE.split())
+        return '' if same else note
 
     def clean(self):
         data = super().clean()
         if data.get('status') != 'cancelled':
-            data['cancel_amount'], data['cancelled_on'] = None, None
+            data['cancel_amount'], data['cancelled_on'], data['ask_offer'] = None, None, False
         elif data.get('cancel_amount') is not None:
             if data.get('contract_value') is not None and data['cancel_amount'] > data['contract_value']:
                 self.add_error('cancel_amount', 'Should not be more than the original amount.')
