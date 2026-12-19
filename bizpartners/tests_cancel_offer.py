@@ -121,3 +121,16 @@ class CancelMessageAndOffer(TestCase):
         page = self.portal()
         self.assertContains(page, 'Agreed: SAR 1,000.00 for the work done')
         self.assertNotContains(page, 'Update my offer')
+
+    def test_dashboard_shows_the_cancelled_card_and_offer_box(self):
+        dash = reverse('bizpartners_portal:dashboard')
+        self.assertNotContains(self.partner_client.get(dash), 'Your client cancelled this project')
+        self.edit(ask_offer='on')
+        page = self.partner_client.get(dash)
+        self.assertContains(page, 'Your client cancelled this project')
+        self.assertContains(page, 'truly disappointed')
+        self.assertContains(page, 'What amount can you offer for the work done?')
+        r = self.partner_client.post(reverse('bizpartners_portal:project_offer', args=[self.p.pk]),
+                                     {'amount': '900', 'next': 'dashboard'})
+        self.assertEqual(r.url, f'{dash}#cancel-offer-{self.p.pk}')
+        self.assertContains(self.partner_client.get(dash), 'You offered SAR 900.00')

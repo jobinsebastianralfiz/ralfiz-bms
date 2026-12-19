@@ -18,6 +18,13 @@
 {% include 'bizpartners/portal/_greeting.html' %}
 {% include 'bizpartners/portal/_whats_new.html' %}
 
+{% for project in cancelled %}{% with m=project.m %}
+<div class="pp-cancelled">
+  <a class="pp-cancelled-link" href="{% url 'bizpartners_portal:project' project.pk %}">{{ project.title }} <i class="fas fa-arrow-right"></i></a>
+  {% include 'bizpartners/_cancelled.html' with staff=False from_dashboard=True %}
+</div>
+{% endwith %}{% endfor %}
+
 <section class="pp-cards four" aria-label="Projects">
   {% for p in cards %}
   <a class="pp-card {{ p.tone }}" href="{% url 'bizpartners_portal:project' p.pk %}">

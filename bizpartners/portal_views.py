@@ -238,12 +238,15 @@ def dashboard(request):
         fillers = [c for c in fillers if c['kind'] == 'new']
     if request.member is not None:
         fillers = [c for c in fillers if c['kind'] != 'new']
+    # Cancelled projects stay on top while we ask for an offer, or for two months after the cancellation.
+    recent_cut = today - timezone.timedelta(days=60)
+    cancelled = [p for p in projects if p.is_cancelled and (p.ask_offer or (p.cancelled_on and p.cancelled_on >= recent_cut))]
     from cards.models import partner_referral_card
     card = partner_referral_card()
     return render(request, 'bizpartners/portal/dashboard.html', _ctx(
         request, 'dashboard', t=t, today=today,
         first_name=_first_name(partner, request.member),
-        cards=cards, fillers=fillers, ref_card=card,
+        cards=cards, fillers=fillers, ref_card=card, cancelled=cancelled, hide_money=not money,
         ref_card_url=request.build_absolute_uri(card.get_absolute_url()) if card else '',
         ref_logo=_card_logo(card),
         **_review_ctx(request),
@@ -353,7 +356,9 @@ def project_offer(request, pk):
     """A cancelled project: the partner names the amount they can pay for the work done."""
     from decimal import Decimal, InvalidOperation
     project = get_object_or_404(visible_projects(request), pk=pk)
-    back = reverse('bizpartners_portal:project', args=[pk])
+    back, anchor = reverse('bizpartners_portal:project', args=[pk]), '#cancel-offer'
+    if request.POST.get('next') == 'dashboard':
+        back, anchor = reverse('bizpartners_portal:dashboard'), f'#cancel-offer-{project.pk}'
     if not project.wants_offer:
         messages.error(request, 'This project is not asking for an offer any more.')
         return redirect(back)
@@ -363,10 +368,10 @@ def project_offer(request, pk):
         amount = None
     if amount is None or not amount.is_finite() or amount < 0:
         messages.error(request, 'Type the amount as a number, for example 40000.')
-        return redirect(back + '#cancel-offer')
+        return redirect(back + anchor)
     if amount > project.contract_value:
         messages.error(request, f'That is more than the original amount ({project.currency} {project.contract_value:,.2f}).')
-        return redirect(back + '#cancel-offer')
+        return redirect(back + anchor)
     note = request.POST.get('note', '').strip()[:2000]
     project.offer_amount, project.offer_note, project.offered_at = amount.quantize(Decimal('0.01')), note, timezone.now()
     project.save(update_fields=['offer_amount', 'offer_note', 'offered_at'])
@@ -376,7 +381,7 @@ def project_offer(request, pk):
     from .issue_views import notify_cancel_offer
     notify_cancel_offer(project)
     messages.success(request, 'Thank you. Your offer has been sent to the Ralfiz team.')
-    return redirect(back + '#cancel-offer')
+    return redirect(back + anchor)
 
 
 @partner_required

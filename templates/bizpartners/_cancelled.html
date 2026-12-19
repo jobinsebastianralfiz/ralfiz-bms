@@ -16,7 +16,7 @@ to the partner. Needs project, m, staff; hide_money hides the amounts from a tea
     <div class="bp-cancel-msg">{{ project.cancel_message|linebreaks }}</div>
   </div>
   {% if project.wants_offer and not hide_money %}
-  <div class="bp-offer" id="cancel-offer">
+  <div class="bp-offer" id="cancel-offer{% if from_dashboard %}-{{ project.pk }}{% endif %}">
     {% if staff %}
       <small class="bp-muted" style="display:block; margin-bottom:.3rem">The partner is asked what they can offer.</small>
       {% if project.offer_amount is not None %}
@@ -32,11 +32,11 @@ to the partner. Needs project, m, staff; hide_money hides the amounts from a tea
       <p class="bp-offer-sent"><i class="fas fa-circle-check"></i> You offered {{ cur }} {{ project.offer_amount|sar }} on {{ project.offered_at|date:"j M Y" }}. We will confirm the final amount here. You can change your offer below.</p>
       {% endif %}
       <form method="post" action="{% url 'bizpartners_portal:project_offer' project.pk %}" class="bp-offer-form">
-        {% csrf_token %}
-        <label for="bpOfferAmt">Amount ({{ cur }})</label>
-        <input id="bpOfferAmt" name="amount" type="number" min="0" step="0.01" max="{{ project.contract_value|stringformat:'s' }}" required class="form-control" value="{% if project.offer_amount is not None %}{{ project.offer_amount|stringformat:'s' }}{% endif %}">
-        <label for="bpOfferNote">A note for us (optional)</label>
-        <textarea id="bpOfferNote" name="note" rows="2" maxlength="2000" class="form-control">{{ project.offer_note }}</textarea>
+        {% csrf_token %}{% if from_dashboard %}<input type="hidden" name="next" value="dashboard">{% endif %}
+        <label for="bpOfferAmt-{{ project.pk }}">Amount ({{ cur }})</label>
+        <input id="bpOfferAmt-{{ project.pk }}" name="amount" type="number" min="0" step="0.01" max="{{ project.contract_value|stringformat:'s' }}" required class="form-control" value="{% if project.offer_amount is not None %}{{ project.offer_amount|stringformat:'s' }}{% endif %}">
+        <label for="bpOfferNote-{{ project.pk }}">A note for us (optional)</label>
+        <textarea id="bpOfferNote-{{ project.pk }}" name="note" rows="2" maxlength="2000" class="form-control">{{ project.offer_note }}</textarea>
         <button type="submit" class="btn btn-primary"><i class="fas fa-paper-plane"></i> {% if project.offer_amount is not None %}Update my offer{% else %}Send my offer{% endif %}</button>
       </form>
     {% endif %}
