@@ -217,6 +217,7 @@
 
 <div class="bento-cols">
   <div class="bento-col">
+{% load wishes_tags %}{% quick_wish %}
 <section class="bx">
   <div class="bx__head"><h2 class="bx__title"><span class="bx-ico"><i class="far fa-file-lines"></i></span>Invoices</h2>
     <a href="{% url 'invoice_list' %}" class="bx-chip">View all</a></div>

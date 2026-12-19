@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     'social',
     'website',
     'cards',
+    'wishes',
     'notes',
     'doc_templates',
     'wallet',

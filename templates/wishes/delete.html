@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block title %}Delete greeting - Ralfiz BMS{% endblock %}
+{% block content %}
+<div class="card"><div class="card-body">
+  <h1 class="page-title">Delete "{{ wish.title }}"?</h1>
+  <p>All {{ wish.links.count }} private links stop opening. This cannot be undone.</p>
+  <form method="post">{% csrf_token %}
+    <button class="btn btn-danger" type="submit">Delete</button>
+    <a href="{% url 'wishes:send' wish.pk %}" class="btn btn-outline-secondary">Cancel</a></form>
+</div></div>
+{% endblock %}

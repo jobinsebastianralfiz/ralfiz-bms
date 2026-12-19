@@ -1,0 +1,71 @@
+{% comment %}Dashboard box (quick_wish tag): type a name, get a private greeting card link to send.{% endcomment %}
+<section class="bx qw" id="quickWish">
+  <div class="bx__head"><h2 class="bx__title"><span class="bx-ico qw-ico"><i class="fas fa-gift"></i></span>{% if wish %}Send a {{ wish.title }} card{% else %}Season greetings{% endif %}</h2>
+    {% if wish %}<a href="{% url 'wishes:send' wish.pk %}" class="bx-chip">{{ sent }} sent · {{ opened }} opened</a>{% endif %}</div>
+  {% if wish %}
+  <form class="qw-form" method="post" action="{% url 'wishes:quick' %}" data-quick-wish>
+    <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+    <input name="name" class="form-control" placeholder="Their name, e.g. Ajith" required maxlength="120" autocomplete="off">
+    <div class="qw-row">
+      <select name="kind" class="form-select" aria-label="Who is it for">
+        <option value="client">Client</option><option value="staff">Staff</option><option value="friend" selected>Friend</option></select>
+      <input name="phone" class="form-control" placeholder="WhatsApp no. (optional)" inputmode="tel" maxlength="20">
+    </div>
+    <button type="submit" class="pill-btn pill-btn--dark qw-go"><i class="fas fa-wand-magic-sparkles"></i> Make their card</button>
+    <small class="qw-err text-danger" aria-live="polite"></small>
+  </form>
+  <div class="qw-done" hidden>
+    <p class="qw-msg"><i class="fas fa-circle-check"></i> <span></span></p>
+    <div class="qw-acts">
+      <a class="pill-btn qw-wa" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i> Send on WhatsApp</a>
+      <button type="button" class="pill-btn qw-copy"><i class="far fa-copy"></i> Copy link</button>
+      <a class="pill-btn qw-view" target="_blank" rel="noopener"><i class="far fa-eye"></i></a>
+      <button type="button" class="pill-btn qw-again">Another</button>
+    </div>
+  </div>
+  {% else %}
+  <p class="text-muted" style="font-size:.88rem; margin:.2rem 0 .7rem">Make a Christmas card once, then send it to anyone from here by typing their name.</p>
+  <a href="{% url 'wishes:create' %}" class="pill-btn pill-btn--dark"><i class="fas fa-plus"></i> Make the Christmas card</a>
+  {% endif %}
+</section>
+<style>
+  .qw { background: linear-gradient(135deg, #fff7f7 0%, #fff 55%, #f2fbf5 100%); border: 1px solid #fde2e2; }
+  .qw-ico { background: #c8233a !important; color: #fff !important; }
+  .qw-form { display: grid; gap: .5rem; }
+  .qw-form[hidden], .qw-done[hidden] { display: none; }
+  .qw-row { display: grid; grid-template-columns: 110px 1fr; gap: .5rem; }
+  .qw-go { justify-self: start; }
+  .qw-msg { margin: 0 0 .6rem; font-size: .9rem; color: #166534; }
+  .qw-acts { display: flex; gap: .4rem; flex-wrap: wrap; }
+  .qw-wa { background: #16a34a !important; color: #fff !important; border-color: #16a34a !important; }
+</style>
+<script>
+(function () {
+  var box = document.getElementById('quickWish'); if (!box) return;
+  var form = box.querySelector('[data-quick-wish]'); if (!form) return;
+  var done = box.querySelector('.qw-done'), url = '';
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var btn = form.querySelector('.qw-go'); btn.disabled = true;
+    fetch(form.action, {method: 'POST', body: new FormData(form), credentials: 'same-origin', headers: {'X-Requested-With': 'fetch'}})
+      .then(function (r) { return r.json().then(function (d) { return {ok: r.ok, d: d}; }); })
+      .then(function (res) {
+        form.querySelector('.qw-err').textContent = res.ok ? '' : (res.d.detail || 'Could not make the card.');
+        if (!res.ok) return;
+        url = res.d.url;
+        done.querySelector('.qw-msg span').textContent = res.d.name + '\u2019s card is ready.';
+        done.querySelector('.qw-wa').href = res.d.wa;
+        done.querySelector('.qw-view').href = url;
+        form.hidden = true; done.hidden = false;
+      })
+      .finally(function () { btn.disabled = false; });
+  });
+  box.querySelector('.qw-copy').addEventListener('click', function () {
+    var b = this; navigator.clipboard.writeText(url).then(function () { b.innerHTML = '<i class="fas fa-check"></i> Copied'; });
+  });
+  box.querySelector('.qw-again').addEventListener('click', function () {
+    form.reset(); form.hidden = false; done.hidden = true; box.querySelector('.qw-copy').innerHTML = '<i class="far fa-copy"></i> Copy link';
+    form.querySelector('[name=name]').focus();
+  });
+})();
+</script>

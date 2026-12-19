@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block title %}Client greetings - Ralfiz BMS{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div><h1 class="page-title">Client greetings</h1>
+    <p class="page-subtitle mb-0">A season greeting with a private link for each client. Send it on WhatsApp and see who opened it.</p></div>
+  <div class="page-actions"><a href="{% url 'wishes:create' %}" class="btn btn-primary"><i class="fas fa-plus"></i> New greeting</a></div>
+</div>
+<div class="card"><div class="card-body p-0">
+  <table class="table mb-0">
+    <thead><tr><th>Greeting</th><th>Links</th><th>Opened</th><th>Works until</th><th></th></tr></thead>
+    <tbody>
+    {% for w in wishes %}
+      <tr><td><a href="{% url 'wishes:send' w.pk %}"><strong>{{ w.title }}</strong></a></td>
+        <td>{{ w.links.all|length }}</td>
+        <td>{{ w.opened_count }}</td>
+        <td>{{ w.ends_on|date:"j M Y" }}{% if w.is_over %} <span class="badge bg-secondary">Over</span>{% endif %}</td>
+        <td class="text-end"><a href="{% url 'wishes:send' w.pk %}" class="btn btn-sm btn-outline-primary">Send</a></td></tr>
+    {% empty %}
+      <tr><td colspan="5" class="text-muted p-4">No greetings yet. <a href="{% url 'wishes:create' %}">Make the Christmas one</a>.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div></div>
+{% endblock %}

@@ -77,6 +77,7 @@ urlpatterns = [
     path('api/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),
 
     path('', include('cards.urls')),
+    path('', include('wishes.urls')),
     path('', include('core.urls')),
 ]
 
