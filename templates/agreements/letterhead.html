@@ -117,8 +117,8 @@
         {% else %}
         {% if section.show_fee and doc.monthly_fee %}
         <div class="fee-line">
-          <span class="fee-amount">&#8377;{{ doc.monthly_fee|floatformat:"-2" }} / month</span>
-          <span class="fee-words">{{ doc.fee_in_words }}{% if doc.fee_note %} &middot; {{ doc.fee_note }}{% endif %}{% if agreement.fee_due_day %}, by the {{ agreement.due_day_label }} of each month{% endif %}</span>
+          <span class="fee-amount">&#8377;{{ doc.monthly_fee|floatformat:"-2" }}{% if doc.fee_once %} for the whole internship{% else %} / month{% endif %}</span>
+          <span class="fee-words">{{ doc.fee_in_words }}{% if doc.fee_note %} &middot; {{ doc.fee_note }}{% endif %}{% if agreement.fee_due_day %}, by the {{ agreement.due_day_label }}{% if doc.fee_once %} of the joining month{% else %} of each month{% endif %}{% endif %}</span>
         </div>
         {% endif %}
         {% if section.notice %}<div class="note-box stop">{% if section.notice.title %}<strong>{{ section.notice.title }}</strong>{% endif %}{{ section.notice.text }}</div>{% endif %}

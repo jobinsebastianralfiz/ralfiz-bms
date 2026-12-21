@@ -3,7 +3,7 @@
 <div class="pay-card">
   <div class="pay-card-head">
     <strong>Pay your internship fee</strong>
-    <span class="pay-amount">&#8377;{{ agreement.snapshot_fee|floatformat:"-2" }} <small>/ month</small></span>
+    <span class="pay-amount">&#8377;{{ agreement.snapshot_fee|floatformat:"-2" }} <small>{% if agreement.fee_once %}one-time{% else %}/ month{% endif %}</small></span>
   </div>
   {% if qr %}
   <div class="pay-qr"><img src="{{ qr }}" alt="UPI payment QR code" width="200" height="200"></div>

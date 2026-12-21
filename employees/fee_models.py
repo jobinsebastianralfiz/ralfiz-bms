@@ -146,12 +146,25 @@ def fee_schedule(employee, today=None):
     joining = employee.joined_on
     booked = bool(joining and joining > today)
     fee = agreement.snapshot_fee if on_fee else None
+    once = bool(on_fee and agreement.fee_once)
     by_month = {}
     for p in payments:
         by_month.setdefault(p.month, []).append(p)
 
     months = set(by_month)
-    if on_fee:
+    if once:
+        # One payment for the whole internship: a single row for the joining
+        # month, holding every payment made towards it.
+        first = month_start(joining if joining and not employee.past_periods.exists()
+                            else agreement.signed_date or today)
+        towards = [p for p in payments if p.month >= first]
+        by_month = {m: got for m, got in by_month.items() if m < first}
+        if towards:
+            by_month[first] = towards
+        months = set(by_month)
+        if employee.status == 'active':
+            months.add(first)
+    elif on_fee:
         signed = (timezone.localtime(agreement.responded_at).date() if agreement.responded_at
                   else agreement.signed_date or employee.joining_date or today)
         first = month_start(signed)
@@ -198,7 +211,7 @@ def fee_schedule(employee, today=None):
                      'payments': got, 'is_current': m == this_month})
     current = next((r for r in rows if r['is_current']), None)
     booking = next((r for r in rows if booked and r['month'] == month_start(joining)), None)
-    return {'fee': fee, 'agreement': agreement if on_fee else None, 'rows': rows, 'paid_total': paid_total,
+    return {'fee': fee, 'once': once, 'agreement': agreement if on_fee else None, 'rows': rows, 'paid_total': paid_total,
             'due_day': due_day,
             'due_date': this_month.replace(day=due_day) if due_day else None,
             'outstanding': outstanding, 'overdue_months': overdue, 'current': current, 'booking': booking}

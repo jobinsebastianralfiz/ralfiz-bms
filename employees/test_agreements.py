@@ -1150,3 +1150,32 @@ class WordingEditorTests(TestCase):
         self.client.logout()
         self.assertEqual(self.client.get(self.url).status_code, 302)
         self.assertEqual(self.client.get('/hr/agreements/wording/').status_code, 302)
+
+
+class SummerInternshipAgreementTests(TestCase):
+    """120 hours, no stipend, one fee. The migration adds it, so it is simply there."""
+
+    def setUp(self):
+        self.template = AgreementTemplate.objects.get(agreement_type='summer_internship')
+
+    def test_it_states_the_hours_and_never_offers_a_stipend(self):
+        import json
+        for fee, mode in ((Decimal('2500'), 'fee'), (None, 'none')):
+            doc = self.template.build_snapshot(fee, money_mode=mode)
+            text = json.dumps(doc)
+            self.assertIn('Complete the full 120 hours', text)
+            for part in text.lower().split('stipend')[:-1]:
+                self.assertRegex(part[-6:], r'no ?$')
+            self.assertEqual(doc['fee_once'], mode == 'fee')
+            self.assertEqual([s['no'] for s in doc['sections']], list(range(1, 11)))
+            self.assertNotIn('/ month', text)
+        self.assertIn('not refunded', self.template.build_snapshot(Decimal('2500'), money_mode='fee')['sections'][2]['notice']['text'])
+
+    def test_other_agreements_stay_monthly(self):
+        for t in AgreementTemplate.objects.exclude(pk=self.template.pk):
+            self.assertFalse(t.build_snapshot(Decimal('2500'), money_mode='fee')['fee_once'])
+
+    def test_editing_the_wording_keeps_it_one_time(self):
+        from core.agreement_wording_views import _apply
+        _apply(self.template, {'heading': 'Changed'})
+        self.assertTrue(self.template.build_snapshot(Decimal('2500'), money_mode='fee')['fee_once'])

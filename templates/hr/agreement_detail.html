@@ -72,7 +72,7 @@
           {% endif %}
           <div><label class="text-muted text-sm">Fee agreed</label>
             <div class="fw-medium">
-              {% if agreement.snapshot_fee %}&#8377;{{ agreement.snapshot_fee|floatformat:"-2" }} / month
+              {% if agreement.snapshot_fee %}&#8377;{{ agreement.snapshot_fee|floatformat:"-2" }}{% if agreement.fee_once %} one-time{% else %} / month{% endif %}
               {% else %}<span class="badge" style="background: var(--info-bg); color: var(--info);">Free internship</span>{% endif %}
             </div></div>
           {% else %}
@@ -110,7 +110,7 @@
 
         <p class="text-sm text-muted mb-3">
           Fee on this agreement:
-          {% if agreement.snapshot_fee %}<strong>&#8377;{{ agreement.snapshot_fee|floatformat:"-2" }} / month</strong>
+          {% if agreement.snapshot_fee %}<strong>&#8377;{{ agreement.snapshot_fee|floatformat:"-2" }}{% if agreement.fee_once %} one-time{% else %} / month{% endif %}</strong>
           {% else %}<strong>free internship</strong>{% endif %}
         </p>
 

@@ -146,6 +146,8 @@ def agreement_send(request):
     if type_filter == 'intern':
         employees = employees.filter(Q(employment_type='intern') | Q(role='intern')).exclude(
             employment_type='project')
+        # The project students' agreement is not for interns, so it goes last.
+        templates = sorted(templates, key=lambda t: t.agreement_type == 'academic_project')
     elif type_filter == 'project':
         # Academic project students: their own agreement (₹2,500/month) comes first.
         employees = employees.filter(employment_type='project')

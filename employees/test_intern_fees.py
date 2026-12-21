@@ -418,6 +418,38 @@ class BookingTests(Base):
         self.client.post(reverse('emp_employee_detail', args=[self.emp.pk]), {'action': 'edit_info', 'joining_date': '2027-03-01'})
         self.assertEqual(self.months()[1], [(date(2027, 3, 1), 'paid')])
 
+    def summer(self):
+        t = AgreementTemplate.objects.get(agreement_type='summer_internship')
+        AgreementRequest.objects.update(snapshot_json=t.build_snapshot(Decimal('750'), money_mode='fee'))
+
+    def test_one_time_fee_is_never_charged_again(self, _t):
+        self.summer()
+        self.assertEqual(self.months()[1], [(date(2027, 2, 1), 'due')])
+        s, rows = self.months(date(2027, 4, 5))  # still unpaid two months later: one fee, not three
+        self.assertEqual((rows, s['outstanding']), ([(date(2027, 2, 1), 'overdue')], Decimal('750')))
+        self.pay(date(2027, 2, 1), amount=Decimal('500'), paid_on=TODAY)
+        self.pay(date(2027, 3, 1), amount=Decimal('250'), paid_on=date(2027, 3, 2))  # the rest, a month later
+        s, rows = self.months(date(2027, 4, 5))
+        self.assertEqual((rows, s['outstanding'], s['paid_total']), ([(date(2027, 2, 1), 'paid')], 0, Decimal('750')))
+
+    def test_one_time_fee_dropped_booking_and_pages(self, _t):
+        self.summer()
+        self.assertContains(self.client.get(reverse('emp_employee_detail', args=[self.emp.pk])), '750 one-time')
+        self.assertContains(self.client.get(reverse('fee_overview')), 'one-time')
+        a = AgreementRequest.objects.first()
+        self.assertContains(self.client.get(a.payment_path()), 'one-time')
+        from urllib.parse import unquote
+        if a.employee.phone:
+            self.assertNotIn('month', unquote(a.payment_whatsapp_url()))
+        p = self.pay(date(2027, 2, 1), paid_on=TODAY)
+        InternFeePayment.objects.filter(pk=p.pk).update(agreement=a)
+        page = self.client.get(reverse('fee_receipt', args=[p.token]))
+        self.assertContains(page, 'one-time internship fee')
+        self.assertNotContains(page, 'first month')
+        InternFeePayment.objects.all().delete()
+        Employee.objects.filter(pk=self.emp.pk).update(status='inactive')
+        self.assertEqual(self.months()[0]['outstanding'], 0)
+
     def test_pages(self, _t):
         self.assertContains(self.client.get(reverse('fee_overview')), 'Advance due')
         from employees.daily_report_api import AdminDailyReportMissingView  # noqa: F401

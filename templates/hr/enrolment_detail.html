@@ -191,7 +191,7 @@
         <p class="mb-2"><span class="badge" style="background: {{ b.colour }}1a; color: {{ b.colour }};">{{ b.label }}</span> &#8377;{{ b.paid|floatformat:"-2" }} for {{ b.month|date:"F Y" }}</p>
         <a href="{% url 'emp_employee_detail' booked.pk %}#fees" class="btn btn-ghost w-100"><i class="fas fa-receipt"></i> Receipts</a>
         {% else %}
-        <p class="text-sm text-muted mb-2">Received the first month's fee in advance? Record it here to make the receipt.</p>
+        <p class="text-sm text-muted mb-2">Received the {% if booking_fee.once %}internship{% else %}first month's{% endif %} fee in advance? Record it here to make the receipt.</p>
         <form method="post" action="{% url 'fee_record' booked.pk %}">
           {% csrf_token %}
           <input type="hidden" name="month" value="{{ booked.joining_date|date:'Y-m' }}">

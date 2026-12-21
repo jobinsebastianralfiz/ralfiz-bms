@@ -78,7 +78,7 @@
       The internship fee of <strong>{{ employee.full_name }}</strong> for {{ p.month|date:"F Y" }} has been waived by {{ letterhead.company_name }}.
       {% else %}
       Received with thanks from <strong>{{ employee.full_name }}</strong> the sum of <strong>{{ amount }}</strong>
-      towards the monthly internship fee for <strong>{{ p.month|date:"F Y" }}</strong>{% if p.is_advance %}, the first month, paid in advance to confirm the slot. Joining date: <strong>{{ employee.joining_date|date:"d F Y" }}</strong>{% endif %}.
+      towards the {% if p.agreement.fee_once %}one-time internship fee{% else %}monthly internship fee for <strong>{{ p.month|date:"F Y" }}</strong>{% endif %}{% if p.is_advance %}{% if not p.agreement.fee_once %}, the first month{% endif %}, paid in advance to confirm the slot. Joining date: <strong>{{ employee.joining_date|date:"d F Y" }}</strong>{% endif %}.
       {% endif %}
     </p>
 

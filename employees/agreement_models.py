@@ -154,6 +154,7 @@ class AgreementTemplate(models.Model):
         ('internship_continuation', 'Internship Continuation'),
         ('internship_new_joinee', 'Internship - New Joinee'),
         ('academic_project', 'Academic Project Guidance'),
+        ('summer_internship', 'Summer Internship'),
         ('other', 'Other'),
     ]
 
@@ -355,6 +356,8 @@ class AgreementTemplate(models.Model):
             'monthly_fee': str(fee) if fee is not None else '',
             'is_free': is_free,
             'money_mode': mode,
+            # One payment for the whole internship instead of every month.
+            'fee_once': bool(mode == MONEY_FEE and block.get('once')),
             # Regenerated, never copied: a custom amount must not inherit the
             # template's words for a different number.
             'fee_in_words': rupees_in_words(fee) if fee is not None else '',
@@ -549,6 +552,8 @@ class AgreementRequest(models.Model):
             return f'{amount} / month stipend, paid by Ralfiz'
         if self.is_project_guidance:
             return f'{amount} / month project guidance fee, paid by the student'
+        if self.fee_once:
+            return f'{amount} one-time fee, paid by the intern'
         return f'{amount} / month fee, paid by the intern'
 
     @property
@@ -563,12 +568,23 @@ class AgreementRequest(models.Model):
             return f'{amount} / month stipend, paid to you'
         if self.is_project_guidance:
             return f'{amount} / month project guidance fee'
+        if self.fee_once:
+            return f'{amount} one-time internship fee'
         return f'{amount} / month internship fee'
 
     @property
     def due_day_label(self):
         """'10th' for a fee due by the 10th; '' when no due day is set."""
         return ordinal(self.fee_due_day) if self.fee_due_day else ''
+
+    @property
+    def fee_once(self):
+        """The fee is one payment for the whole internship, not every month."""
+        return bool((self.snapshot_json or {}).get('fee_once'))
+
+    @property
+    def is_summer(self):
+        return (self.snapshot_json or {}).get('agreement_type') == 'summer_internship'
 
     @property
     def is_project_guidance(self):
@@ -605,7 +621,7 @@ class AgreementRequest(models.Model):
         if len(digits) == 10:
             digits = '91' + digits
         heading = self.snapshot_json.get('heading') or 'Internship Continuation Agreement'
-        ask = ('accept it' if self.is_project_guidance
+        ask = ('accept it' if self.is_project_guidance or self.is_summer
                else 'whether you wish to continue')
         message = (
             f"Hi {self.employee.full_name},\n\n"
@@ -641,7 +657,10 @@ class AgreementRequest(models.Model):
             opening = ("Thank you for signing your internship agreement. "
                        "You are now officially part of the Ralfiz family!")
             role_line = f"🎯 *Your domain:* {role}\n" if role else ''
-            promise = ("Over the coming months you will work on real client projects, "
+            promise = ("During your internship you will work on practical tasks, "
+                       "learn from mentors who care, and build skills that last a lifetime."
+                       if self.is_summer else
+                       "Over the coming months you will work on real client projects, "
                        "learn from mentors who care, and build skills that last a lifetime.")
         else:
             opening = ("Thank you for signing your agreement. "
@@ -656,7 +675,8 @@ class AgreementRequest(models.Model):
             what = 'project guidance fee' if self.is_project_guidance else 'internship fee'
             from .offer_models import _rupees
             due = f', by the {self.due_day_label} of each month' if self.fee_due_day else ''
-            fee_line = (f"💳 *Pay your {what} ({_rupees(self.snapshot_fee)}/month{due}):* "
+            each = ', one time' if self.fee_once else f'/month{due}'
+            fee_line = (f"💳 *Pay your {what} ({_rupees(self.snapshot_fee)}{each}):* "
                         f"{link(self.payment_path())}\n")
 
         if self.is_project_guidance:
@@ -760,10 +780,10 @@ class AgreementRequest(models.Model):
         link = request.build_absolute_uri(self.payment_path()) if request else self.payment_path()
         name = (self.full_name or self.employee.full_name or '').split(' ')[0] or 'there'
         amount = f'{self.snapshot_fee:.2f}'.rstrip('0').rstrip('.')
-        intro = f'Here is the payment QR for your monthly internship fee of *₹{amount}*:'
+        intro = f'Here is the payment QR for your {"" if self.fee_once else "monthly "}internship fee of *₹{amount}*:'
         if self.employee.is_booked:
-            intro = (f'To confirm your slot from *{self.employee.joined_on:%d %B %Y}*, please pay the first '
-                     f'month\'s fee of *₹{amount}* in advance:')
+            intro = (f'To confirm your slot from *{self.employee.joined_on:%d %B %Y}*, please pay '
+                     f'{"the internship" if self.fee_once else "the first month" + chr(39) + "s"} fee of *₹{amount}* in advance:')
         message = (
             f'Hi {name},\n\n'
             f'{intro}\n{link}\n\n'

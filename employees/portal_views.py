@@ -378,7 +378,7 @@ def _fee_this_month(employee):
     agreement = schedule['agreement']
     pending = list(FeePaymentProof.objects.filter(employee=employee, status='pending'))
     waiting = sum((p.amount for p in pending), Decimal('0'))
-    return {'current': schedule['current'], 'booking': schedule['booking'], 'overdue': schedule['overdue_months'],
+    return {'once': schedule['once'], 'current': schedule['current'], 'booking': schedule['booking'], 'overdue': schedule['overdue_months'],
             'outstanding': schedule['outstanding'], 'fee': schedule['fee'], 'due_date': schedule['due_date'],
             'pay_url': agreement.payment_path() if agreement and schedule['outstanding'] else '',
             # Screenshots sent but not checked yet: once they cover what is owed the

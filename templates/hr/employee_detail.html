@@ -244,7 +244,7 @@
     <div class="card mb-4" id="fees">
       <div class="card-header d-flex justify-content-between align-items-center">
         <h3 class="card-title"><i class="fas fa-indian-rupee-sign me-2 text-primary"></i> Internship fee</h3>
-        {% if fee.fee %}<span class="text-sm fw-semibold">&#8377;{{ fee.fee|floatformat:"-2" }} / month</span>{% endif %}
+        {% if fee.fee %}<span class="text-sm fw-semibold">&#8377;{{ fee.fee|floatformat:"-2" }}{% if fee.once %} one-time{% else %} / month{% endif %}</span>{% endif %}
       </div>
       <div class="card-body">
         {% if fee_new %}
