@@ -369,3 +369,69 @@ class ProofReadByClaudeTests(PaymentProofTests):
         r = self.client.post(reverse('fee_proof_read', args=[FeePaymentProof.objects.get().pk]))
         self.assertNotEqual(r.status_code, 200)
         client.beta.messages.create.assert_not_called()
+
+
+@mock.patch('django.utils.timezone.localdate', return_value=TODAY)
+class BookingTests(Base):
+    """Slot booked now with one month's fee in advance, joining on a later day."""
+    def setUp(self):
+        super().setUp()
+        Employee.objects.filter(pk=self.emp.pk).update(joining_date=date(2027, 2, 1))
+        self.emp = Employee.objects.get(pk=self.emp.pk)
+        self.client.force_login(self.hr)
+
+    def months(self, today=TODAY):
+        s = fee_schedule(Employee.objects.get(pk=self.emp.pk), today)
+        return s, [(r['month'], r['status']) for r in s['rows']]
+
+    def test_only_the_joining_month_is_owed_until_they_join(self, _t):
+        s, rows = self.months()
+        self.assertEqual(rows, [(date(2027, 2, 1), 'due')])  # signed in October: no Oct, Nov, Dec
+        self.assertEqual((s['outstanding'], s['overdue_months'], s['booking']['label']), (Decimal('750'), 0, 'Advance due'))
+
+    def test_advance_covers_the_first_month(self, _t):
+        p = self.pay(date(2027, 2, 1), paid_on=TODAY)
+        s, rows = self.months()
+        self.assertEqual((rows, s['outstanding'], s['booking']['label']), ([(date(2027, 2, 1), 'paid')], 0, 'Advance paid'))
+        self.assertTrue(p.is_advance)
+        self.assertContains(self.client.get(reverse('fee_receipt', args=[p.token])), 'paid in advance to confirm the slot')
+        _, rows = self.months(date(2027, 3, 5))
+        self.assertEqual(rows, [(date(2027, 3, 1), 'due'), (date(2027, 2, 1), 'paid')])
+
+    def test_joining_later_this_month_is_not_overdue(self, _t):
+        Employee.objects.filter(pk=self.emp.pk).update(joining_date=date(2026, 12, 28))
+        AgreementRequest.objects.update(fee_due_day=1)
+        s, rows = self.months()
+        self.assertEqual((rows, s['overdue_months']), ([(date(2026, 12, 1), 'due')], 0))
+
+    def test_dropped_booking_owes_nothing(self, _t):
+        Employee.objects.filter(pk=self.emp.pk).update(status='inactive')
+        self.assertEqual(self.months()[0]['outstanding'], 0)
+
+    def test_rejoined_person_keeps_earlier_months(self, _t):
+        from employees.rejoin import EmploymentPeriod
+        EmploymentPeriod.objects.create(employee=self.emp, employment_type='intern', started_on=date(2026, 9, 1))
+        self.assertIn((date(2026, 10, 1), 'overdue'), self.months()[1])
+
+    def test_advance_follows_a_changed_joining_date(self, _t):
+        self.pay(date(2027, 2, 1), paid_on=TODAY)
+        self.client.post(reverse('emp_employee_detail', args=[self.emp.pk]), {'action': 'edit_info', 'joining_date': '2027-03-01'})
+        self.assertEqual(self.months()[1], [(date(2027, 3, 1), 'paid')])
+
+    def test_pages(self, _t):
+        self.assertContains(self.client.get(reverse('fee_overview')), 'Advance due')
+        from employees.daily_report_api import AdminDailyReportMissingView  # noqa: F401
+        self.assertNotIn(self.emp, self.client.get(reverse('emp_daily_report_list')).context['missing_today'])
+        self.client.force_login(self.emp.user)
+        home = self.client.get(reverse('staff:dashboard'))
+        self.assertContains(home, 'You join on 1 February 2027')
+        self.assertContains(home, 'Advance fee for February 2027')
+
+    def test_enrolment_page_records_the_advance(self, _t):
+        from employees.models import InternEnrolment
+        e = InternEnrolment.objects.create(invite_name='Asha', full_name='Asha Nair', status='approved', employee=self.emp)
+        url = reverse('enrolment_detail', args=[e.pk])
+        self.assertContains(self.client.get(url), 'Save advance + make receipt')
+        self.client.post(reverse('fee_record', args=[self.emp.pk]), {'month': '2027-02', 'amount': '750', 'paid_on': '2026-12-02'})
+        self.assertContains(self.client.get(url), 'Advance paid')
+        self.assertContains(self.client.get(reverse('enrolment_list')), 'Joins 1 Feb 2027')

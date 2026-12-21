@@ -98,7 +98,7 @@
             <td class="text-sm">{% if e.college_name %}{{ e.college_name }}<div class="text-muted">{{ e.course }}</div>{% else %}<span class="text-muted">&mdash;</span>{% endif %}</td>
             <td class="text-sm">{% if e.is_project %}<span class="badge" style="background: #eef2ff; color: #4338ca;">Academic project</span>{% if e.project_title %}<div class="text-muted">{{ e.project_title|truncatechars:40 }}</div>{% endif %}{% elif e.track %}{{ e.track_label }}{% else %}<span class="text-muted">&mdash;</span>{% endif %}</td>
             <td class="text-sm text-muted">{{ e.sent_at|date:"d M Y" }}</td>
-            <td><span class="badge" style="{{ e.status_css }}">{{ e.status_label }}</span></td>
+            <td><span class="badge" style="{{ e.status_css }}">{{ e.status_label }}</span>{% if e.employee.is_booked %}<div class="text-sm" style="color: #4338ca; margin-top: 4px;"><i class="fas fa-calendar-check"></i> Joins {{ e.employee.joining_date|date:"j M Y" }}</div>{% endif %}</td>
             <td class="text-end"><a href="{% url 'enrolment_detail' e.pk %}" class="btn btn-sm btn-ghost">{% if e.status == 'submitted' %}Review{% else %}View{% endif %}</a></td>
           </tr>
           {% endfor %}

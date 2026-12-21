@@ -208,6 +208,7 @@ class AdminDailyReportMissingView(APIView):
         missing = (Employee.objects
                    .filter(status='active')
                    .exclude(id__in=list(filed))
+                   .exclude(joining_date__gt=day)  # booked, not joined yet
                    .select_related('user'))
         return Response({
             'date': str(day),

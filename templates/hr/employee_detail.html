@@ -342,7 +342,7 @@
           {% if fee.overdue_months %}<div><div class="text-muted">Overdue</div><div class="fw-semibold" style="color: #dc2626;">{{ fee.overdue_months }} month{{ fee.overdue_months|pluralize }}</div></div>{% endif %}
         </div>
 
-        <details class="mb-3" {% if fee.overdue_months or fee.current.status == 'due' %}open{% endif %}>
+        <details class="mb-3" {% if fee.overdue_months or fee.current.status == 'due' or fee.booking.status == 'due' %}open{% endif %}>
           <summary class="text-sm fw-semibold" style="cursor: pointer;">Record a payment</summary>
           <form method="post" action="{% url 'fee_record' employee.pk %}" class="mt-2">
             {% csrf_token %}

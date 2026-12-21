@@ -87,7 +87,7 @@
         <td><a href="{% url 'emp_employee_detail' r.employee.pk %}#fees" class="fw-medium">{{ r.employee.full_name }}</a>
           <div class="text-sm text-muted">{{ r.employee.employee_id }}{% if r.employee.status != 'active' %} · {{ r.employee.get_status_display }}{% endif %}</div></td>
         <td class="text-end">&#8377;{{ r.s.fee|floatformat:"-2" }}</td>
-        <td>{% with c=r.s.current %}{% if c %}<span class="badge" style="background: {{ c.colour }}1a; color: {{ c.colour }};">{{ c.label }}</span>{% else %}<span class="text-muted">-</span>{% endif %}{% endwith %}</td>
+        <td>{% firstof r.s.booking.label '' as adv %}{% with c=r.s.current %}{% if adv %}<span class="badge" style="background: {{ r.s.booking.colour }}1a; color: {{ r.s.booking.colour }};">{{ adv }}</span><div class="text-muted" style="font-size: .75rem;">Joins {{ r.employee.joining_date|date:"j M Y" }}</div>{% elif c %}<span class="badge" style="background: {{ c.colour }}1a; color: {{ c.colour }};">{{ c.label }}</span>{% else %}<span class="text-muted">-</span>{% endif %}{% endwith %}</td>
         <td>{% if r.s.overdue_months %}<span style="color: #dc2626; font-weight: 600;">{{ r.s.overdue_months }} month{{ r.s.overdue_months|pluralize }}</span>{% else %}<span class="text-muted">None</span>{% endif %}</td>
         <td class="text-end" {% if r.s.outstanding %}style="color: #dc2626; font-weight: 600;"{% endif %}>&#8377;{{ r.s.outstanding|floatformat:"-2" }}</td>
         <td>{% if r.last %}{{ r.last.paid_on|date:"d M Y" }} <span class="text-sm text-muted">({{ r.last.month|date:"M" }})</span>{% else %}<span class="text-muted">Never</span>{% endif %}</td>

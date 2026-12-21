@@ -8273,7 +8273,12 @@ def emp_employee_detail(request, pk):
         employee.phone = request.POST.get('phone', employee.phone)
         employee.emergency_contact = request.POST.get('emergency_contact', employee.emergency_contact)
         employee.address = request.POST.get('address', employee.address)
-        employee.joining_date = request.POST.get('joining_date') or employee.joining_date
+        from datetime import date as _date
+        old_joining = employee.joined_on
+        try:
+            employee.joining_date = _date.fromisoformat(request.POST.get('joining_date') or '')
+        except ValueError:
+            employee.joining_date = old_joining
         employee.monthly_salary = request.POST.get('monthly_salary') or None
         employee.hourly_rate = request.POST.get('hourly_rate') or None
         # Flexible timing: blank means "follow the office default", so an empty
@@ -8282,6 +8287,10 @@ def emp_employee_detail(request, pk):
         employee.custom_checkout_time_floor = request.POST.get('custom_checkout_time_floor') or None
         employee.custom_required_hours = request.POST.get('custom_required_hours') or None
         employee.save()
+        if old_joining and employee.joining_date != old_joining:
+            from employees.fee_models import move_advance
+            if move_advance(employee, old_joining, employee.joining_date):
+                messages.info(request, f'The advance fee now counts for {employee.joining_date:%B %Y}, the new joining month.')
         messages.success(request, 'Employee information updated.')
         return redirect('emp_employee_detail', pk=pk)
 
@@ -9593,7 +9602,8 @@ def emp_daily_report_list(request):
     active = Employee.objects.filter(status='active').select_related('user')
     filed_today = set(DailyReport.objects.filter(date=today)
                       .values_list('employee_id', flat=True))
-    missing_today = [e for e in active if e.id not in filed_today]
+    expected = active.exclude(joining_date__gt=today)  # people booked to join later owe no update yet
+    missing_today = [e for e in expected if e.id not in filed_today]
 
     context = {
         'reports': reports[:200],
@@ -9605,7 +9615,7 @@ def emp_daily_report_list(request):
         'today': today,
         'missing_today': missing_today,
         'filed_today_count': len(filed_today),
-        'active_count': active.count(),
+        'active_count': expected.count(),
     }
     return render(request, 'hr/daily_report_list.html', context)
 

@@ -63,6 +63,12 @@ class InternFeePayment(models.Model):
     def is_waived(self):
         return self.method == 'waived'
 
+    @property
+    def is_advance(self):
+        """The first month's fee, paid before joining to confirm the slot."""
+        joining = self.employee.joined_on
+        return bool(not self.is_waived and joining and self.paid_on < joining and self.month == month_start(joining))
+
     def save(self, *args, **kwargs):
         self.month = month_start(self.month)
         if self.receipt_number:
@@ -93,10 +99,21 @@ class InternFeePayment(models.Model):
         else:
             amount = f'{self.amount:.2f}'.rstrip('0').rstrip('.')
             body = f'We have received *₹{amount}* towards your internship fee for *{self.month:%B %Y}*. Thank you!'
+            if self.is_advance:
+                body += f'\n\n✅ Your slot is confirmed. You join on *{self.employee.joined_on:%d %B %Y}*.'
         message = (f'Hi {first},\n\n{body}\n\n'
                    f'🧾 Receipt {self.receipt_number}:\n{link}\n\n- Team Ralfiz Technologies')
         base = f'https://wa.me/{digits}' if digits else 'https://wa.me/'
         return f'{base}?text={quote(message)}'
+
+
+def move_advance(employee, old_joining, new_joining):
+    """A booked student's joining date changed: the advance follows to the new joining month."""
+    old, new = month_start(old_joining), month_start(new_joining)
+    if old_joining <= timezone.localdate() or old == new:
+        return 0
+    FeePaymentProof.objects.filter(employee=employee, month=old).update(month=new)
+    return InternFeePayment.objects.filter(employee=employee, month=old).update(month=new)
 
 
 STATUS_LOOK = {  # key -> (label, colour)
@@ -111,8 +128,10 @@ STATUS_LOOK = {  # key -> (label, colour)
 def fee_schedule(employee, today=None):
     """Month-by-month fee status for one person, newest month first.
 
-    Months run from the month the fee agreement was accepted to this month
-    (or to the last payment, once the person is no longer active). A month is
+    Months run from the month the fee agreement was accepted, or the joining
+    month when that is later, to this month (or to the last payment, once the
+    person is no longer active). Someone booked to join later owes the joining
+    month's fee now, as the advance that confirms the slot ('booking' row). A month is
     Paid when its payments reach the fee, Part paid below that, Due while it is
     the current month and Overdue once it has passed. Returns None when the
     person has no fee agreement and no payments.
@@ -124,6 +143,8 @@ def fee_schedule(employee, today=None):
     if not on_fee and not payments:
         return None
 
+    joining = employee.joined_on
+    booked = bool(joining and joining > today)
     fee = agreement.snapshot_fee if on_fee else None
     by_month = {}
     for p in payments:
@@ -134,10 +155,13 @@ def fee_schedule(employee, today=None):
         signed = (timezone.localtime(agreement.responded_at).date() if agreement.responded_at
                   else agreement.signed_date or employee.joining_date or today)
         first = month_start(signed)
-        last = month_start(today)
+        # Not for someone who rejoined: their agreement may cover the earlier period too.
+        if joining and month_start(joining) > first and not employee.past_periods.exists():
+            first = month_start(joining)
+        last = max(month_start(today), first) if booked else month_start(today)
         if employee.status != 'active':
             last = max(by_month) if by_month else first
-        m = first
+        m = next_month(last) if booked and employee.status != 'active' else first  # a dropped booking owes nothing
         while m <= last:
             months.add(m)
             m = next_month(m)
@@ -147,7 +171,7 @@ def fee_schedule(employee, today=None):
     # With a due day set (e.g. the 10th), this month's fee is overdue once that
     # day has passed; without one it stays Due until the month ends.
     due_day = agreement.fee_due_day if on_fee else None
-    past_due_day = bool(due_day and today.day > due_day)
+    past_due_day = bool(due_day and today.day > due_day and not booked)
     for m in sorted(months, reverse=True):
         got = by_month.get(m, [])
         amount = sum((p.amount for p in got if not p.is_waived), Decimal('0'))
@@ -166,14 +190,18 @@ def fee_schedule(employee, today=None):
             outstanding += fee - amount
             overdue += m < this_month or (m == this_month and past_due_day)
         label, colour = STATUS_LOOK[key]
+        advance = booked and m == month_start(joining)
+        if advance:
+            label = {'paid': 'Advance paid', 'due': 'Advance due'}.get(key, label)
         rows.append({'month': m, 'status': key, 'label': label, 'colour': colour, 'paid': amount,
                      'balance': (fee - amount) if fee is not None and key in ('part', 'due', 'overdue') else None,
                      'payments': got, 'is_current': m == this_month})
     current = next((r for r in rows if r['is_current']), None)
+    booking = next((r for r in rows if booked and r['month'] == month_start(joining)), None)
     return {'fee': fee, 'agreement': agreement if on_fee else None, 'rows': rows, 'paid_total': paid_total,
             'due_day': due_day,
             'due_date': this_month.replace(day=due_day) if due_day else None,
-            'outstanding': outstanding, 'overdue_months': overdue, 'current': current}
+            'outstanding': outstanding, 'overdue_months': overdue, 'current': current, 'booking': booking}
 
 
 def fee_proof_path(instance, filename):

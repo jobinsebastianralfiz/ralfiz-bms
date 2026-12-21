@@ -148,6 +148,16 @@ class Employee(models.Model):
         return self.user.get_full_name() or self.user.username
 
     @property
+    def joined_on(self):
+        """joining_date as a plain date (a fresh default is a datetime until reloaded)."""
+        return self.joining_date.date() if hasattr(self.joining_date, 'date') else self.joining_date
+
+    @property
+    def is_booked(self):
+        """Slot confirmed now, joining on a later day."""
+        return bool(self.status == 'active' and self.joined_on and self.joined_on > timezone.localdate())
+
+    @property
     def whatsapp_number(self):
         """Phone as wa.me wants it: digits only, 91 added to a 10-digit number."""
         digits = ''.join(ch for ch in (self.phone or '') if ch.isdigit())

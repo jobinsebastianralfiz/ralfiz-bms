@@ -150,6 +150,7 @@
           <div class="mb-3">
             <label class="form-label" for="joining_date">Joining date</label>
             <input type="date" name="joining_date" id="joining_date" class="form-control" value="{{ suggested.joining_date }}" required>
+            <p class="text-sm text-muted mb-0 mt-1">Can be a future date: the slot is booked now and fees start from the joining month.</p>
           </div>
           <div class="mb-3">
             <label class="form-label" for="department">Department</label>
@@ -180,6 +181,34 @@
       </div>
     </div>
     {% elif enrolment.status == 'approved' and enrolment.employee %}
+    {% if booked %}
+    <div class="card mb-4" id="booking">
+      <div class="card-header"><h3 class="card-title"><i class="fas fa-calendar-check"></i> Slot booked</h3></div>
+      <div class="card-body">
+        <p class="mb-2">Joins on <strong>{{ booked.joining_date|date:"j F Y" }}</strong></p>
+        {% with b=booking_fee.booking %}
+        {% if b.payments %}
+        <p class="mb-2"><span class="badge" style="background: {{ b.colour }}1a; color: {{ b.colour }};">{{ b.label }}</span> &#8377;{{ b.paid|floatformat:"-2" }} for {{ b.month|date:"F Y" }}</p>
+        <a href="{% url 'emp_employee_detail' booked.pk %}#fees" class="btn btn-ghost w-100"><i class="fas fa-receipt"></i> Receipts</a>
+        {% else %}
+        <p class="text-sm text-muted mb-2">Received the first month's fee in advance? Record it here to make the receipt.</p>
+        <form method="post" action="{% url 'fee_record' booked.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="month" value="{{ booked.joining_date|date:'Y-m' }}">
+          <div class="mb-2"><label class="form-label text-sm" for="advAmount">Amount received (&#8377;)</label>
+            <input type="number" id="advAmount" name="amount" class="form-control" min="1" step="0.01" required value="{% if booking_fee.fee %}{{ booking_fee.fee|floatformat:'-2' }}{% elif enrolment.is_project %}2500{% endif %}"></div>
+          <div class="mb-2"><label class="form-label text-sm" for="advDate">Paid on</label>
+            <input type="date" id="advDate" name="paid_on" class="form-control" value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"></div>
+          <div class="mb-2"><label class="form-label text-sm" for="advMethod">Method</label>
+            <select id="advMethod" name="method" class="form-control">{% for v, l in fee_methods %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+          <div class="mb-3"><input type="text" name="reference" class="form-control" maxlength="100" placeholder="UPI reference (optional)" aria-label="UPI reference"></div>
+          <button type="submit" class="btn btn-primary w-100"><i class="fas fa-receipt"></i> Save advance + make receipt</button>
+        </form>
+        {% endif %}
+        {% endwith %}
+      </div>
+    </div>
+    {% endif %}
     <div class="card mb-4">
       <div class="card-header"><h3 class="card-title"><i class="fas fa-id-badge"></i> {% if enrolment.is_project %}Project student{% else %}Intern{% endif %}</h3></div>
       <div class="card-body">

@@ -111,7 +111,13 @@ def enrolment_detail(request, pk):
     login = request.session.pop(f'enrolment_login_{enrolment.pk}', None)
     if login:
         login['whatsapp'] = _login_whatsapp(request, enrolment, login)
+    from employees.fee_models import InternFeePayment, fee_schedule
+    booked = enrolment.employee if enrolment.employee and enrolment.employee.is_booked else None
     return render(request, 'hr/enrolment_detail.html', {
+        'booked': booked,
+        'booking_fee': fee_schedule(booked) if booked else None,
+        'fee_methods': [m for m in InternFeePayment.METHOD_CHOICES if m[0] != 'waived'],
+        'today': timezone.localdate(),
         'enrolment': enrolment,
         'url': enrolment.public_url(request),
         'whatsapp': enrolment.whatsapp_url(request),
@@ -135,11 +141,13 @@ def _login_whatsapp(request, enrolment, login):
         return ''
     if len(digits) == 10:
         digits = '91' + digits
+    emp = enrolment.employee
+    joins = f'Joining date: {emp.joined_on:%d %B %Y}\n\n' if emp and emp.is_booked else ''
     message = (
         f'Hi {enrolment.full_name},\n\nYour {"academic project guidance" if enrolment.is_project else "internship"} '
         'at Ralfiz Technologies is confirmed. '
         f'Sign in to the staff portal here:\n{request.build_absolute_uri("/staff/")}\n\n'
-        f'Username: {login["username"]}\nPassword: {login["password"]}\n\n'
+        f'{joins}Username: {login["username"]}\nPassword: {login["password"]}\n\n'
         'Please change your password after you sign in.'
     )
     return f'https://wa.me/{digits}?text={quote(message)}'

@@ -221,7 +221,7 @@
         {% if fee and fee.fee %}
         {% elif agreement %}
         <p class="text-sm mb-2">{{ agreement.money_label }}{% if agreement.status != 'accepted' %} &middot; agreement not signed yet{% endif %}</p>
-        <p class="text-sm text-muted mb-0">Fees start from the month the agreement is signed.</p>
+        <p class="text-sm text-muted mb-0">Fees start from the joining month, or the month the agreement is signed if that is later.</p>
         {% else %}
         <p class="text-sm text-muted">No agreement yet. Send the Academic Project Guidance Agreement (&#8377;2,500/month); the fee schedule starts when the student signs.</p>
         <a href="{% url 'agreement_send' %}?type=project" class="btn btn-sm btn-primary"><i class="fas fa-file-signature"></i> Send agreement</a>

@@ -758,9 +758,13 @@ class AgreementRequest(models.Model):
         link = request.build_absolute_uri(self.payment_path()) if request else self.payment_path()
         name = (self.full_name or self.employee.full_name or '').split(' ')[0] or 'there'
         amount = f'{self.snapshot_fee:.2f}'.rstrip('0').rstrip('.')
+        intro = f'Here is the payment QR for your monthly internship fee of *₹{amount}*:'
+        if self.employee.is_booked:
+            intro = (f'To confirm your slot from *{self.employee.joined_on:%d %B %Y}*, please pay the first '
+                     f'month\'s fee of *₹{amount}* in advance:')
         message = (
             f'Hi {name},\n\n'
-            f'Here is the payment QR for your monthly internship fee of *₹{amount}*:\n{link}\n\n'
+            f'{intro}\n{link}\n\n'
             'Scan it with any UPI app (GPay, PhonePe, Paytm) or tap "Pay with UPI app" on your phone. '
             f'Please keep the note *{self.payment_note()}* so we can match your payment.\n\n'
             'Thank you!\nTeam Ralfiz Technologies'
