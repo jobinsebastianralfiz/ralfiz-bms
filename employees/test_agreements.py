@@ -1153,7 +1153,7 @@ class WordingEditorTests(TestCase):
 
 
 class SummerInternshipAgreementTests(TestCase):
-    """120 hours, no stipend, one fee. The migration adds it, so it is simply there."""
+    """120 hours, no stipend, monthly fee from the joining date. The migration adds it, so it is simply there."""
 
     def setUp(self):
         self.template = AgreementTemplate.objects.get(agreement_type='summer_internship')
@@ -1166,16 +1166,38 @@ class SummerInternshipAgreementTests(TestCase):
             self.assertIn('Complete the full 120 hours', text)
             for part in text.lower().split('stipend')[:-1]:
                 self.assertRegex(part[-6:], r'no ?$')
-            self.assertEqual(doc['fee_once'], mode == 'fee')
+            self.assertEqual((doc['fee_from_joining'], doc['fee_once']), (mode == 'fee', False))
+            self.assertNotIn('one-time', text)
+            self.assertNotIn('Saturday,', text)
+            self.assertNotIn('Monday to Saturday', text)
             self.assertEqual([s['no'] for s in doc['sections']], list(range(1, 11)))
-            self.assertNotIn('/ month', text)
         self.assertIn('not refunded', self.template.build_snapshot(Decimal('2500'), money_mode='fee')['sections'][2]['notice']['text'])
 
-    def test_other_agreements_stay_monthly(self):
+    def test_other_agreements_stay_on_calendar_months(self):
         for t in AgreementTemplate.objects.exclude(pk=self.template.pk):
-            self.assertFalse(t.build_snapshot(Decimal('2500'), money_mode='fee')['fee_once'])
+            self.assertFalse(t.build_snapshot(Decimal('2500'), money_mode='fee')['fee_from_joining'])
 
-    def test_editing_the_wording_keeps_it_one_time(self):
+    def test_editing_the_wording_keeps_the_fee_rule(self):
         from core.agreement_wording_views import _apply
         _apply(self.template, {'heading': 'Changed'})
-        self.assertTrue(self.template.build_snapshot(Decimal('2500'), money_mode='fee')['fee_once'])
+        self.assertTrue(self.template.build_snapshot(Decimal('2500'), money_mode='fee')['fee_from_joining'])
+
+    def test_migration_turns_the_one_time_wording_monthly_and_keeps_edits(self):
+        from importlib import import_module
+        from django.apps import apps
+        migration = import_module('employees.migrations.0066_summer_internship_monthly_fee')
+        self.template.money_copy = {'fee': {**migration.OLD, 'once': True, 'section_title': 'HR title'}}
+        self.template.sections = [{'no': 2, 'body': 'The internship is for a total of 120 hours:', 'bullets': ['x', migration.OLD_HOURS_LINE]},
+                                  {'no': 4, 'title': 'Days', 'bullets': ['Working days are Monday to Saturday']}]
+        self.template.save()
+        migration.update(apps, None)
+        self.template.refresh_from_db()
+        fee = self.template.money_copy['fee']
+        self.assertEqual((fee['section_title'], fee['from_joining'], 'once' in fee), ('HR title', True, False))
+        self.assertIn('counted from your joining date', fee['section_body'])
+        self.assertNotIn('one-time', str(fee))
+        self.assertIn('between March and May', self.template.sections[0]['body'])
+        self.assertEqual(self.template.sections[0]['bullets'][0], 'x')
+        self.assertIn('3 days a week', self.template.sections[0]['bullets'][1])
+        self.assertEqual(self.template.sections[1]['no'], 4)
+        self.assertIn('Regular: Monday to Friday, 10:00 AM to 4:00 PM', self.template.sections[1]['bullets'])

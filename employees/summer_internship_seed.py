@@ -1,4 +1,4 @@
-"""The Summer Internship Agreement: 120 hours, no stipend, one fee for the whole of it.
+"""The Summer Internship Agreement: 120 hours, no stipend, a monthly fee counted from the joining date.
 
 Shared by the migration that adds it and its tests. HR edits the wording at
 /hr/agreements/wording/, so nothing here overwrites a saved agreement.
@@ -14,6 +14,21 @@ VERSION = 'v1.0'
 AGREEMENT_TYPE = 'summer_internship'
 DEFAULT_FEE = Decimal('2500')
 
+DURATION_BODY = 'The internship is for a total of 120 hours, completed between March and May:'
+HOURS_LINE = ('At 6 hours a day (10:00 AM to 4:00 PM), 120 hours is 20 days: about 4 weeks from Monday to Friday, '
+              'or about 7 weeks at 3 days a week')
+WORKING_DAYS = {
+    'title': 'Working Days & Hours',
+    'body': 'You may choose one of these schedules when you join:',
+    'bullets': [
+        'Regular: Monday to Friday, 10:00 AM to 4:00 PM',
+        'Flexible: fixed days of your choice, for example 3 days a week, 10:00 AM to 4:00 PM',
+        'Flexible days are agreed with your coordinator before you start, and any change is agreed in advance',
+        'Saturday and Sunday are holidays, along with public holidays and company-declared holidays',
+    ],
+    'footnote': 'You are expected to attend on all your agreed days unless you have prior permission or an '
+                'approved leave.',
+}
 NO_STIPEND = 'No stipend, salary or allowance is paid for this internship'
 
 INTRO = (
@@ -46,12 +61,12 @@ def _sections():
         },
         {
             'title': 'Duration: 120 Hours',
-            'body': 'The internship is for a total of 120 hours:',
+            'body': DURATION_BODY,
             'bullets': [
-                'The start date and reporting location are as communicated to you separately in writing',
-                'At 6 hours a day (10:00 AM to 4:00 PM), 120 hours is about 20 working days',
+                'Your start date and reporting location are as communicated to you separately in writing',
+                HOURS_LINE,
                 'Hours are counted from your attendance on the staff portal, so check in and check out every day',
-                'Hours missed through leave or absence are not counted and must be completed on later working days',
+                'Hours missed through leave or absence are not counted and must be completed on later days',
                 'The internship ends when you complete 120 hours. Any extension is agreed separately in writing',
             ],
             'footnote': 'Either party may end the internship early by giving reasonable notice in writing to '
@@ -63,7 +78,7 @@ def _sections():
             'show_fee': True,
             'bullets': [],
         },
-        _joinee('Working Days & Hours'),
+        deepcopy(WORKING_DAYS),
         attendance,
         _joinee('Work & Learning Responsibilities'),
         _joinee('Learning Materials'),
@@ -90,21 +105,24 @@ def _sections():
 def money_copy():
     copy = default_money_copy()
     copy['fee'] = {
-        'once': True,
-        'section_title': 'Internship Fee',
-        'section_body': 'The fee is one payment for the whole 120 hours. It is not charged every month. '
-                        'It covers:',
+        # Months run from the joining date (5 April to 4 May is one month), so
+        # 120 hours finished within a month are charged once.
+        'from_joining': True,
+        'section_title': 'Monthly Internship Fee',
+        'section_body': 'The fee is monthly, counted from your joining date. If you complete the 120 hours '
+                        'within one month, you pay for one month only. If the internship runs longer, the fee '
+                        'is payable for each further month that starts. It covers:',
         'bullets': [*LEARNING_BULLETS, NO_STIPEND],
-        'amount_note': 'one payment for the full 120 hours',
+        'amount_note': 'for each month of the internship, counted from your joining date',
         'notice_title': 'The fee is non-refundable',
-        'advance_note': 'The fee you pay is not refunded, even if you cancel or leave early. Paying it before '
-                        'you join confirms your slot. If you tell us before your joining date, you may move to '
-                        'a later date once, and the payment moves with you.',
-        'agreed_note': 'Agreed to the one-time internship fee of {amount}.',
-        'confirm_suffix': 'and to pay the one-time internship fee of {amount}, which is not refundable',
+        'advance_note': "Any fee you pay is not refunded, even if you cancel or leave early. The first month's "
+                        'fee, paid before you join, confirms your slot. If you tell us before your joining '
+                        'date, you may move to a later date once, and the payment moves with you.',
+        'agreed_note': 'Agreed to the monthly internship fee of {amount}.',
+        'confirm_suffix': 'and to pay the {amount} monthly internship fee, which is not refundable',
         'confirmation_html': _confirmation(
-            'and pay the internship fee. I understand that <strong>the fee is not refundable</strong>, that '
-            '<strong>no stipend is paid</strong>,'),
+            'and pay the monthly internship fee on time. I understand that <strong>the fee is not '
+            'refundable</strong>, that <strong>no stipend is paid</strong>,'),
     }
     copy['none'] = {
         'section_title': 'Learning Support & Guidance',

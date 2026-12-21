@@ -5,9 +5,10 @@ The fee and the start month come from the intern's accepted agreement
 (Employee.agreed_agreement). Payments are kept apart from invoices and the
 GST ledger: they are receipts to the intern, not tax invoices.
 """
+import calendar
 import secrets
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.contrib.auth.models import User
@@ -172,6 +173,12 @@ def fee_schedule(employee, today=None):
         if joining and month_start(joining) > first and not employee.past_periods.exists():
             first = month_start(joining)
         last = max(month_start(today), first) if booked else month_start(today)
+        if agreement.fee_from_joining and joining and not booked and not employee.past_periods.exists():
+            # Joined on the 5th: May's fee starts on 5 May, not on the 1st.
+            first = month_start(joining)
+            starts = min(joining.day, calendar.monthrange(today.year, today.month)[1])
+            if last > first and today.day < starts:
+                last = month_start(last - timedelta(days=1))
         if employee.status != 'active':
             last = max(by_month) if by_month else first
         m = next_month(last) if booked and employee.status != 'active' else first  # a dropped booking owes nothing

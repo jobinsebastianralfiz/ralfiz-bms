@@ -358,6 +358,8 @@ class AgreementTemplate(models.Model):
             'money_mode': mode,
             # One payment for the whole internship instead of every month.
             'fee_once': bool(mode == MONEY_FEE and block.get('once')),
+            # Fee months counted from the joining date, not the calendar.
+            'fee_from_joining': bool(mode == MONEY_FEE and block.get('from_joining')),
             # Regenerated, never copied: a custom amount must not inherit the
             # template's words for a different number.
             'fee_in_words': rupees_in_words(fee) if fee is not None else '',
@@ -581,6 +583,10 @@ class AgreementRequest(models.Model):
     def fee_once(self):
         """The fee is one payment for the whole internship, not every month."""
         return bool((self.snapshot_json or {}).get('fee_once'))
+
+    @property
+    def fee_from_joining(self):
+        return bool((self.snapshot_json or {}).get('fee_from_joining'))
 
     @property
     def is_summer(self):

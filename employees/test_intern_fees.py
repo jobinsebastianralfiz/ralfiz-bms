@@ -418,12 +418,29 @@ class BookingTests(Base):
         self.client.post(reverse('emp_employee_detail', args=[self.emp.pk]), {'action': 'edit_info', 'joining_date': '2027-03-01'})
         self.assertEqual(self.months()[1], [(date(2027, 3, 1), 'paid')])
 
-    def summer(self):
+    def summer(self, **changes):
         t = AgreementTemplate.objects.get(agreement_type='summer_internship')
-        AgreementRequest.objects.update(snapshot_json=t.build_snapshot(Decimal('750'), money_mode='fee'))
+        doc = t.build_snapshot(Decimal('750'), money_mode='fee')
+        AgreementRequest.objects.update(snapshot_json={**doc, **changes})
+
+    def test_summer_fee_months_run_from_the_joining_date(self, _t):
+        self.summer()
+        Employee.objects.filter(pk=self.emp.pk).update(joining_date=date(2027, 1, 31))
+        paid, feb, mar = (date(2027, m, 1) for m in (1, 2, 3))
+        self.pay(paid, paid_on=TODAY)
+        self.assertEqual(self.months()[1], [(paid, 'paid')])
+        self.assertEqual(self.months(date(2027, 2, 27))[1], [(paid, 'paid')])  # still the first month
+        self.assertEqual(self.months(date(2027, 2, 28))[1], [(feb, 'due'), (paid, 'paid')])  # no 31st: last day
+        self.assertEqual(self.months(date(2027, 3, 30))[1], [(feb, 'overdue'), (paid, 'paid')])
+        self.assertEqual(self.months(date(2027, 3, 31))[1][0], (mar, 'due'))
+
+    def test_summer_fee_counts_the_first_month_when_signed_late(self, _t):
+        self.summer()
+        Employee.objects.filter(pk=self.emp.pk).update(joining_date=date(2026, 9, 20))  # signed 3 October
+        self.assertEqual([m.month for m, _ in self.months(date(2026, 10, 10))[1]], [9])
 
     def test_one_time_fee_is_never_charged_again(self, _t):
-        self.summer()
+        self.summer(fee_once=True)
         self.assertEqual(self.months()[1], [(date(2027, 2, 1), 'due')])
         s, rows = self.months(date(2027, 4, 5))  # still unpaid two months later: one fee, not three
         self.assertEqual((rows, s['outstanding']), ([(date(2027, 2, 1), 'overdue')], Decimal('750')))
@@ -433,7 +450,7 @@ class BookingTests(Base):
         self.assertEqual((rows, s['outstanding'], s['paid_total']), ([(date(2027, 2, 1), 'paid')], 0, Decimal('750')))
 
     def test_one_time_fee_dropped_booking_and_pages(self, _t):
-        self.summer()
+        self.summer(fee_once=True)
         self.assertContains(self.client.get(reverse('emp_employee_detail', args=[self.emp.pk])), '750 one-time')
         self.assertContains(self.client.get(reverse('fee_overview')), 'one-time')
         a = AgreementRequest.objects.first()
