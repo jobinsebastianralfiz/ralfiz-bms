@@ -15,6 +15,7 @@ from decimal import Decimal
 
 from django.core.management.base import BaseCommand
 
+from employees.agreement_models import default_money_copy
 from employees.models import AgreementTemplate
 
 NAME = 'Internship Agreement - New Joinee'
@@ -216,6 +217,61 @@ CONFIRMATION_FREE = (
 )
 
 
+# Shown under the fee when the intern pays one: students book a slot before
+# they join by paying the first month in advance.
+ADVANCE_NOTE = (
+    "The advance confirms your slot and is counted as your first month's fee. It is not refunded if "
+    'you cancel. If you tell us before your joining date, you may move to a later date once, and the '
+    'advance moves with you.'
+)
+
+
+def money_copy():
+    copy = default_money_copy()
+    copy['fee']['advance_note'] = ADVANCE_NOTE
+    return copy
+
+
+def agreement_defaults(stipend=Decimal('0')):
+    return {
+        'agreement_type': 'internship_new_joinee',
+        'heading': 'Internship Agreement',
+        'eyebrow': 'INTERNSHIP CONFIRMATION',
+        'intro_html': INTRO,
+        'sections': SECTIONS,
+        'money_mode': 'stipend',
+        'money_copy': money_copy(),
+        'monthly_fee': stipend if stipend > 0 else None,
+        'fee_note': 'payable monthly for the days attended',
+        'confirmation_html': CONFIRMATION,
+        'confirmation_free_html': CONFIRMATION_FREE,
+        'continue_label': 'Accept the internship',
+        'decline_label': 'Decline the internship',
+        'decision_heading': 'Internship Offer Decision',
+        'accept_sub': 'join Ralfiz Technologies as an intern',
+        'decline_sub': 'do not take up this internship',
+        'accept_statement': 'I accept the internship offered by Ralfiz Technologies',
+        'decline_statement': 'I do not wish to take up this internship',
+        'accept_confirm_text': 'I confirm I have read and understood the terms, and I accept this '
+                               'internship with Ralfiz Technologies',
+        'decline_heading': 'Decline the Internship',
+        'decline_intro': 'You are about to inform Ralfiz Technologies that you do not wish to take up '
+                         'this internship.',
+        'decline_button_label': 'Confirm my decision',
+        'accepted_pill': 'Accepted',
+        'declined_pill': 'Declined',
+        'done_accepted_html': 'Your acceptance of this internship with Ralfiz Technologies has '
+                              'been recorded. Our team will be in touch about your start date '
+                              'and joining details.',
+        'done_declined_html': 'We have noted that you do not wish to take up this internship. '
+                              'Thank you for letting us know, and we wish you all the best.',
+        'require_college_fields': True,
+        # A new joiner may not be studying at all.
+        'college_fields_optional': True,
+        'is_active': True,
+    }
+
+
 class Command(BaseCommand):
     help = 'Create or refresh the Internship Agreement template for new joiners.'
 
@@ -229,42 +285,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         say = self.stdout.write if options.get('verbosity', 1) else lambda *a, **k: None
         stipend = Decimal(options['stipend'])
-        defaults = {
-            'agreement_type': 'internship_new_joinee',
-            'heading': 'Internship Agreement',
-            'eyebrow': 'INTERNSHIP CONFIRMATION',
-            'intro_html': INTRO,
-            'sections': SECTIONS,
-            'money_mode': 'stipend',
-            'monthly_fee': stipend if stipend > 0 else None,
-            'fee_note': 'payable monthly for the days attended',
-            'confirmation_html': CONFIRMATION,
-            'confirmation_free_html': CONFIRMATION_FREE,
-            'continue_label': 'Accept the internship',
-            'decline_label': 'Decline the internship',
-            'decision_heading': 'Internship Offer Decision',
-            'accept_sub': 'join Ralfiz Technologies as an intern',
-            'decline_sub': 'do not take up this internship',
-            'accept_statement': 'I accept the internship offered by Ralfiz Technologies',
-            'decline_statement': 'I do not wish to take up this internship',
-            'accept_confirm_text': 'I confirm I have read and understood the terms, and I accept this '
-                                   'internship with Ralfiz Technologies',
-            'decline_heading': 'Decline the Internship',
-            'decline_intro': 'You are about to inform Ralfiz Technologies that you do not wish to take up '
-                             'this internship.',
-            'decline_button_label': 'Confirm my decision',
-            'accepted_pill': 'Accepted',
-            'declined_pill': 'Declined',
-            'done_accepted_html': 'Your acceptance of this internship with Ralfiz Technologies has '
-                                  'been recorded. Our team will be in touch about your start date '
-                                  'and joining details.',
-            'done_declined_html': 'We have noted that you do not wish to take up this internship. '
-                                  'Thank you for letting us know, and we wish you all the best.',
-            'require_college_fields': True,
-            # A new joiner may not be studying at all.
-            'college_fields_optional': True,
-            'is_active': True,
-        }
+        defaults = agreement_defaults(stipend)
 
         template = AgreementTemplate.objects.filter(name=NAME, version=VERSION).first()
         if template is None:

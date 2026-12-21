@@ -20,7 +20,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('wishes', '0003_intern_student_messages'),
-        ('employees', '__latest__'),
+        ('employees', '0062_academic_project_board_chat_github'),
     ]
 
     operations = [

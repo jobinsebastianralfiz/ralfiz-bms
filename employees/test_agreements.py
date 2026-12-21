@@ -685,6 +685,30 @@ class NewJoineeAgreementTests(TestCase):
         self.assertNotIn('continue', doc['accept_statement'].lower())
         self.assertNotIn('continue', doc['continue_label'].lower())
 
+    def test_advance_terms_show_only_when_the_intern_pays(self):
+        def notes(**kw):
+            return [x['callout']['text'] for x in self.template.build_snapshot(**kw)['sections']
+                    if 'advance' in (x.get('callout') or {}).get('text', '')]
+        paid = notes(fee_override=Decimal('750'), money_mode='fee')
+        self.assertEqual(len(paid), 1)
+        self.assertIn('not refunded if you cancel', paid[0])
+        self.assertEqual(notes(fee_override=Decimal('5000'), money_mode='stipend'), [])
+        self.assertEqual(notes(fee_override=None, money_mode='none'), [])
+
+    def test_the_migration_adds_the_terms_and_keeps_hr_edits(self):
+        from importlib import import_module
+        from django.apps import apps
+        migration = import_module('employees.migrations.0063_new_joinee_advance_note')
+        self.template.heading, self.template.money_copy = 'Edited by HR', {'fee': {'section_title': 'Our fee'}}
+        self.template.save()
+        migration.add_note(apps, None)
+        self.template.refresh_from_db()
+        self.assertEqual((self.template.heading, self.template.money_copy['fee']['section_title']), ('Edited by HR', 'Our fee'))
+        self.assertIn('counted as your first month', self.template.money_copy['fee']['advance_note'])
+        AgreementTemplate.objects.filter(pk=self.template.pk).delete()
+        migration.add_note(apps, None)
+        self.assertEqual(AgreementTemplate.objects.filter(agreement_type='internship_new_joinee').count(), 1)
+
     def test_a_stipend_is_worded_as_paid_to_the_intern(self):
         doc = self.template.build_snapshot(fee_override=Decimal('8000'))
         self.assertEqual(doc['money_note'], 'Accepted on a monthly stipend of \u20b98000.')

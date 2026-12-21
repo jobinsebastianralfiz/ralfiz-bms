@@ -333,6 +333,8 @@ class AgreementTemplate(models.Model):
                 if block.get('bullets'):
                     section['bullets'] = block['bullets']
                 section['show_fee'] = not is_free
+                if block.get('advance_note') and not is_free:
+                    section['callout'] = {'style': 'warn', 'text': block['advance_note']}
             for key in ('title_free', 'body_free', 'bullets_free'):
                 section.pop(key, None)
             sections.append(section)
