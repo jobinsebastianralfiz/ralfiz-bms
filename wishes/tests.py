@@ -218,3 +218,36 @@ class WishTests(TestCase):
         link.refresh_from_db()
         self.assertIsNotNone(link.sent_at)
         self.assertContains(self.client.get(reverse('wishes:send', args=[self.wish.pk])), 'bg-warning text-dark">Sent<')
+
+    def test_sent_and_not_sent_tabs(self):
+        self.client.force_login(self.staff)
+        WishLink.objects.create(wish=self.wish, kind='general')
+        opened = WishLink.objects.create(wish=self.wish, name='Opened', opens=1)
+        send, upd = reverse('wishes:send', args=[self.wish.pk]), reverse('wishes:link_update', args=[self.wish.pk, self.link.pk])
+        r = self.client.get(send)
+        self.assertEqual((r.context['sent'], r.context['unsent']), (1, 1))  # opened counts as sent, the general link as neither
+        self.assertContains(r, f'id="l{opened.pk}" data-state="sent"')
+        self.assertContains(r, f'id="l{self.link.pk}" data-state="unsent"')
+        self.client.post(upd, {'action': 'sent'})
+        self.assertEqual(self.client.get(send).context['unsent'], 0)
+        r = self.client.post(upd, {'action': 'unsent'}, HTTP_X_REQUESTED_WITH='fetch')
+        self.assertEqual(r.json(), {'sent': False, 'opens': 0})
+        self.client.post(upd, {'action': 'sent'})
+        self.client.post(upd, {'action': 'new_token'})  # a new link has not been sent to anyone
+        self.assertEqual(self.client.get(send).context['unsent'], 1)
+
+    def test_delete_one_card_or_the_whole_greeting(self):
+        general = WishLink.objects.create(wish=self.wish, kind='general')
+        upd = reverse('wishes:link_update', args=[self.wish.pk, self.link.pk])
+        self.client.post(upd, {'action': 'delete'})  # signed out: nothing happens
+        self.assertTrue(WishLink.objects.filter(pk=self.link.pk).exists())
+        self.client.force_login(self.staff)
+        self.client.post(upd, {'action': 'delete'})
+        self.client.post(reverse('wishes:link_update', args=[self.wish.pk, general.pk]), {'action': 'delete'})
+        self.assertEqual(list(self.wish.links.all()), [general])
+        self.assertEqual(self.public().status_code, 404)
+        delete = reverse('wishes:delete', args=[self.wish.pk])
+        for page in (reverse('wishes:list'), reverse('wishes:send', args=[self.wish.pk])):
+            self.assertContains(self.client.get(page), delete)
+        self.client.post(delete)
+        self.assertFalse(Wish.objects.exists())

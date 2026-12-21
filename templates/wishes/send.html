@@ -3,9 +3,10 @@
 {% block content %}
 <div class="page-header">
   <div><h1 class="page-title">{{ wish.title }}</h1>
-    <p class="page-subtitle mb-0">{{ opened }} of {{ total }} links opened · links work until {{ wish.ends_on|date:"j M Y" }}{% if wish.is_over %} (over){% endif %}</p></div>
+    <p class="page-subtitle mb-0">{{ total }} card{{ total|pluralize }} · {{ opened }} opened · links work until {{ wish.ends_on|date:"j M Y" }}{% if wish.is_over %} (over){% endif %}</p></div>
   <div class="page-actions">
     <a href="{% url 'wishes:edit' wish.pk %}" class="btn btn-outline-secondary"><i class="fas fa-pen"></i> Edit text</a>
+    <a href="{% url 'wishes:delete' wish.pk %}" class="btn btn-outline-danger" style="color:#dc2626;border:1px solid #fecaca;background:#fff"><i class="fas fa-trash"></i> Delete greeting</a>
     {% if missing %}<form method="post" action="{% url 'wishes:make_links' wish.pk %}" style="display:inline">{% csrf_token %}
       <button class="btn btn-outline-primary" type="submit" title="Adds every active client in the system, each with their own link"><i class="fas fa-users"></i> Add all {{ missing }} client{{ missing|pluralize }}</button></form>{% endif %}
     {% for g in groups %}{% if g.missing %}<form method="post" action="{% url 'wishes:add_group' wish.pk g.kind %}" style="display:inline">{% csrf_token %}
@@ -38,27 +39,41 @@
 <div class="alert alert-info" style="font-size:.9rem">
   <i class="fas fa-shield-halved"></i> <span>Each link has a long random code, so nobody can guess another person's page. If a link goes to the wrong person, press <strong>New link</strong> and the old one stops working. Opening a link while you are signed in here is not counted.</span>
 </div>
+<div class="tabs wish-tabs" role="tablist">
+  <button type="button" class="tab-item active" role="tab" aria-selected="true" data-tab="unsent">Not sent <span class="badge bg-light text-dark border" data-count="unsent">{{ unsent }}</span></button>
+  <button type="button" class="tab-item" role="tab" aria-selected="false" data-tab="sent">Sent <span class="badge bg-light text-dark border" data-count="sent">{{ sent }}</span></button>
+</div>
+<style>.wish-tabs .tab-item{background:none;border-top:0;border-left:0;border-right:0;font-family:inherit}
+#wishTable[data-show="unsent"] tr[data-state="sent"],#wishTable[data-show="sent"] tr[data-state="unsent"],
+#wishTable tr[data-state="sent"] .only-unsent,#wishTable tr[data-state="unsent"] .only-sent{display:none}</style>
 <div class="card"><div class="card-body p-0" style="overflow-x:auto">
-  <table class="table mb-0 align-middle">
+  <table class="table mb-0 align-middle" id="wishTable" data-show="unsent">
     <thead><tr><th>For</th><th>Name on the card</th><th>Opened</th><th style="min-width:330px">Send</th></tr></thead>
     <tbody>
     {% for r in rows %}{% with l=r.link %}
-      <tr id="l{{ l.pk }}">
+      <tr id="l{{ l.pk }}" data-state="{% if l.kind == 'general' %}general{% elif l.was_sent %}sent{% else %}unsent{% endif %}">
         <td>{% if l.client %}<strong>{{ l.client.company_name|default:l.client.name }}</strong><div class="text-muted small">{{ l.client.whatsapp|default:l.client.phone|default:"no phone" }}</div>{% elif l.kind == 'general' %}<strong>General link</strong><div class="text-muted small">for social media or anyone</div>{% else %}<strong>{{ l.name|default:"(no name)" }}</strong> <span class="badge bg-light text-dark border">{% if l.kind == 'friend' %}Friend / well-wisher{% elif l.former %}Former {{ l.get_kind_display|lower }}{% else %}{{ l.get_kind_display }}{% endif %}</span><div class="text-muted small">{{ l.phone|default:"no phone" }}</div>{% endif %}</td>
         <td><form method="post" action="{% url 'wishes:link_update' wish.pk l.pk %}" style="display:flex; gap:.35rem">{% csrf_token %}
           <input name="name" value="{{ l.name }}" class="form-control form-control-sm" style="max-width:190px" placeholder="{% if l.client %}Dear …{% else %}no name{% endif %}">
           <button class="btn btn-sm btn-outline-secondary" title="Save name"><i class="fas fa-check"></i></button></form></td>
         <td data-status>{% if l.opens %}<span class="badge bg-success">Opened {{ l.opens }}×</span><div class="text-muted small">{{ l.last_opened_at|date:"j M, H:i" }}</div>
-            {% elif l.sent_at %}<span class="badge bg-warning text-dark">Sent</span>{% else %}<span class="text-muted small">Not yet</span>{% endif %}</td>
+            {% elif l.sent_at %}<span class="badge bg-warning text-dark">Sent</span><div class="text-muted small">{{ l.sent_at|date:"j M, H:i" }}</div>{% else %}<span class="text-muted small">Not yet</span>{% endif %}</td>
         <td><div style="display:flex; gap:.35rem; flex-wrap:wrap">
-          <a href="{{ r.wa }}" target="_blank" rel="noopener" class="btn btn-sm btn-success" data-mark-sent="{% url 'wishes:link_update' wish.pk l.pk %}"><i class="fab fa-whatsapp"></i> WhatsApp{% if not r.phone and l.kind != 'general' %} (pick chat){% endif %}</a>
+          <a href="{{ r.wa }}" target="_blank" rel="noopener" class="btn btn-sm btn-success"{% if l.kind != 'general' %} data-mark="sent" data-url="{% url 'wishes:link_update' wish.pk l.pk %}"{% endif %}><i class="fab fa-whatsapp"></i> WhatsApp{% if not r.phone and l.kind != 'general' %} (pick chat){% endif %}</a>
           <button type="button" class="btn btn-sm btn-outline-primary" data-copy="{{ r.url }}"><i class="far fa-copy"></i> Copy link</button>
           <a href="{{ r.url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary"><i class="far fa-eye"></i></a>
           <form method="post" action="{% url 'wishes:link_update' wish.pk l.pk %}" style="display:inline">{% csrf_token %}<input type="hidden" name="action" value="new_token">
             <button class="btn btn-sm btn-link text-muted" title="Make a new link; the old one stops working">New link</button></form>
+          {% if l.kind != 'general' %}
+          <button type="button" class="btn btn-sm btn-outline-secondary only-unsent" data-mark="sent" data-url="{% url 'wishes:link_update' wish.pk l.pk %}" title="Sent it another way? Move it to the Sent tab"><i class="fas fa-check"></i> Mark sent</button>
+          {% if not l.opens %}<button type="button" class="btn btn-sm btn-outline-secondary only-sent" data-mark="unsent" data-url="{% url 'wishes:link_update' wish.pk l.pk %}" title="Move it back to the Not sent tab"><i class="fas fa-rotate-left"></i> Not sent</button>{% endif %}
+          <form method="post" action="{% url 'wishes:link_update' wish.pk l.pk %}" style="display:inline" onsubmit="return confirm('Delete this card? Its link stops opening.')">{% csrf_token %}<input type="hidden" name="action" value="delete">
+            <button class="btn btn-sm btn-outline-danger" style="color:#dc2626;border:1px solid #fecaca;background:#fff" title="Delete this card" aria-label="Delete the card for {{ l.name|default:'no name' }}"><i class="fas fa-trash"></i></button></form>
+          {% endif %}
         </div></td>
       </tr>
     {% endwith %}{% endfor %}
+      <tr id="wishEmpty" hidden><td colspan="4" class="text-muted text-center p-4"></td></tr>
     </tbody>
   </table>
 </div></div>
@@ -95,21 +110,54 @@
   name.addEventListener('input', pick);
   lists();
 })();
+var table = document.getElementById('wishTable'), TAB_KEY = 'wish-tab-{{ wish.pk }}';
+function refreshTabs() {
+  var show = table.dataset.show, n = {};
+  ['unsent', 'sent'].forEach(function (s) {
+    n[s] = table.querySelectorAll('tr[data-state="' + s + '"]').length;
+    document.querySelector('[data-count="' + s + '"]').textContent = n[s];
+  });
+  document.querySelectorAll('.wish-tabs [data-tab]').forEach(function (b) {
+    var on = b.dataset.tab === show; b.classList.toggle('active', on); b.setAttribute('aria-selected', on);
+  });
+  var empty = document.getElementById('wishEmpty');
+  empty.hidden = n[show] > 0;
+  empty.firstElementChild.textContent = show === 'sent' ? 'Nothing sent yet.' : (n.sent ? 'All cards are sent.' : 'No cards yet. Add a person above.');
+}
+function showTab(tab) {
+  table.dataset.show = tab;
+  try { sessionStorage.setItem(TAB_KEY, tab); } catch (e) {}
+  refreshTabs();
+}
+(function () {  // open the tab of the card we came back to, else the one last used
+  var row = location.hash.length > 1 && document.getElementById(location.hash.slice(1)), last = null;
+  try { last = sessionStorage.getItem(TAB_KEY); } catch (e) {}
+  var state = row && row.dataset.state;
+  showTab(state === 'sent' || state === 'unsent' ? state : (last === 'sent' ? 'sent' : 'unsent'));
+  if (row) row.scrollIntoView({block: 'center'});
+})();
 document.addEventListener('click', function (e) {
+  var t = e.target.closest('.wish-tabs [data-tab]');
+  if (t) { showTab(t.dataset.tab); return; }
   var c = e.target.closest('[data-copy]');
   if (c) {
     navigator.clipboard.writeText(c.dataset.copy).then(function () { c.innerHTML = '<i class="fas fa-check"></i> Copied'; });
     return;
   }
-  var w = e.target.closest('[data-mark-sent]');
-  if (w) {  // note it as sent; the WhatsApp tab opens as usual
+  var w = e.target.closest('[data-mark]');
+  if (w) {  // move the card to the other tab; a WhatsApp link still opens as usual
     var fd = new FormData();
     fd.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
-    fd.append('action', 'sent');
-    var cell = w.closest('tr').querySelector('[data-status]');
-    fetch(w.dataset.markSent, {method: 'POST', body: fd, credentials: 'same-origin', headers: {'X-Requested-With': 'fetch'}})
-      .then(function (r) { return r.json(); })
-      .then(function (d) { if (d.sent && !d.opens && cell) cell.innerHTML = '<span class="badge bg-warning text-dark">Sent</span><div class="text-muted small">just now</div>'; });
+    fd.append('action', w.dataset.mark);
+    var row = w.closest('tr'), cell = row.querySelector('[data-status]');
+    fetch(w.dataset.url, {method: 'POST', body: fd, credentials: 'same-origin', headers: {'X-Requested-With': 'fetch'}})
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) {
+        row.dataset.state = d.sent ? 'sent' : 'unsent';
+        if (!d.opens) cell.innerHTML = d.sent ? '<span class="badge bg-warning text-dark">Sent</span><div class="text-muted small">just now</div>' : '<span class="text-muted small">Not yet</span>';
+        refreshTabs();
+      })
+      .catch(function () { cell.innerHTML = '<span class="text-danger small">Not saved. Reload and try again.</span>'; });
   }
 });
 </script>

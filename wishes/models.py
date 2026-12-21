@@ -113,5 +113,10 @@ class WishLink(models.Model):
         ordering = ['name']
         constraints = [models.UniqueConstraint(fields=['wish', 'client'], name='one_wish_link_per_client')]
 
+    @property
+    def was_sent(self):
+        """Marked sent, or opened (a copied link that was opened must have reached them)."""
+        return bool(self.sent_at or self.opens)
+
     def __str__(self):
         return f'{self.wish} → {self.name or "everyone"}'

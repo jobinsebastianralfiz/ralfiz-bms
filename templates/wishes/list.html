@@ -15,7 +15,8 @@
         <td>{{ w.links.all|length }}</td>
         <td>{{ w.opened_count }}</td>
         <td>{{ w.ends_on|date:"j M Y" }}{% if w.is_over %} <span class="badge bg-secondary">Over</span>{% endif %}</td>
-        <td class="text-end"><a href="{% url 'wishes:send' w.pk %}" class="btn btn-sm btn-outline-primary">Send</a></td></tr>
+        <td class="text-end"><a href="{% url 'wishes:send' w.pk %}" class="btn btn-sm btn-outline-primary">Send</a>
+          <a href="{% url 'wishes:delete' w.pk %}" class="btn btn-sm btn-outline-danger" style="color:#dc2626;border:1px solid #fecaca;background:#fff" title="Delete this greeting" aria-label="Delete {{ w.title }}"><i class="fas fa-trash"></i></a></td></tr>
     {% empty %}
       <tr><td colspan="5" class="text-muted p-4">No greetings yet. <a href="{% url 'wishes:create' %}">Make the Christmas one</a>.</td></tr>
     {% endfor %}

@@ -117,6 +117,8 @@ def wish_send(request, pk):
     for link in links:
         url = _public_url(request, link)
         rows.append({'link': link, 'url': url, **_whatsapp(wish, link, url)})
+    cards = [l for l in links if l.kind != 'general']
+    sent = sum(1 for l in cards if l.was_sent)
     have = {l.client_id for l in links if l.client_id}
     missing = Client.objects.filter(is_active=True).exclude(pk__in=have).count()
     groups = []
@@ -130,7 +132,7 @@ def wish_send(request, pk):
                for c in Client.objects.filter(is_active=True).order_by('name')]
     return render(request, 'wishes/send.html', {
         'wish': wish, 'rows': rows, 'missing': missing, 'groups': groups, 'clients': clients,
-        'opened': sum(1 for l in links if l.opens), 'total': len(links)})
+        'opened': sum(1 for l in cards if l.opens), 'total': len(cards), 'sent': sent, 'unsent': len(cards) - sent})
 
 
 @login_required
@@ -200,15 +202,24 @@ def wish_quick_add(request, pk=None):
 @require_POST
 def wish_link_update(request, pk, link_pk):
     link = get_object_or_404(WishLink, pk=link_pk, wish_id=pk)
-    if request.POST.get('action') == 'sent':
-        link.sent_at = timezone.now()
+    if request.POST.get('action') in ('sent', 'unsent'):
+        link.sent_at = timezone.now() if request.POST['action'] == 'sent' else None
         link.save(update_fields=['sent_at'])
         if request.headers.get('x-requested-with') == 'fetch':
-            return JsonResponse({'sent': True, 'opens': link.opens})
+            return JsonResponse({'sent': link.was_sent, 'opens': link.opens})
         return redirect(reverse('wishes:send', args=[pk]) + f'#l{link.pk}')
+    if request.POST.get('action') == 'delete':
+        if link.kind == 'general':  # the one link to share anywhere stays; 'New link' switches the old one off
+            messages.error(request, 'The general link cannot be deleted. Press New link to switch the old one off.')
+        else:
+            name = link.name or 'no name'
+            link.delete()
+            messages.success(request, f'Card for {name} deleted. Its link no longer opens.')
+        return redirect('wishes:send', pk=pk)
     if request.POST.get('action') == 'new_token':
         from .models import new_token
         link.token, link.opens, link.first_opened_at, link.last_opened_at = new_token(), 0, None, None
+        link.sent_at = None  # the new link still has to be sent
         link.save()
         messages.success(request, 'New link made. The old one no longer opens.')
     elif 'name' in request.POST:
