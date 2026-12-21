@@ -55,6 +55,9 @@ class Wish(models.Model):
                 'the road ahead.')
     sign_off = models.CharField(max_length=120, default='With warm wishes, Team Ralfiz Technologies')
     theme = models.CharField(max_length=20, choices=THEME_CHOICES, default='christmas')
+    show_video = models.BooleanField(
+        'Show the Christmas video', default=True,
+        help_text='The 30-second video plays when they open the card, then the card appears. They can skip it or watch it again.')
     whatsapp_text = models.CharField(
         max_length=400, default='Dear {name}, we made a small Christmas wish just for you 🎄 Open it here: {link}',
         help_text='Sent with the WhatsApp button. {name} and {link} are filled in for each client.')

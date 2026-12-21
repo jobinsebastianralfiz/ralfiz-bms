@@ -251,3 +251,16 @@ class WishTests(TestCase):
             self.assertContains(self.client.get(page), delete)
         self.client.post(delete)
         self.assertFalse(Wish.objects.exists())
+
+    def test_video_button_can_be_switched_off(self):
+        self.assertContains(self.public(), 'Watch again')
+        self.client.force_login(self.staff)
+        edit = reverse('wishes:edit', args=[self.wish.pk])
+        form = self.client.get(edit).context['form']
+        data = {k: v for k, v in form.initial.items() if v is not None}
+        self.client.post(edit, {**data, 'show_video': 'on'})
+        self.assertContains(self.public(), 'wish-christmas.mp4')
+        data.pop('show_video')
+        self.client.post(edit, data)
+        self.assertNotContains(self.public(), 'Watch again')
+        self.assertNotContains(self.public(), 'wish-christmas.mp4')

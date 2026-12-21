@@ -69,6 +69,21 @@
   .for em { font-family: "Great Vibes", cursive; font-style: normal; font-size: 1.6em; color: var(--gold); }
   .read { display: inline-flex; align-items: center; gap: calc(1.6 * var(--u)); border: 0; cursor: pointer; border-radius: 99px; padding: calc(2.4 * var(--u)) calc(5 * var(--u));
     font: 700 calc(3.3 * var(--u)) Inter, sans-serif; color: #4a3207; background: linear-gradient(180deg, #fbe7b0, #d9ab4c); box-shadow: 0 calc(1.6 * var(--u)) calc(4 * var(--u)) -1cqw rgba(0,0,0,.6); }
+  .acts { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(2 * var(--u)); }
+  .acts .read { white-space: nowrap; }
+  .acts .read:not(:only-child) { padding: calc(2.4 * var(--u)) calc(3.6 * var(--u)); }
+  .read.watch { color: #fff; background: rgba(40,8,14,.55); box-shadow: inset 0 0 0 .35cqw var(--gold); }
+  .film { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; background: rgba(10,2,4,.94); }
+  .film[hidden] { display: none; }
+  .film { transition: opacity .8s ease; animation: film-in .9s ease; }
+  #film-mute .off, #film-mute.is-muted .on { display: none; }
+  #film-mute.is-muted .off { display: inline; }
+  .film.leaving { opacity: 0; pointer-events: none; }
+  @keyframes film-in { from { opacity: 0; } }
+  .film video { display: block; width: min(100vw, calc(100dvh * 9 / 16)); height: min(100dvh, calc(100vw * 16 / 9)); background: #000; }
+  .film-bar { position: absolute; z-index: 1; top: calc(env(safe-area-inset-top) + 14px); right: 14px; display: flex; gap: 10px; }
+  .film button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; border: 0; border-radius: 99px; padding: 0 18px; cursor: pointer;
+    font: 600 15px/1 Inter, sans-serif; color: #fff; background: rgba(0,0,0,.55); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); }
   .read:hover { filter: brightness(1.06); }
 
   /* back: a cream letter, and a red panel to reach us */
@@ -224,7 +239,10 @@
         </div>
         <div class="front-bottom">
           {% if name %}<p class="for">With love, for <em>{{ name }}</em></p>{% endif %}
-          <button type="button" class="read" data-flip>Read our note <span aria-hidden="true">→</span></button>
+          <div class="acts">
+            {% if wish.show_video %}<button type="button" class="read watch" id="watch"><span aria-hidden="true">▶</span> Watch again</button>{% endif %}
+            <button type="button" class="read" data-flip>Read our note <span aria-hidden="true">→</span></button>
+          </div>
         </div>
       </section>
 
@@ -263,12 +281,24 @@
     </div>
   </div>
 </main>
+{% if wish.show_video %}
+<div class="film" id="film" role="dialog" aria-modal="true" aria-label="Our Christmas video" hidden>
+  <div class="film-bar">
+    <button type="button" id="film-mute">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path class="on" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="off" d="m16 9 6 6m0-6-6 6"/></svg><span>Mute</span></button>
+    <button type="button" id="film-close">Skip</button>
+  </div>
+  <video id="film-video" playsinline preload="{% if over %}none{% else %}auto{% endif %}" poster="{% static 'img/wish-video-poster.jpg' %}" src="{% static 'video/wish-christmas.mp4' %}?v=1"></video>
+</div>
+{% endif %}
 <div class="sparks" id="sparks" aria-hidden="true"></div>
 
 <script>
 (function () {
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, body = document.body;
   var opened = body.classList.contains('opened');
+  var film = document.getElementById('film'), video = document.getElementById('film-video'),
+      skip = document.getElementById('film-close'), watch = document.getElementById('watch');
   function sparks() {
     if (reduce) return;
     var box = document.getElementById('sparks'), cx = innerWidth / 2, cy = innerHeight / 2;
@@ -280,15 +310,45 @@
     }
     setTimeout(function () { box.innerHTML = ''; }, 1600);
   }
+  function reveal() { body.classList.add('opened'); sparks(); }
   function open() {
     if (opened) return; opened = true; body.classList.add('opening');
-    setTimeout(function () { body.classList.add('opened'); sparks(); }, reduce ? 0 : 1400);
+    // The video first, started inside the tap so phones allow the sound; the card follows.
+    if (film) playFilm(); else setTimeout(reveal, reduce ? 0 : 1400);
   }
   var env = document.getElementById('envelope');
   if (env) { env.addEventListener('click', open); document.getElementById('tap').addEventListener('click', open); }
   document.querySelectorAll('[data-flip]').forEach(function (b) {
     b.addEventListener('click', function () { document.getElementById('card').classList.toggle('flipped'); });
   });
+
+  function playFilm() {
+    film.classList.remove('leaving'); film.hidden = false; skip.focus();
+    if (video.ended) video.currentTime = 0;
+    var p = video.play();
+    if (p) p.catch(function (e) {
+      if (video.error) endFilm();  // it failed to load before the tap: straight to the card
+      else if (e.name === 'NotAllowedError') video.controls = true;  // blocked: let them press play
+    });
+  }
+  function endFilm() {
+    if (film.hidden || film.classList.contains('leaving')) return;
+    video.pause(); film.classList.add('leaving');
+    if (!body.classList.contains('opened')) reveal();
+    setTimeout(function () { film.hidden = true; video.currentTime = 0; watch.focus({preventScroll: true}); }, reduce ? 0 : 800);
+  }
+  if (film) {
+    watch.addEventListener('click', playFilm);
+    skip.addEventListener('click', endFilm);
+    var mute = document.getElementById('film-mute');
+    mute.addEventListener('click', function () { video.muted = !video.muted; });
+    video.addEventListener('volumechange', function () {
+      mute.classList.toggle('is-muted', video.muted); mute.lastElementChild.textContent = video.muted ? 'Unmute' : 'Mute';
+    });
+    video.addEventListener('ended', endFilm);
+    video.addEventListener('error', endFilm);  // the video cannot load: they still get their card
+    addEventListener('keydown', function (e) { if (e.key === 'Escape') endFilm(); });
+  }
 
   // gold dust and soft snow
   var cv = document.getElementById('dust'), ctx = cv.getContext('2d'), bits = [], W, H, dpr;
