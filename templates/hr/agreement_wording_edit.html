@@ -1,0 +1,123 @@
+{% extends 'base.html' %}
+{% block title %}Edit {{ template.name }} - Ralfiz BMS{% endblock %}
+
+{% block content %}
+<style>
+  .aw label.form-label { margin-top: 12px; }
+  .aw textarea { resize: vertical; line-height: 1.55; field-sizing: content; min-height: 60px; max-height: 60vh; }
+  .aw .aw-mode { border: 1px solid var(--border); border-radius: 10px; padding: 4px 16px 16px; margin-top: 14px; }
+  .aw .aw-mode > summary { cursor: pointer; font-weight: 600; padding: 12px 0; }
+  .aw .aw-stop { border: 2px solid #dc2626; background: #fef2f2; border-radius: 10px; padding: 2px 16px 16px; margin-top: 14px; }
+  .aw .aw-stop .form-label { color: #b91c1c; }
+  .aw-bar { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+            background: var(--bg-card, #fff); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; }
+</style>
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{{ template.name }}</h1>
+    <p class="page-subtitle mb-0">Changes apply to agreements you send from now on. Ones already sent stay as they are.</p>
+  </div>
+  <div class="page-actions">
+    <a href="{% url 'agreement_wording_list' %}" class="btn btn-ghost"><i class="fas fa-arrow-left"></i> Back</a>
+  </div>
+</div>
+
+<form method="post" class="aw">
+  {% csrf_token %}
+  <div class="card mb-4">
+    <div class="card-header"><h3 class="card-title">Top of the agreement</h3></div>
+    <div class="card-body">
+      <label class="form-label" for="heading" style="margin-top:0">Title</label>
+      <input class="form-control" id="heading" name="heading" maxlength="200" value="{{ template.heading }}" required>
+      <label class="form-label" for="eyebrow">Small line above the title</label>
+      <input class="form-control" id="eyebrow" name="eyebrow" maxlength="100" value="{{ template.eyebrow }}">
+      <label class="form-label" for="intro">Opening message</label>
+      <textarea class="form-control" id="intro" name="intro" rows="6">{{ template.intro_html }}</textarea>
+    </div>
+  </div>
+
+  {% for s in sections %}
+  <div class="card mb-4">
+    <div class="card-header">
+      <h3 class="card-title">{{ s.no }}. {% if s.show_fee %}Fee / stipend{% else %}{{ s.title }}{% endif %}</h3>
+      {% if not s.fixed and not s.show_fee %}
+      <label class="text-sm text-muted" style="cursor:pointer"><input type="checkbox" name="s{{ s.i }}_remove" value="1"> Remove this section</label>
+      {% endif %}
+    </div>
+    <div class="card-body">
+      {% if s.show_fee %}
+      <p class="text-muted mb-0">The intern sees only one of these, depending on what you choose when sending. The amount is filled in for you.</p>
+      {% for m in modes %}
+      <details class="aw-mode"{% if m.key == 'fee' %} open{% endif %}>
+        <summary>{{ m.label }}</summary>
+        {% if m.key == 'fee' %}
+        <div class="aw-stop">
+          <label class="form-label" for="fee_notice_title">Red box: heading</label>
+          <input class="form-control" id="fee_notice_title" name="fee_notice_title" value="{{ m.notice_title }}" placeholder="e.g. The fee is non-refundable">
+          <label class="form-label" for="fee_notice">Red box: text</label>
+          <textarea class="form-control" id="fee_notice" name="fee_notice" rows="4">{{ m.advance_note }}</textarea>
+        </div>
+        {% endif %}
+        <label class="form-label" for="{{ m.key }}_title">Section title</label>
+        <input class="form-control" id="{{ m.key }}_title" name="{{ m.key }}_title" value="{{ m.section_title }}">
+        {% if m.key != 'none' %}
+        <label class="form-label" for="{{ m.key }}_amount_note">Small line under the amount</label>
+        <input class="form-control" id="{{ m.key }}_amount_note" name="{{ m.key }}_amount_note" value="{{ m.amount_note }}">
+        {% endif %}
+        <label class="form-label" for="{{ m.key }}_body">Text</label>
+        <textarea class="form-control" id="{{ m.key }}_body" name="{{ m.key }}_body" rows="2">{{ m.section_body }}</textarea>
+        <label class="form-label" for="{{ m.key }}_bullets">Points, one on each line</label>
+        <textarea class="form-control" id="{{ m.key }}_bullets" name="{{ m.key }}_bullets" rows="6">{{ m.points }}</textarea>
+      </details>
+      {% endfor %}
+      {% else %}
+      <label class="form-label" for="s{{ s.i }}_title" style="margin-top:0">Title</label>
+      <input class="form-control" id="s{{ s.i }}_title" name="s{{ s.i }}_title" value="{{ s.title }}">
+      <label class="form-label" for="s{{ s.i }}_body">Text</label>
+      <textarea class="form-control" id="s{{ s.i }}_body" name="s{{ s.i }}_body" rows="2">{{ s.body }}</textarea>
+      <label class="form-label" for="s{{ s.i }}_bullets">Points, one on each line</label>
+      <textarea class="form-control" id="s{{ s.i }}_bullets" name="s{{ s.i }}_bullets" rows="{% if s.bullets %}6{% else %}2{% endif %}">{{ s.points }}</textarea>
+      {% endif %}
+      <label class="form-label" for="s{{ s.i }}_box">Highlighted box (optional)</label>
+      <textarea class="form-control" id="s{{ s.i }}_box" name="s{{ s.i }}_box" rows="2">{{ s.callout.text }}</textarea>
+      <label class="form-label" for="s{{ s.i }}_footnote">Closing line (optional)</label>
+      <textarea class="form-control" id="s{{ s.i }}_footnote" name="s{{ s.i }}_footnote" rows="2">{{ s.footnote }}</textarea>
+    </div>
+  </div>
+  {% endfor %}
+
+  <div class="card mb-4">
+    <div class="card-header"><h3 class="card-title"><i class="fas fa-plus"></i> Add a section</h3></div>
+    <div class="card-body">
+      <p class="text-muted mb-0">Leave this empty if you don't need one. It goes after the last section.</p>
+      <label class="form-label" for="new_title">Title</label>
+      <input class="form-control" id="new_title" name="new_title" value="{{ new.new_title }}">
+      <label class="form-label" for="new_body">Text</label>
+      <textarea class="form-control" id="new_body" name="new_body" rows="2">{{ new.new_body }}</textarea>
+      <label class="form-label" for="new_bullets">Points, one on each line</label>
+      <textarea class="form-control" id="new_bullets" name="new_bullets" rows="2">{{ new.new_bullets }}</textarea>
+      <label class="form-label" for="new_box">Highlighted box (optional)</label>
+      <textarea class="form-control" id="new_box" name="new_box" rows="2">{{ new.new_box }}</textarea>
+    </div>
+  </div>
+
+  <div class="card mb-4">
+    <div class="card-header"><h3 class="card-title">Final confirmation</h3></div>
+    <div class="card-body">
+      <p class="text-muted mb-0">Put *stars* around words to make them bold.</p>
+      {% for m in modes %}
+      <label class="form-label" for="{{ m.key }}_confirmation">{{ m.label }}</label>
+      <textarea class="form-control" id="{{ m.key }}_confirmation" name="{{ m.key }}_confirmation" rows="4">{{ m.confirmation }}</textarea>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="aw-bar">
+    <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Save wording</button>
+    <span class="text-sm text-muted">See it first:</span>
+    <button type="submit" class="btn btn-ghost" name="preview" value="fee" formtarget="_blank">Fee</button>
+    <button type="submit" class="btn btn-ghost" name="preview" value="stipend" formtarget="_blank">Stipend</button>
+    <button type="submit" class="btn btn-ghost" name="preview" value="none" formtarget="_blank">Free</button>
+  </div>
+</form>
+{% endblock %}

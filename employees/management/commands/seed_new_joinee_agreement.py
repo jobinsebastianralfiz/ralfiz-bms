@@ -217,18 +217,28 @@ CONFIRMATION_FREE = (
 )
 
 
-# Shown under the fee when the intern pays one: students book a slot before
-# they join by paying the first month in advance.
-ADVANCE_NOTE = (
-    "The advance confirms your slot and is counted as your first month's fee. It is not refunded if "
-    'you cancel. If you tell us before your joining date, you may move to a later date once, and the '
-    'advance moves with you.'
+CONFIRMATION_FEE = (
+    'By selecting <strong>Accept the internship</strong>, I confirm that I have read and understood the '
+    'above terms and conditions. I agree to follow the internship policies, maintain regular participation, '
+    'complete assigned work, and pay the monthly internship fee on time. I understand that <strong>the fee '
+    'is not refundable</strong>, and that this internship does not by itself create an offer of employment.'
 )
+
+# The red box right under the fee when the intern pays one. Students book a
+# slot before they join by paying the first month in advance.
+NOTICE_TITLE = 'The fee is non-refundable'
+ADVANCE_NOTE = (
+    'Any fee you pay, including the advance that confirms your slot, is not refunded, even if you cancel '
+    "or leave early. The advance is counted as your first month's fee. If you tell us before your joining "
+    'date, you may move to a later date once, and the advance moves with you.'
+)
+CONFIRM_SUFFIX = 'and to pay the applicable {amount} monthly internship fee, which is not refundable'
 
 
 def money_copy():
     copy = default_money_copy()
-    copy['fee']['advance_note'] = ADVANCE_NOTE
+    copy['fee'].update(notice_title=NOTICE_TITLE, advance_note=ADVANCE_NOTE,
+                       confirm_suffix=CONFIRM_SUFFIX, confirmation_html=CONFIRMATION_FEE)
     return copy
 
 

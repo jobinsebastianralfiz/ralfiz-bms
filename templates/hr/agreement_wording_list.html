@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}Edit agreement wording - Ralfiz BMS{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Edit Agreement Wording</h1>
+    <p class="page-subtitle mb-0">Choose the agreement you want to change</p>
+  </div>
+  <div class="page-actions">
+    <a href="{% url 'agreement_list' %}" class="btn btn-ghost"><i class="fas fa-arrow-left"></i> Agreements</a>
+  </div>
+</div>
+<div class="card">
+  <div class="card-body">
+    {% for t in templates %}
+    <div class="d-flex align-items-center" style="justify-content: space-between; gap: 1rem; padding: 14px 0;{% if not forloop.last %} border-bottom: 1px solid var(--border);{% endif %}">
+      <div>
+        <div class="fw-medium">{{ t.name }}</div>
+        <div class="text-sm text-muted">Last changed {{ t.updated_at|date:"d M Y" }}</div>
+      </div>
+      <a href="{% url 'agreement_wording_edit' t.pk %}" class="btn btn-primary"><i class="fas fa-pen"></i> Edit</a>
+    </div>
+    {% empty %}
+    <p class="text-muted mb-0">There is no active agreement yet.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

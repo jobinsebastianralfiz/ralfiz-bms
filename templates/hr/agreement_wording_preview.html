@@ -1,0 +1,14 @@
+{% extends 'agreements/_doc_base.html' %}
+{% block title %}Preview - {{ doc.heading }}{% endblock %}
+{% block body %}
+<main class="doc-main">
+  <div class="agr-callout info"><strong>Preview: {{ mode_label|lower }}.</strong> Not sent to anyone. Close this tab to go back.</div>
+  <p class="doc-eyebrow">{{ doc.eyebrow }}</p>
+  <h1 class="doc-title">{{ doc.heading }}</h1>
+  <div class="doc-rule"></div>
+  <div class="doc-greeting">
+    {% for line in intro_lines %}<p>{{ line }}</p>{% endfor %}
+  </div>
+  {% include "agreements/_agreement_body.html" %}
+</main>
+{% endblock %}

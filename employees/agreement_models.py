@@ -334,7 +334,7 @@ class AgreementTemplate(models.Model):
                     section['bullets'] = block['bullets']
                 section['show_fee'] = not is_free
                 if block.get('advance_note') and not is_free:
-                    section['callout'] = {'style': 'warn', 'text': block['advance_note']}
+                    section['notice'] = {'title': block.get('notice_title') or '', 'text': block['advance_note']}
             for key in ('title_free', 'body_free', 'bullets_free'):
                 section.pop(key, None)
             sections.append(section)
@@ -342,7 +342,7 @@ class AgreementTemplate(models.Model):
         if is_free:
             confirmation = self.confirmation_free_html or self.confirmation_html
         else:
-            confirmation = self.confirmation_html
+            confirmation = block.get('confirmation_html') or self.confirmation_html
 
         return {
             'name': self.name,

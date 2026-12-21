@@ -125,6 +125,8 @@ body {
   font-size: 14px;
 }
 .agr-callout.warn { background: var(--agr-warn-bg); border: 1px solid var(--agr-warn-line); color: #78350f; }
+.agr-notice { border: 2px solid #dc2626; border-radius: var(--agr-radius); background: #fef2f2; color: #7f1d1d; padding: 14px 16px; margin: 12px 0 16px; font-size: 14.5px; }
+.agr-notice strong { display: block; font-size: 17px; color: #b91c1c; margin-bottom: 4px; }
 .agr-callout.dark { background: var(--agr-dark); color: #e2e8f0; }
 .agr-callout.dark strong { color: #fff; }
 

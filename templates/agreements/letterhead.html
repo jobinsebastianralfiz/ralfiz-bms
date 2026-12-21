@@ -35,6 +35,8 @@
     .clause .foot { font-size: 8pt; color: #64748b; }
     .note-box { margin-top: 2mm; padding: 2mm 3.5mm; font-size: 8.5pt; line-height: 1.5; border-left: 1mm solid #3a82e4; background: #f3f7fd; color: #1f2937; page-break-inside: avoid; }
     .note-box.warn { border-left-color: #d97706; background: #fffbeb; color: #78350f; }
+    .note-box.stop { margin-bottom: 2.5mm; border: 0.35mm solid #dc2626; border-left-width: 1.4mm; background: #fef2f2; color: #7f1d1d; }
+    .note-box.stop strong { display: block; font-size: 10.5pt; color: #b91c1c; }
     .note-box.dark { border-left-color: #004aad; background: #eef4fd; color: #111827; text-align: justify; }
     .fee-line { display: flex; align-items: baseline; gap: 3mm; margin: 1.5mm 0 2mm; flex-wrap: wrap; }
     .fee-amount { font-size: 13pt; font-weight: 800; color: #004aad; }
@@ -119,6 +121,7 @@
           <span class="fee-words">{{ doc.fee_in_words }}{% if doc.fee_note %} &middot; {{ doc.fee_note }}{% endif %}{% if agreement.fee_due_day %}, by the {{ agreement.due_day_label }} of each month{% endif %}</span>
         </div>
         {% endif %}
+        {% if section.notice %}<div class="note-box stop">{% if section.notice.title %}<strong>{{ section.notice.title }}</strong>{% endif %}{{ section.notice.text }}</div>{% endif %}
         {% if section.body %}<p>{{ section.body }}</p>{% endif %}
         {% endif %}
         {% if section.bullets %}<ul>{% for bullet in section.bullets %}<li>{{ bullet }}</li>{% endfor %}</ul>{% endif %}

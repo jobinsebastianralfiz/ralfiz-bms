@@ -687,11 +687,16 @@ class NewJoineeAgreementTests(TestCase):
 
     def test_advance_terms_show_only_when_the_intern_pays(self):
         def notes(**kw):
-            return [x['callout']['text'] for x in self.template.build_snapshot(**kw)['sections']
-                    if 'advance' in (x.get('callout') or {}).get('text', '')]
+            return [x['notice'] for x in self.template.build_snapshot(**kw)['sections'] if x.get('notice')]
         paid = notes(fee_override=Decimal('750'), money_mode='fee')
         self.assertEqual(len(paid), 1)
-        self.assertIn('not refunded if you cancel', paid[0])
+        self.assertEqual(paid[0]['title'], 'The fee is non-refundable')
+        self.assertIn('is not refunded, even if you cancel', paid[0]['text'])
+        doc = self.template.build_snapshot(fee_override=Decimal('750'), money_mode='fee')
+        self.assertIn('not refundable', doc['money_confirm_line'])
+        self.assertIn('not refundable', doc['confirmation_html'])
+        self.assertNotIn('stipend', doc['confirmation_html'])
+        self.assertIn('stipend', self.template.build_snapshot(fee_override=Decimal('750'), money_mode='stipend')['confirmation_html'])
         self.assertEqual(notes(fee_override=Decimal('5000'), money_mode='stipend'), [])
         self.assertEqual(notes(fee_override=None, money_mode='none'), [])
 
@@ -708,6 +713,26 @@ class NewJoineeAgreementTests(TestCase):
         AgreementTemplate.objects.filter(pk=self.template.pk).delete()
         migration.add_note(apps, None)
         self.assertEqual(AgreementTemplate.objects.filter(agreement_type='internship_new_joinee').count(), 1)
+
+    def test_the_non_refundable_migration_updates_shipped_wording_only(self):
+        from importlib import import_module
+        from django.apps import apps
+        migration = import_module('employees.migrations.0064_new_joinee_non_refundable')
+        self.template.money_copy = {'fee': {'section_title': 'Our fee', 'advance_note': migration.OLD_NOTE}}
+        self.template.save()
+        migration.update(apps, None)
+        self.template.refresh_from_db()
+        fee = self.template.money_copy['fee']
+        self.assertEqual((fee['section_title'], fee['notice_title']), ('Our fee', 'The fee is non-refundable'))
+        self.assertIn('is not refunded', fee['advance_note'])
+        self.assertIn('not refundable', fee['confirm_suffix'])
+        self.assertIn('not refundable', fee['confirmation_html'])
+        self.template.money_copy = {'fee': {'advance_note': 'HR text', 'confirm_suffix': 'HR suffix'}}
+        self.template.save()
+        migration.update(apps, None)
+        self.template.refresh_from_db()
+        fee = self.template.money_copy['fee']
+        self.assertEqual((fee['advance_note'], fee['confirm_suffix']), ('HR text', 'HR suffix'))
 
     def test_a_stipend_is_worded_as_paid_to_the_intern(self):
         doc = self.template.build_snapshot(fee_override=Decimal('8000'))
@@ -1055,3 +1080,73 @@ class AgreementCardTests(AgreementTestBase):
         r = self._page()
         self.assertContains(r, f'/hr/agreements/{a.pk}/')
         self.assertNotContains(r, f'/hr/agreements/{a.pk}/pdf/')
+
+
+class WordingEditorTests(TestCase):
+    """HR edits the agreement wording from /hr/agreements/wording/."""
+
+    def setUp(self):
+        from django.core.management import call_command
+        call_command('seed_new_joinee_agreement', verbosity=0)
+        self.template = AgreementTemplate.objects.get(agreement_type='internship_new_joinee')
+        self.url = f'/hr/agreements/wording/{self.template.pk}/'
+        self.client.force_login(User.objects.create_superuser('hr', 'hr@example.com', 'pw'))
+
+    def form(self, **changes):
+        """What the browser posts for the page as it stands."""
+        import re
+        from html import unescape
+        page = self.client.get(self.url).content.decode()
+        page = page[page.index('class="aw"'):]
+        data = {}
+        for tag in re.findall(r'<input class="form-control"[^>]*>', page):
+            value = re.search(r' value="([^"]*)"', tag)
+            data[re.search(r' name="([^"]*)"', tag)[1]] = unescape(value[1]) if value else ''
+        for name, value in re.findall(r'<textarea[^>]* name="([^"]*)"[^>]*>(.*?)</textarea>', page, re.S):
+            data[name] = unescape(value)
+        data.update(changes)
+        return data
+
+    def snapshots(self):
+        self.template.refresh_from_db()
+        return [self.template.build_snapshot(amount, money_mode=mode)
+                for amount, mode in ((Decimal('750'), 'fee'), (Decimal('750'), 'stipend'), (None, 'none'))]
+
+    def test_saving_without_changes_changes_nothing(self):
+        def clean(docs):
+            return [[{k: v for k, v in s.items() if v} for s in d.pop('sections')] + [d] for d in docs]
+        before = clean(self.snapshots())
+        self.assertRedirects(self.client.post(self.url, self.form()), self.url)
+        self.assertEqual(clean(self.snapshots()), before)
+
+    def test_edits_reach_new_agreements(self):
+        self.client.post(self.url, self.form(
+            fee_notice_title='No refunds', fee_notice='We never refund.', s1_bullets='One\r\n\r\nTwo',
+            s6_remove='1', s0_remove='1', s2_remove='1', new_title='Laptop', new_box='Bring your own.',
+            fee_confirmation='I *agree* <script>x</script>'))
+        fee, stipend, _free = self.snapshots()
+        self.assertEqual(fee['sections'][2]['notice'], {'title': 'No refunds', 'text': 'We never refund.'})
+        self.assertNotIn('notice', stipend['sections'][2])
+        self.assertEqual(fee['sections'][1]['bullets'], ['One', 'Two'])
+        titles = [s['title'] for s in fee['sections']]
+        self.assertNotIn('Learning Materials', titles)
+        self.assertIn('Internship Offer', titles)  # cannot be removed
+        self.assertEqual((titles[-1], len(titles)), ('Laptop', 11))
+        self.assertEqual([s['no'] for s in fee['sections']], list(range(1, 12)))
+        self.assertEqual(fee['confirmation_html'], 'I <strong>agree</strong> &lt;script&gt;x&lt;/script&gt;')
+
+    def test_preview_shows_the_edit_without_saving(self):
+        response = self.client.post(self.url, self.form(fee_notice_title='Only a preview', preview='fee'))
+        self.assertContains(response, 'Only a preview')
+        self.assertEqual(self.snapshots()[0]['sections'][2]['notice']['title'], 'The fee is non-refundable')
+
+    def test_a_missing_title_saves_nothing(self):
+        response = self.client.post(self.url, self.form(new_body='Forgot the title', fee_notice='Changed'))
+        self.assertContains(response, 'Forgot the title')
+        self.assertContains(response, 'Nothing was saved')
+        self.assertNotEqual(self.snapshots()[0]['sections'][2]['notice']['text'], 'Changed')
+
+    def test_only_staff_can_open_it(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(self.url).status_code, 302)
+        self.assertEqual(self.client.get('/hr/agreements/wording/').status_code, 302)

@@ -9,6 +9,7 @@ from ralfpos_licensing import web_views as ralfpos_web_views
 from shopmanager_licensing import web_views as shopmanager_web_views
 from uat import web_views as uat_web_views
 from . import agreement_web_views
+from . import agreement_wording_views
 from . import client_agreement_views
 from . import signoff_views
 from . import enrolment_web_views
@@ -452,6 +453,8 @@ urlpatterns = [
     path('hr/resignations/<uuid:pk>/<str:kind>/', resignation_web_views.resignation_preview, name='resignation_preview'),
     path('hr/agreements/', agreement_web_views.agreement_list, name='agreement_list'),
     path('hr/agreements/send/', agreement_web_views.agreement_send, name='agreement_send'),
+    path('hr/agreements/wording/', agreement_wording_views.wording_list, name='agreement_wording_list'),
+    path('hr/agreements/wording/<uuid:pk>/', agreement_wording_views.wording_edit, name='agreement_wording_edit'),
     path('hr/agreements/batch/<uuid:batch>/', agreement_web_views.agreement_batch, name='agreement_batch'),
     path('hr/agreements/<uuid:pk>/', agreement_web_views.agreement_detail, name='agreement_detail'),
     path('hr/agreements/<uuid:pk>/pdf/', agreement_web_views.agreement_pdf, name='agreement_pdf'),

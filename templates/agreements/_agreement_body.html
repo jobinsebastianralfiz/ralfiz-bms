@@ -24,6 +24,13 @@ Shared by the signing page and the signed copy so the two can never drift.
     </div>
     {% endif %}
 
+    {% if section.notice %}
+    <div class="agr-notice">
+      {% if section.notice.title %}<strong>{{ section.notice.title }}</strong>{% endif %}
+      {{ section.notice.text }}
+    </div>
+    {% endif %}
+
     {% if section.body %}<p>{{ section.body }}</p>{% endif %}
     {% endif %}
 
