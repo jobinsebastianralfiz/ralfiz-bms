@@ -1,10 +1,10 @@
 {% extends 'base.html' %}
-{% block title %}Handover link - {{ project.name }} - Ralfiz BMS{% endblock %}
+{% block title %}Handover link - {{ shell.project_name }} - Ralfiz BMS{% endblock %}
 
 {% block breadcrumb %}
-<a href="{% url 'project_list' %}" class="breadcrumb-item">Projects</a>
+{% if shell.joint_project %}<a href="{% url 'bizpartners:list' %}" class="breadcrumb-item">Business Partners</a>{% else %}<a href="{% url 'project_list' %}" class="breadcrumb-item">Projects</a>{% endif %}
 <span class="breadcrumb-separator">/</span>
-<a href="{% url 'project_detail' project.pk %}" class="breadcrumb-item">{{ project.name }}</a>
+<a href="{{ shell.project_url }}" class="breadcrumb-item">{{ shell.project_name }}</a>
 <span class="breadcrumb-separator">/</span>
 <span class="breadcrumb-item active">Handover link</span>
 {% endblock %}
@@ -13,7 +13,7 @@
 <div class="page-header">
   <div>
     <h1 class="page-title">{% if link %}Edit handover link{% else %}Create handover link{% endif %}</h1>
-    <p class="page-subtitle mb-0">{{ project.name }} &middot; {{ project.client.name }}</p>
+    <p class="page-subtitle mb-0">{{ shell.project_name }} &middot; {{ shell.recipient.name }}</p>
   </div>
 </div>
 
@@ -27,7 +27,7 @@
   <div class="row">
     <div class="col-8 col-md-12" style="padding: 0.75rem;">
       <div class="card mb-4">
-        <div class="card-header"><h3 class="card-title"><i class="fas fa-list-ol"></i> What the client gets</h3></div>
+        <div class="card-header"><h3 class="card-title"><i class="fas fa-list-ol"></i> What the {% if joint %}partner{% else %}client{% endif %} gets</h3></div>
         <div class="card-body">
           <div class="form-group mb-4">
             <label class="form-label" for="title">Title <span class="required">*</span></label>
@@ -47,7 +47,7 @@
             <label class="form-label" for="env_text">.env contents</label>
             <textarea class="form-control" id="env_text" name="env_text" rows="10" spellcheck="false" style="font-family: monospace;" placeholder="SECRET_KEY=...&#10;DATABASE_URL=...">
 {{ form.env_text.value|default_if_none:'' }}</textarea>
-            <div class="text-muted text-sm mt-1">Stored encrypted. The client can copy it or download it as a file.</div>
+            <div class="text-muted text-sm mt-1">Stored encrypted. They can copy it or download it as a file.</div>
           </div>
         </div>
       </div>
@@ -57,16 +57,16 @@
       <div class="card mb-4">
         <div class="card-header"><h3 class="card-title"><i class="fas fa-key"></i> Credentials to include</h3></div>
         <div class="card-body">
-          {% for cred, ticked in credentials %}
+          {% for field, cred, ticked in credentials %}
           <label style="display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; cursor: pointer;">
-            <input type="checkbox" name="credentials" value="{{ cred.pk }}" {% if ticked %}checked{% endif %} style="margin-top: 4px;">
-            <span>{{ cred.name }}<span class="text-muted text-sm" style="display: block;">{{ cred.get_credential_type_display }}{% if cred.is_temporary %} &middot; Temporary dev login{% endif %}</span></span>
+            <input type="checkbox" name="{{ field }}" value="{{ cred.pk }}" {% if ticked %}checked{% endif %} style="margin-top: 4px;">
+            <span>{{ cred.name }}<span class="text-muted text-sm" style="display: block;">{% if field == 'joint_credentials' %}{{ cred.get_kind_display }}{% if cred.username %} &middot; {{ cred.username }}{% endif %}{% if not cred.shared_with_partner %} &middot; Hidden in the partner portal{% endif %}{% else %}{{ cred.get_credential_type_display }}{% if joint %} &middot; From the BMS project{% endif %}{% if cred.is_temporary %} &middot; Temporary dev login{% endif %}{% endif %}</span></span>
           </label>
           {% empty %}
-          <p class="text-muted mb-0">No credentials are saved for this project. <a href="{% url 'credential_create' %}?project={{ project.pk }}">Add one</a></p>
+          <p class="text-muted mb-0">No credentials are saved for this project. <a href="{% if joint %}{% url 'bizpartners:item_create' project.pk 'credential' %}{% else %}{% url 'credential_create' %}?project={{ project.pk }}{% endif %}">Add one</a></p>
           {% endfor %}
-          {% for e in form.credentials.errors %}<div class="text-danger text-sm">{{ e }}</div>{% endfor %}
-          {% if credentials %}<div class="text-muted text-sm mt-2">The client sees the username, password, SSH key and link. The credential's own notes stay private.</div>{% endif %}
+          {% for e in form.joint_credentials.errors %}<div class="text-danger text-sm">{{ e }}</div>{% endfor %}{% for e in form.credentials.errors %}<div class="text-danger text-sm">{{ e }}</div>{% endfor %}
+          {% if credentials %}<div class="text-muted text-sm mt-2">{% if joint %}The partner sees the link, username and password, plus the notes on logins already shared in their portal. Other notes stay private.{% else %}The client sees the username, password, SSH key and link. The credential's own notes stay private.{% endif %}</div>{% endif %}
         </div>
       </div>
       <div class="card mb-4">
@@ -86,7 +86,7 @@
       </div>
       <div class="d-flex gap-2">
         <button type="submit" class="btn btn-primary"><i class="fas fa-user-lock"></i> {% if link %}Save{% else %}Create link{% endif %}</button>
-        <a href="{% if link %}{% url 'handover_detail' link.pk %}{% else %}{% url 'project_detail' project.pk %}{% endif %}" class="btn btn-ghost">Back</a>
+        <a href="{% if link %}{% url 'handover_detail' link.pk %}{% else %}{{ shell.project_url }}{% endif %}" class="btn btn-ghost">Back</a>
       </div>
     </div>
   </div>

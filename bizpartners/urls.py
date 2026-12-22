@@ -1,5 +1,7 @@
 from django.urls import path
 
+from core import handover_views
+
 from . import chat_views as cv
 from . import greeting_views as gv
 from . import issue_views as iv
@@ -61,6 +63,8 @@ urlpatterns = [
     path('projects/<uuid:project_pk>/invoice/<uuid:pk>/edit/', views.invoice_form, name='bill_edit'),
     path('projects/<uuid:project_pk>/invoice/<uuid:pk>/delete/', views.invoice_delete, name='bill_delete'),
     path('projects/<uuid:project_pk>/invoice/<uuid:pk>/pdf/', views.invoice_pdf, name='bill_pdf'),
+    # Before the <kind> routes, which would swallow it.
+    path('projects/<uuid:pk>/handover/new/', handover_views.handover_new_joint, name='handover_new'),
     path('projects/<uuid:project_pk>/<str:kind>/new/', views.item_form, name='item_create'),
     path('projects/<uuid:project_pk>/<str:kind>/<uuid:pk>/edit/', views.item_form, name='item_edit'),
     path('projects/<uuid:project_pk>/<str:kind>/<uuid:pk>/delete/', views.item_delete, name='item_delete'),

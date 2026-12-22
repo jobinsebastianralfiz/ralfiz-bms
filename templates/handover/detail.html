@@ -2,9 +2,9 @@
 {% block title %}{{ link.title }} - Ralfiz BMS{% endblock %}
 
 {% block breadcrumb %}
-<a href="{% url 'project_list' %}" class="breadcrumb-item">Projects</a>
+{% if link.joint_project %}<a href="{% url 'bizpartners:list' %}" class="breadcrumb-item">Business Partners</a>{% else %}<a href="{% url 'project_list' %}" class="breadcrumb-item">Projects</a>{% endif %}
 <span class="breadcrumb-separator">/</span>
-<a href="{% url 'project_detail' project.pk %}" class="breadcrumb-item">{{ project.name }}</a>
+<a href="{{ link.project_url }}" class="breadcrumb-item">{{ link.project_name }}</a>
 <span class="breadcrumb-separator">/</span>
 <span class="breadcrumb-item active">Handover link</span>
 {% endblock %}
@@ -13,18 +13,18 @@
 <div class="page-header">
   <div>
     <h1 class="page-title">{{ link.title }}</h1>
-    <p class="page-subtitle mb-0">Handover link &middot; {{ project.name }} &middot; {{ project.client.name }}</p>
+    <p class="page-subtitle mb-0">Handover link &middot; {{ link.project_name }} &middot; {{ link.recipient.name }}</p>
   </div>
   <div class="page-actions d-flex gap-2">
-    <a href="{% url 'project_detail' project.pk %}" class="btn btn-ghost"><i class="fas fa-arrow-left"></i> Project</a>
+    <a href="{{ link.project_url }}" class="btn btn-ghost"><i class="fas fa-arrow-left"></i> Project</a>
     {% if link.status == 'active' %}
     <a href="{% url 'handover_edit' link.pk %}" class="btn btn-ghost"><i class="fas fa-pen"></i> Edit</a>
-    <form method="post" action="{% url 'handover_cancel' link.pk %}" onsubmit="return confirm('Cancel this link? The client will no longer be able to open it.')">
+    <form method="post" action="{% url 'handover_cancel' link.pk %}" onsubmit="return confirm('Cancel this link? It can no longer be opened.')">
       {% csrf_token %}
       <button type="submit" class="btn btn-ghost text-danger"><i class="fas fa-ban"></i> Cancel link</button>
     </form>
     {% else %}
-    <a href="{% url 'handover_new' project.pk %}" class="btn btn-primary"><i class="fas fa-plus"></i> New link</a>
+    <a href="{{ link.new_url }}" class="btn btn-primary"><i class="fas fa-plus"></i> New link</a>
     {% endif %}
   </div>
 </div>
@@ -33,14 +33,14 @@
   <div class="col-8 col-md-12" style="padding: 0.75rem;">
     <div class="card mb-4">
       <div class="card-header">
-        <h3 class="card-title"><i class="fas fa-user-lock"></i> Send to the client</h3>
+        <h3 class="card-title"><i class="fas fa-user-lock"></i> Send to {{ link.recipient.name }}</h3>
         <span class="badge" style="{{ link.status_css }}">{{ link.status_label }}</span>
       </div>
       <div class="card-body">
         {% if link.status == 'confirmed' %}
-        <p class="mb-0">{{ project.client.name }} confirmed on {{ link.confirmed_at|date:"d M Y, g:i a" }} that everything is saved. The link is closed.</p>
+        <p class="mb-0">{{ link.recipient.name }} confirmed on {{ link.confirmed_at|date:"d M Y, g:i a" }} that everything is saved. The link is closed.</p>
         {% elif link.status == 'cancelled' %}
-        <p class="mb-0">This link was cancelled. The client cannot open it.</p>
+        <p class="mb-0">This link was cancelled. It can no longer be opened.</p>
         {% else %}
         {% if link.is_expired %}<div class="alert alert-warning mb-4">This link has expired. Edit it and choose a later date to open it again.</div>
         {% elif link.is_locked %}<div class="alert alert-danger mb-4">Locked after {{ max_failed }} wrong passcodes. Make a new passcode to open it again.</div>
@@ -61,7 +61,7 @@
             {% csrf_token %}<button type="submit" class="btn btn-ghost"><i class="fas fa-rotate"></i> New passcode</button>
           </form>
         </div>
-        <p class="text-muted text-sm mt-3 mb-0">Do not send both in the same message. <a href="{{ url }}" target="_blank" rel="noopener">Open it as the client sees it</a> (your own visits are not counted).</p>
+        <p class="text-muted text-sm mt-3 mb-0">Do not send both in the same message. <a href="{{ url }}" target="_blank" rel="noopener">Open it as they see it</a> (your own visits are not counted).</p>
         {% endif %}
       </div>
     </div>
@@ -89,9 +89,9 @@
         <div><label class="text-muted text-sm">GitHub repository</label><div style="word-break: break-all;">{{ link.repo_url|default:"Not added" }}</div></div>
         <div><label class="text-muted text-sm">Installation steps</label><div>{% if link.instructions %}Added{% else %}Not added{% endif %}</div></div>
         <div><label class="text-muted text-sm">.env contents</label><div>{% if link.env_text %}Added{% else %}Not added{% endif %}</div></div>
-        <div><label class="text-muted text-sm">Credentials</label>{% for c in link.credentials.all %}<div>{{ c.name }}</div>{% empty %}<div>None</div>{% endfor %}</div>
+        <div><label class="text-muted text-sm">Credentials</label>{% for c in link.logins %}<div>{{ c.name }}</div>{% empty %}<div>None</div>{% endfor %}</div>
         <div><label class="text-muted text-sm">Closes</label><div>{{ link.expires_at|date:"d M Y, g:i a" }}</div></div>
-        <div><label class="text-muted text-sm">Opened by the client</label><div>{{ link.view_count }}{% if link.max_views %} of {{ link.max_views }}{% endif %} time{{ link.view_count|pluralize }}</div></div>
+        <div><label class="text-muted text-sm">Opened</label><div>{{ link.view_count }}{% if link.max_views %} of {{ link.max_views }}{% endif %} time{{ link.view_count|pluralize }}</div></div>
       </div>
     </div>
     {% if history %}

@@ -16,6 +16,8 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_POST
 
+from bizpartners.models import JointCredential, JointProject
+
 from .handover_models import (
     MAX_FAILED_ATTEMPTS, UNLOCK_SECONDS, HandoverEvent, HandoverLink, default_handover_expiry,
     generate_passcode,
@@ -24,6 +26,7 @@ from .models import Credential, Project
 from .security import client_ip
 
 logger = logging.getLogger(__name__)
+RELATED = ('project__client', 'joint_project__partner')
 
 
 def _log(link, kind, request, user=None):
@@ -55,12 +58,19 @@ class HandoverForm(forms.ModelForm):
 
     class Meta:
         model = HandoverLink
-        fields = ['title', 'repo_url', 'instructions', 'env_text', 'credentials', 'max_views']
+        fields = ['title', 'repo_url', 'instructions', 'env_text', 'credentials', 'joint_credentials', 'max_views']
 
     def __init__(self, *args, project, **kwargs):
         super().__init__(*args, **kwargs)
         # Only this project's credentials: another client's can never be ticked.
-        self.fields['credentials'].queryset = Credential.objects.filter(project=project)
+        if isinstance(project, JointProject):
+            vault = (Credential.objects.filter(project_id=project.linked_project_id, is_active=True)
+                     if project.linked_project_id else Credential.objects.none())
+            joint = project.credentials.all()
+        else:
+            vault, joint = Credential.objects.filter(project=project), JointCredential.objects.none()
+        self.fields['credentials'].queryset = vault
+        self.fields['joint_credentials'].queryset = joint
         self.fields['max_views'].min_value = 1
         # Spaces and blank lines at the ends of a pasted file are the user's own.
         self.fields['env_text'].strip = False
@@ -79,7 +89,7 @@ class HandoverForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
-        if not self.errors and not (data.get('credentials') or (data.get('env_text') or '').strip()
+        if not self.errors and not (data.get('credentials') or data.get('joint_credentials') or (data.get('env_text') or '').strip()
                                     or data.get('instructions')):
             raise forms.ValidationError('Add at least one credential, the .env contents or the installation steps.')
         return data
@@ -91,14 +101,21 @@ class HandoverForm(forms.ModelForm):
 
 
 def _form_page(request, project, link):
+    """`project` is a core Project or a bizpartners JointProject."""
+    joint = isinstance(project, JointProject)
+    name = project.title if joint else project.name
+    # Used for the page's names and links before anything is saved.
+    shell = link or (HandoverLink(joint_project=project) if joint else HandoverLink(project=project))
     initial = {'expires_on': timezone.localdate(link.expires_at if link else default_handover_expiry())}
     if link is None:
-        initial.update(title=f'{project.name} handover'[:200], repo_url=project.github_repo)
+        initial.update(title=f'{name} handover'[:200],
+                       repo_url=project.code_repo_url if joint else project.github_repo)
     form = HandoverForm(request.POST or None, instance=link, project=project, initial=initial)
     if request.method == 'POST' and form.is_valid():
         creating = link is None
         with transaction.atomic():
-            form.instance.project = project
+            form.instance.joint_project = project if joint else None
+            form.instance.project = None if joint else project
             if creating:
                 form.instance.created_by = request.user
             saved = form.save()
@@ -106,10 +123,14 @@ def _form_page(request, project, link):
         messages.success(request, 'Handover link is ready. Send the link and the passcode separately.'
                          if creating else 'Handover details saved. The link and passcode are the same.')
         return redirect('handover_detail', pk=saved.pk)
-    selected = {str(v) for v in (form['credentials'].value() or [])}
+
+    def choices(field):
+        ticked = {str(v) for v in (form[field].value() or [])}
+        return [(field, c, str(c.pk) in ticked) for c in form.fields[field].queryset]
+
     return render(request, 'handover/form.html', {
-        'form': form, 'project': project, 'link': link,
-        'credentials': [(c, str(c.pk) in selected) for c in form.fields['credentials'].queryset],
+        'form': form, 'link': link, 'shell': shell, 'joint': joint, 'project': project,
+        'credentials': choices('joint_credentials') + choices('credentials'),
     }, status=400 if form.errors else 200)
 
 
@@ -123,23 +144,31 @@ def handover_new(request, pk):
 @login_required
 @never_cache
 @sensitive_post_parameters()
+def handover_new_joint(request, pk):
+    project = get_object_or_404(JointProject.objects.select_related('partner', 'linked_project'), pk=pk)
+    return _form_page(request, project, None)
+
+
+@login_required
+@never_cache
+@sensitive_post_parameters()
 def handover_edit(request, pk):
-    link = get_object_or_404(HandoverLink.objects.select_related('project__client'), pk=pk)
+    link = get_object_or_404(HandoverLink.objects.select_related(*RELATED), pk=pk)
     if link.status != HandoverLink.STATUS_ACTIVE:
         messages.error(request, 'This link is closed. Create a new one instead.')
         return redirect('handover_detail', pk=pk)
-    return _form_page(request, link.project, link)
+    return _form_page(request, link.target, link)
 
 
 @login_required
 @never_cache
 def handover_detail(request, pk):
-    link = get_object_or_404(HandoverLink.objects.select_related('project__client', 'created_by'), pk=pk)
+    link = get_object_or_404(HandoverLink.objects.select_related(*RELATED, 'created_by'), pk=pk)
     return render(request, 'handover/detail.html', {
-        'link': link, 'project': link.project, 'url': link.public_url(request),
+        'link': link, 'url': link.public_url(request),
         'mailto_url': link.mailto_url(request), 'whatsapp_url': link.passcode_whatsapp_url(),
         'events': link.events.select_related('user')[:50],
-        'history': link.project.handover_links.exclude(pk=link.pk),
+        'history': link.target.handover_links.exclude(pk=link.pk),
         'max_failed': MAX_FAILED_ATTEMPTS,
     })
 
@@ -197,7 +226,7 @@ def _is_our_staff(request):
 
 
 def _get_link(token):
-    return get_object_or_404(HandoverLink.objects.select_related('project__client'), token=token)
+    return get_object_or_404(HandoverLink.objects.select_related(*RELATED), token=token)
 
 
 def _closed(request, link):
@@ -228,7 +257,7 @@ def _try_passcode(request, token):
     request.session[_session_key(link)] = {'key': link.unlock_key, 'at': int(time.time())}
     if not preview and link.view_count == 1:
         _notify_owners(link, 'Handover page opened',
-                       f'{link.project.client.name} opened "{link.title}" for the first time.')
+                       f'{link.recipient.name} opened "{link.title}" for the first time.')
     return link, True
 
 
@@ -250,8 +279,7 @@ def handover_public(request, token):
 
     if _is_unlocked(request, link):
         return _private(render(request, 'handover/view.html', {
-            'link': link, 'project': link.project, 'client': link.project.client,
-            'credentials': link.credentials.all(), 'minutes': UNLOCK_SECONDS // 60,
+            'link': link, 'credentials': link.logins(), 'minutes': UNLOCK_SECONDS // 60,
             'preview': _is_our_staff(request)}))
     if not link.can_unlock:
         return _closed(request, link)
@@ -266,7 +294,7 @@ def handover_env(request, token):
         _log(link, 'env', request)
     # Browsers drop the dot from a file called ".env", so give it a real name.
     response = HttpResponse(link.env_text.replace('\r\n', '\n'), content_type='text/plain; charset=utf-8')
-    response['Content-Disposition'] = f'attachment; filename="{slugify(link.project.name) or "project"}.env"'
+    response['Content-Disposition'] = f'attachment; filename="{slugify(link.project_name) or "project"}.env"'
     response['X-Content-Type-Options'] = 'nosniff'
     return _private(response)
 
@@ -284,5 +312,5 @@ def handover_confirm(request, token):
     if closed:
         _log(link, 'confirmed', request)
         _notify_owners(link, 'Handover received',
-                       f'{link.project.client.name} saved everything from "{link.title}". The link is closed.')
+                       f'{link.recipient.name} saved everything from "{link.title}". The link is closed.')
     return _private(redirect('handover_public', token=token))

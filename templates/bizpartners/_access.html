@@ -1,7 +1,11 @@
 {% comment %}Code repository, live link and logins for one joint project.
 Needs: project, credentials (shared ones only for the partner), staff (bool).{% endcomment %}
 <div class="bp-section" id="access">
-  <h2>Access &amp; credentials {% if staff %}<a class="btn btn-sm btn-outline-primary" href="{% url 'bizpartners:item_create' project.pk 'credential' %}"><i class="fas fa-plus"></i> Add credential</a>{% endif %}</h2>
+  <h2>Access &amp; credentials {% if staff %}<span style="display:inline-flex; flex-wrap:wrap; gap:.5rem"><a class="btn btn-sm btn-outline-primary" href="{% url 'bizpartners:item_create' project.pk 'credential' %}"><i class="fas fa-plus"></i> Add credential</a>
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'bizpartners:handover_new' project.pk %}" title="Send logins, the .env file and setup steps on a private passcode page"><i class="fas fa-user-lock"></i> Create handover link</a></span>{% endif %}</h2>
+  {% if staff %}{% for hl in project.handover_links.all %}
+  <p style="font-size:.85rem; margin:0 0 .6rem"><i class="fas fa-user-lock"></i> <a href="{% url 'handover_detail' hl.pk %}">{{ hl.title }}</a> <span class="bp-muted">closes {{ hl.expires_at|date:"d M Y" }}</span> <span class="badge" style="{{ hl.status_css }}">{{ hl.status_label }}</span></p>
+  {% endfor %}{% endif %}
   {% if project.code_repo_url or project.site_url %}
   <div class="bp-links">
     {% if project.code_repo_url %}<a class="bp-link" href="{{ project.code_repo_url }}" target="_blank" rel="noopener"><i class="fab fa-github"></i><span><small>Code repository</small>{{ project.code_repo_url|cut:"https://"|cut:"http://" }}</span><i class="fas fa-arrow-up-right-from-square bp-link-go"></i></a>{% endif %}

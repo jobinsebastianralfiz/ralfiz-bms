@@ -161,3 +161,67 @@ class HandoverTests(TestCase):
         self.assertContains(self.client.get(self.url), 'Enter your passcode')
         self.assertRedirects(self.client.get(reverse('handover_detail', args=[self.link.pk])),
                              reverse('client_portal:portal_dashboard'), fetch_redirect_response=False)
+
+
+class JointHandoverTests(TestCase):
+    """Handover links on business-partner projects."""
+
+    def setUp(self):
+        from bizpartners.models import BusinessPartner, JointCredential, JointProject
+        self.staff = User.objects.create_user('owner', password='pw', is_staff=True, is_superuser=True)
+        self.puser = User.objects.create_user('partner', password='pw')
+        bms = Project.objects.create(client=Client.objects.create(name='Inner Client'), name='Inner')
+        self.vault = Credential.objects.create(project=bms, credential_type='hosting', name='BMS host', password='bms-pw')
+        self.partner = BusinessPartner.objects.create(user=self.puser, name='Sam', email='sam@example.com',
+                                                      phone='0501234567')
+        self.joint = JointProject.objects.create(partner=self.partner, title='Pad Site', linked_project=bms,
+                                                 repo_url='https://github.com/example/pad')
+        make = JointCredential.objects.create
+        self.shared = make(project=self.joint, name='Panel', url='panel.example.com', password='joint-pw', notes='port 2222')
+        self.hidden = make(project=self.joint, name='Internal', password='hid-pw', notes='private remark',
+                           shared_with_partner=False)
+        other = JointProject.objects.create(partner=self.partner, title='Other')
+        self.foreign = make(project=other, name='Foreign', password='x')
+        self.new_url = reverse('bizpartners:handover_new', args=[self.joint.pk])
+        self.data = {'title': 'Pad handover', 'expires_on': timezone.localdate() + timedelta(days=3)}
+
+    def test_create_send_and_open(self):
+        self.client.force_login(self.staff)
+        r = self.client.get(self.new_url)
+        for text in ('Panel', 'Internal', 'BMS host', 'https://github.com/example/pad'):
+            self.assertContains(r, text)
+        self.assertNotContains(r, 'Foreign')
+        self.assertEqual(self.client.post(self.new_url, {**self.data, 'joint_credentials': [self.foreign.pk]}).status_code, 400)
+        r = self.client.post(self.new_url, {**self.data, 'credentials': [self.vault.pk],
+                                            'joint_credentials': [self.shared.pk, self.hidden.pk]}, follow=True)
+        link = HandoverLink.objects.get()
+        self.assertEqual((link.joint_project, link.project), (self.joint, None))
+        self.assertContains(r, link.passcode)
+        self.assertContains(r, 'mailto:sam@example.com')
+        self.assertTrue(link.passcode_whatsapp_url().startswith('https://wa.me/?text='))
+        self.assertContains(self.client.get(reverse('handover_edit', args=[link.pk])), 'checked', count=3)
+        self.assertContains(self.client.get(reverse('bizpartners:project', args=[self.joint.pk])),
+                            reverse('handover_detail', args=[link.pk]))
+        self.client.force_login(self.puser)
+        self.client.post(link.public_path(), {'passcode': link.passcode})
+        r = self.client.get(link.public_path())
+        for text in ('Hi Sam', 'joint-pw', 'hid-pw', 'bms-pw', 'port 2222', 'panel.example.com'):
+            self.assertContains(r, text)
+        self.assertNotContains(r, 'private remark')
+        self.assertNotContains(r, 'href="panel.example.com"')
+        self.client.post(link.public_path() + 'confirm/')
+        link.refresh_from_db()
+        self.assertEqual((link.status, link.view_count), ('confirmed', 1))
+
+    def test_partner_login_cannot_make_or_see_the_staff_side(self):
+        self.client.force_login(self.puser)
+        self.assertEqual(self.client.get(self.new_url).status_code, 302)
+        r = self.client.get(reverse('bizpartners_portal:project', args=[self.joint.pk]))
+        self.assertContains(r, 'Panel')
+        self.assertNotContains(r, 'handover link')
+
+    def test_whatsapp_number_with_country_code_is_used(self):
+        self.partner.whatsapp = '+966 50 123 4567'
+        link = HandoverLink(joint_project=self.joint)
+        self.joint.partner = self.partner
+        self.assertTrue(link.passcode_whatsapp_url().startswith('https://wa.me/966501234567?'))

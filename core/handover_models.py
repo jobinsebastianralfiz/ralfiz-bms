@@ -5,6 +5,10 @@ and the installation instructions go through a link that needs a separate
 passcode, expires, and can be closed. Secrets are encrypted at rest with the
 same key as the credential vault (core/fields.py). Vault credentials are linked,
 not copied, so there is only ever one stored copy of a password.
+
+A link belongs to a normal project (sent to its client) or to a business-partner
+joint project (sent to the partner). A joint project offers its own logins plus
+those of the BMS project it is linked to.
 """
 import secrets
 import uuid
@@ -13,6 +17,7 @@ from urllib.parse import quote
 
 from django.contrib.auth.models import User
 from django.db import models
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 
@@ -48,20 +53,26 @@ class HandoverLink(models.Model):
     STATUS_CANCELLED = 'cancelled'
     STATUS_CHOICES = [
         (STATUS_ACTIVE, 'Active'),
-        (STATUS_CONFIRMED, 'Received by client'),
+        (STATUS_CONFIRMED, 'Received'),
         (STATUS_CANCELLED, 'Cancelled'),
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     token = models.CharField(max_length=64, unique=True, default=generate_token)
     passcode = EncryptedTextField(default=generate_passcode)
-    project = models.ForeignKey('core.Project', on_delete=models.CASCADE, related_name='handover_links')
+    # Exactly one of these two is set (see the constraint below).
+    project = models.ForeignKey('core.Project', on_delete=models.CASCADE, null=True, blank=True,
+                                related_name='handover_links')
+    joint_project = models.ForeignKey('bizpartners.JointProject', on_delete=models.CASCADE, null=True,
+                                      blank=True, related_name='handover_links')
     title = models.CharField(max_length=200)
 
     repo_url = models.URLField(blank=True)
     instructions = EncryptedTextField(blank=True)
     env_text = EncryptedTextField(blank=True)
     credentials = models.ManyToManyField('core.Credential', blank=True, related_name='handover_links')
+    joint_credentials = models.ManyToManyField('bizpartners.JointCredential', blank=True,
+                                               related_name='handover_links')
 
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=STATUS_ACTIVE)
     expires_at = models.DateTimeField(default=default_handover_expiry)
@@ -77,9 +88,55 @@ class HandoverLink(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+        constraints = [models.CheckConstraint(
+            name='handover_one_project',
+            condition=(models.Q(project__isnull=False, joint_project__isnull=True)
+                       | models.Q(project__isnull=True, joint_project__isnull=False)))]
 
     def __str__(self):
         return f'{self.title} ({self.status_label})'
+
+    # ---- Whose project, and who receives it ----
+    @property
+    def target(self):
+        return self.joint_project if self.joint_project_id else self.project
+
+    @property
+    def project_name(self):
+        return self.joint_project.title if self.joint_project_id else self.project.name
+
+    @property
+    def recipient(self):
+        """The client or the business partner: both have name, email, phone and whatsapp."""
+        return self.joint_project.partner if self.joint_project_id else self.project.client
+
+    @property
+    def project_url(self):
+        if self.joint_project_id:
+            return reverse('bizpartners:project', args=[self.joint_project_id]) + '#access'
+        return reverse('project_detail', args=[self.project_id]) + '#credentials'
+
+    @property
+    def new_url(self):
+        name = 'bizpartners:handover_new' if self.joint_project_id else 'handover_new'
+        return reverse(name, args=[self.joint_project_id or self.project_id])
+
+    def logins(self):
+        """Both kinds of credential in one shape for the public page."""
+        rows = []
+        for c in self.joint_credentials.all():
+            rows.append({'name': c.name, 'kind': c.get_kind_display(), 'host': c.url,
+                         'username': c.username, 'password': c.password,
+                         # The partner already sees these notes in the portal, unless the login is hidden there.
+                         'notes': c.notes if c.shared_with_partner else ''})
+        for c in self.credentials.all():
+            server = f'{c.ip_address or ""}{":" if c.ip_address and c.port else ""}{c.port or ""}'
+            rows.append({'name': c.name, 'kind': c.get_credential_type_display(), 'provider': c.provider,
+                         'host': c.url, 'server': server, 'username': c.username,
+                         'password': c.password, 'ssh_key': c.ssh_key})
+        for row in rows:
+            row['is_web'] = (row['host'] or '').startswith(('http://', 'https://'))
+        return rows
 
     # ---- State ----
     @property
@@ -142,11 +199,11 @@ class HandoverLink(models.Model):
         return request.build_absolute_uri(self.public_path())
 
     def mailto_url(self, request):
-        client = self.project.client
+        client = self.recipient
         if not client.email:
             return ''
         body = (f'Hi {client.name},\n\nThe installation steps and access details for '
-                f'{self.project.name} are on this private page:\n{self.public_url(request)}\n\n'
+                f'{self.project_name} are on this private page:\n{self.public_url(request)}\n\n'
                 'It needs a passcode, which we will send you separately. The page closes on '
                 f'{timezone.localtime(self.expires_at):%d %b %Y}, so please save everything before then.\n\n'
                 'Thank you,\nRalfiz Technologies')
@@ -154,13 +211,20 @@ class HandoverLink(models.Model):
 
     def passcode_whatsapp_url(self):
         """Only the passcode: the link must travel by a different route."""
-        client = self.project.client
+        client = self.recipient
         digits = ''.join(ch for ch in (client.whatsapp or client.phone or '') if ch.isdigit())
         if not digits:
             return ''
-        if len(digits) == 10:
+        if digits.startswith('00'):
+            digits = digits[2:]
+        if self.joint_project_id and client.country.strip().lower() != 'india':
+            # A partner abroad saved without a country code: let WhatsApp ask who
+            # to send to rather than guess and give a stranger the passcode.
+            if digits.startswith('0') or len(digits) <= 10:
+                digits = ''
+        elif len(digits) == 10:
             digits = '91' + digits
-        message = (f'Hi {client.name}, the passcode for your {self.project.name} handover page is '
+        message = (f'Hi {client.name}, the passcode for your {self.project_name} handover page is '
                    f'{self.passcode}. The link is in your email. Please do not forward this message.')
         return f'https://wa.me/{digits}?text={quote(message)}'
 
@@ -176,7 +240,7 @@ class HandoverEvent(models.Model):
         ('wrong', 'Wrong passcode'),
         ('locked', 'Locked after too many wrong passcodes'),
         ('env', '.env file downloaded'),
-        ('confirmed', 'Client confirmed everything is saved'),
+        ('confirmed', 'Confirmed everything is saved'),
         ('cancelled', 'Link cancelled'),
     ]
 

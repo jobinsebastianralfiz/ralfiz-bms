@@ -25,8 +25,8 @@
   <h1 class="doc-title">{{ link.title }}</h1>
   <div class="doc-rule"></div>
   <div class="doc-greeting">
-    <p class="greet-name">Hi {{ client.name }},</p>
-    <p>Here is what you need to install and run {{ project.name }}. Please save it somewhere safe, such as a password manager.</p>
+    <p class="greet-name">Hi {{ link.recipient.name }},</p>
+    <p>Here is what you need to install and run {{ link.project_name }}. Please save it somewhere safe, such as a password manager.</p>
   </div>
   <div class="ho-warn">This page closes on <strong>{{ link.expires_at|date:"d M Y" }}</strong>. It stays open for {{ minutes }} minutes at a time, then asks for the passcode again.{% if link.max_views %} It can be opened {{ link.max_views }} time{{ link.max_views|pluralize }} in total.{% endif %}</div>
 
@@ -65,13 +65,15 @@
     <h2>Logins and keys</h2>
     {% for c in credentials %}
     <div class="ho-item">
-      <h3>{{ c.name }}<small>{{ c.get_credential_type_display }}{% if c.provider %} &middot; {{ c.provider }}{% endif %}</small></h3>
-      {% if c.url %}<div class="ho-row"><span>Link</span><a class="ho-val" href="{{ c.url }}" target="_blank" rel="noopener noreferrer">{{ c.url }}</a></div>{% endif %}
-      {% if c.ip_address %}<div class="ho-row"><span>Server</span><span class="ho-val">{{ c.ip_address }}{% if c.port %}:{{ c.port }}{% endif %}</span></div>{% elif c.port %}<div class="ho-row"><span>Port</span><span class="ho-val">{{ c.port }}</span></div>{% endif %}
+      <h3>{{ c.name }}<small>{{ c.kind }}{% if c.provider %} &middot; {{ c.provider }}{% endif %}</small></h3>
+      {% if c.host %}<div class="ho-row"><span>Link</span>{% if c.is_web %}<a class="ho-val" href="{{ c.host }}" target="_blank" rel="noopener noreferrer">{{ c.host }}</a>{% else %}<span class="ho-val">{{ c.host }}</span>{% endif %}</div>{% endif %}
+      {% if c.server %}<div class="ho-row"><span>Server</span><span class="ho-val">{{ c.server }}</span></div>{% endif %}
       {% if c.username %}<div class="ho-row"><span>Username</span><span class="ho-val" id="u{{ forloop.counter }}">{{ c.username }}</span><button type="button" class="ho-btn" data-copy="u{{ forloop.counter }}" aria-label="Copy username for {{ c.name }}">Copy</button></div>{% endif %}
       {% if c.password %}<div class="ho-row"><span>Password</span><span class="ho-val"><span data-mask="p{{ forloop.counter }}">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</span><span id="p{{ forloop.counter }}" hidden>{{ c.password }}</span></span><button type="button" class="ho-btn" data-show="p{{ forloop.counter }}" aria-expanded="false" aria-label="Show password for {{ c.name }}">Show</button><button type="button" class="ho-btn" data-copy="p{{ forloop.counter }}" aria-label="Copy password for {{ c.name }}">Copy</button></div>{% endif %}
       {% if c.ssh_key %}<div class="ho-row block"><span>SSH key</span><button type="button" class="ho-btn" data-show="k{{ forloop.counter }}" aria-expanded="false" aria-label="Show SSH key for {{ c.name }}">Show</button><button type="button" class="ho-btn" data-copy="k{{ forloop.counter }}" aria-label="Copy SSH key for {{ c.name }}">Copy</button><pre class="ho-val" id="k{{ forloop.counter }}" hidden>
 {{ c.ssh_key }}</pre></div>{% endif %}
+      {% if c.notes %}<div class="ho-row block"><span>Notes</span><button type="button" class="ho-btn" data-show="n{{ forloop.counter }}" aria-expanded="false" aria-label="Show notes for {{ c.name }}">Show</button><button type="button" class="ho-btn" data-copy="n{{ forloop.counter }}" aria-label="Copy notes for {{ c.name }}">Copy</button><pre class="ho-val" id="n{{ forloop.counter }}" hidden>
+{{ c.notes }}</pre></div>{% endif %}
     </div>
     {% endfor %}
   </section>
@@ -83,7 +85,7 @@
   <h3 class="form-heading">Saved everything?</h3>
   <p>Once you confirm, this page closes for good. After that, please change the passwords and keys so that only you have them.</p>
   {% if preview %}
-  <p class="ho-warn">You are viewing this as Ralfiz staff, so the confirm button is only shown to the client.</p>
+  <p class="ho-warn">You are viewing this as Ralfiz staff, so the confirm button is hidden. Only the person you send it to sees it.</p>
   {% else %}
   <form method="post" action="{% url 'handover_confirm' link.token %}" onsubmit="return confirm('Close this page for good? Make sure you have saved everything.')">
     {% csrf_token %}
