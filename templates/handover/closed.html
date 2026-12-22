@@ -1,0 +1,31 @@
+{% extends 'agreements/_doc_base.html' %}
+{% block title %}Page closed - Ralfiz Technologies{% endblock %}
+{% block band_label %}Handover{% endblock %}
+
+{% block body %}
+<div class="status-card">
+  {% if link.status == 'confirmed' %}
+  <div class="status-icon ok">&#10003;</div>
+  <h1>Handover complete</h1>
+  <p>You confirmed that everything is saved, so this page is now closed.</p>
+  <p>For your safety, please change the passwords and keys now that the project is yours.</p>
+  {% elif link.status == 'cancelled' %}
+  <div class="status-icon info">!</div>
+  <h1>This page is no longer active</h1>
+  <p>Please ask us for a new link.</p>
+  {% elif link.is_expired %}
+  <div class="status-icon info">!</div>
+  <h1>This page has expired</h1>
+  <p>Please ask us to open it again.</p>
+  {% elif link.is_locked %}
+  <div class="status-icon stop">!</div>
+  <h1>This page is locked</h1>
+  <p>The wrong passcode was entered too many times. Please ask us for a new passcode.</p>
+  {% else %}
+  <div class="status-icon info">!</div>
+  <h1>This page cannot be opened again</h1>
+  <p>It has been opened the maximum number of times. Please ask us if you still need it.</p>
+  {% endif %}
+  <p style="margin-top:18px;font-size:13px;color:var(--agr-muted);">Call or WhatsApp +91 98956 63498</p>
+</div>
+{% endblock %}

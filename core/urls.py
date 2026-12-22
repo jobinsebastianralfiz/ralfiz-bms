@@ -12,6 +12,7 @@ from . import agreement_web_views
 from . import agreement_wording_views
 from . import client_agreement_views
 from . import signoff_views
+from . import handover_views
 from . import enrolment_web_views
 from . import project_student_web_views
 from . import offer_web_views
@@ -105,6 +106,11 @@ urlpatterns = [
     path('signoffs/<uuid:pk>/', signoff_views.signoff_detail, name='signoff_detail'),
     path('signoffs/<uuid:pk>/cancel/', signoff_views.signoff_cancel, name='signoff_cancel'),
     path('signoffs/<uuid:pk>/pdf/', signoff_views.signoff_staff_pdf, name='signoff_staff_pdf'),
+    path('projects/<uuid:pk>/handover/new/', handover_views.handover_new, name='handover_new'),
+    path('handover-links/<uuid:pk>/', handover_views.handover_detail, name='handover_detail'),
+    path('handover-links/<uuid:pk>/edit/', handover_views.handover_edit, name='handover_edit'),
+    path('handover-links/<uuid:pk>/passcode/', handover_views.handover_passcode, name='handover_passcode'),
+    path('handover-links/<uuid:pk>/cancel/', handover_views.handover_cancel, name='handover_cancel'),
 
     # Credentials
     path('credentials/', views.credential_list, name='credential_list'),

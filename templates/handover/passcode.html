@@ -1,0 +1,22 @@
+{% extends 'agreements/_doc_base.html' %}
+{% block title %}Private handover - Ralfiz Technologies{% endblock %}
+{% block band_label %}Handover{% endblock %}
+
+{% block body %}
+<div class="status-card">
+  <h1>Enter your passcode</h1>
+  <p>This is a private page. We sent you the passcode separately, by WhatsApp or phone.</p>
+  <form method="post" style="max-width: 320px; margin: 24px auto 0; text-align: left;">
+    {% csrf_token %}
+    <div class="field {% if error %}has-error{% endif %}">
+      <label for="passcode">Passcode</label>
+      <input type="text" id="passcode" name="passcode" autocomplete="off" autocapitalize="characters" spellcheck="false"
+             maxlength="20" placeholder="XXXX-XXXX" required autofocus {% if error %}aria-describedby="pass-error"{% endif %}
+             style="font-family: monospace; font-size: 20px; letter-spacing: .12em; text-align: center; text-transform: uppercase;">
+      {% if error %}<div class="field-error" id="pass-error" role="alert">That passcode is not right. {{ left }} {{ left|pluralize:"try,tries" }} left before the page locks.</div>{% endif %}
+    </div>
+    <button type="submit" class="btn-submit">Open the page</button>
+  </form>
+  <p style="margin-top:22px;font-size:13px;color:var(--agr-muted);">No passcode? Call or WhatsApp us on +91 98956 63498.</p>
+</div>
+{% endblock %}

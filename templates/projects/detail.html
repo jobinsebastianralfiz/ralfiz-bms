@@ -463,6 +463,20 @@
       <span>{{ credentials.count }} credential{{ credentials.count|pluralize }} stored</span>
       <a href="{% url 'credential_create' %}?project={{ project.pk }}" class="btn btn-sm btn-primary"><i class="fas fa-plus"></i> Add Credential</a>
     </div>
+    <div class="pj-bar">
+      <span>Send secrets and setup steps to the client</span>
+      <a href="{% url 'handover_new' project.pk %}" class="btn btn-sm btn-outline-primary"><i class="fas fa-user-lock"></i> Create handover link</a>
+    </div>
+    {% for hl in project.handover_links.all %}
+    <div class="pj-row">
+      <span class="pj-row__icon"><i class="fas fa-user-lock"></i></span>
+      <div class="pj-row__main">
+        <a href="{% url 'handover_detail' hl.pk %}" class="pj-row__title">{{ hl.title }}</a>
+        <span class="pj-row__sub">Handover link &middot; closes {{ hl.expires_at|date:"d M Y" }}</span>
+      </div>
+      <span class="badge" style="{{ hl.status_css }}">{{ hl.status_label }}</span>
+    </div>
+    {% endfor %}
     {% for cred in credentials %}
     <div class="pj-row">
       <span class="pj-row__icon"><i class="fas fa-globe"></i></span>

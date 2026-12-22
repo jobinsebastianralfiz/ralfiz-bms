@@ -10,7 +10,7 @@ from django.urls import re_path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, SpectacularRedocView
 
 from academy.public_views import robots as academy_robots
-from core import quote_link_views
+from core import handover_views, quote_link_views
 from connector.files import pdf_download as connector_pdf_download
 from connector.mcp import MCPView
 from employees.views import CertificateVerifyView, certificate_public_pdf
@@ -42,6 +42,9 @@ urlpatterns = [
     path('quote/<str:token>/pdf/', quote_link_views.quote_public_pdf, name='quote_public_pdf'),
     path('quote/<str:token>/', quote_link_views.quote_public, name='quote_public'),
     path('signoff/', include('core.signoff_urls')),
+    path('handover/<str:token>/env/', handover_views.handover_env, name='handover_env'),
+    path('handover/<str:token>/confirm/', handover_views.handover_confirm, name='handover_confirm'),
+    path('handover/<str:token>/', handover_views.handover_public, name='handover_public'),
     path('enrol/', include('employees.enrolment_urls')),
     path('offer/', include('employees.offer_urls')),
     path('resign/', include('employees.resignation_urls')),

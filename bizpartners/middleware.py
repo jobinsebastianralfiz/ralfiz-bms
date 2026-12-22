@@ -8,6 +8,7 @@ OPEN_PREFIXES = (
     '/partner/', '/static/', '/media/', '/logout/', '/favicon', '/robots.txt',
     '/wish/', '/w/',  # season greeting links
     '/card/',  # our public business card, shared from the partner dashboard
+    '/handover/',  # private project handover links
     '/privacy/', '/terms/', '/.well-known/',
 )
 

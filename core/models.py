@@ -2379,3 +2379,4 @@ class DailyTask(models.Model):
 from .client_agreement_models import ClientAgreement  # noqa: E402,F401
 from .signoff_models import ProjectSignoff  # noqa: E402,F401
 from .quote_link_models import QuoteLink  # noqa: E402,F401
+from .handover_models import HandoverEvent, HandoverLink  # noqa: E402,F401

@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+{% block title %}Handover link - {{ project.name }} - Ralfiz BMS{% endblock %}
+
+{% block breadcrumb %}
+<a href="{% url 'project_list' %}" class="breadcrumb-item">Projects</a>
+<span class="breadcrumb-separator">/</span>
+<a href="{% url 'project_detail' project.pk %}" class="breadcrumb-item">{{ project.name }}</a>
+<span class="breadcrumb-separator">/</span>
+<span class="breadcrumb-item active">Handover link</span>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{% if link %}Edit handover link{% else %}Create handover link{% endif %}</h1>
+    <p class="page-subtitle mb-0">{{ project.name }} &middot; {{ project.client.name }}</p>
+  </div>
+</div>
+
+<form method="post" autocomplete="off">
+  {% csrf_token %}
+  {% if form.errors %}
+  <div class="alert alert-danger mb-4">
+    {% for e in form.non_field_errors %}{{ e }}{% empty %}Please fix the highlighted fields.{% endfor %}
+  </div>
+  {% endif %}
+  <div class="row">
+    <div class="col-8 col-md-12" style="padding: 0.75rem;">
+      <div class="card mb-4">
+        <div class="card-header"><h3 class="card-title"><i class="fas fa-list-ol"></i> What the client gets</h3></div>
+        <div class="card-body">
+          <div class="form-group mb-4">
+            <label class="form-label" for="title">Title <span class="required">*</span></label>
+            <input type="text" class="form-control" id="title" name="title" maxlength="200" value="{{ form.title.value|default_if_none:'' }}" required>
+            {% for e in form.title.errors %}<div class="text-danger text-sm">{{ e }}</div>{% endfor %}
+          </div>
+          <div class="form-group mb-4">
+            <label class="form-label" for="repo_url">GitHub repository</label>
+            <input type="url" class="form-control" id="repo_url" name="repo_url" value="{{ form.repo_url.value|default_if_none:'' }}" placeholder="https://github.com/...">
+            {% for e in form.repo_url.errors %}<div class="text-danger text-sm">{{ e }}</div>{% endfor %}
+          </div>
+          <div class="form-group mb-4">
+            <label class="form-label" for="instructions">Installation steps</label>
+            <textarea class="form-control" id="instructions" name="instructions" rows="10" placeholder="1. Clone the repository&#10;2. Save the .env file in the project folder&#10;3. ...">{{ form.instructions.value|default_if_none:'' }}</textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="env_text">.env contents</label>
+            <textarea class="form-control" id="env_text" name="env_text" rows="10" spellcheck="false" style="font-family: monospace;" placeholder="SECRET_KEY=...&#10;DATABASE_URL=...">
+{{ form.env_text.value|default_if_none:'' }}</textarea>
+            <div class="text-muted text-sm mt-1">Stored encrypted. The client can copy it or download it as a file.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-4 col-md-12" style="padding: 0.75rem;">
+      <div class="card mb-4">
+        <div class="card-header"><h3 class="card-title"><i class="fas fa-key"></i> Credentials to include</h3></div>
+        <div class="card-body">
+          {% for cred, ticked in credentials %}
+          <label style="display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; cursor: pointer;">
+            <input type="checkbox" name="credentials" value="{{ cred.pk }}" {% if ticked %}checked{% endif %} style="margin-top: 4px;">
+            <span>{{ cred.name }}<span class="text-muted text-sm" style="display: block;">{{ cred.get_credential_type_display }}{% if cred.is_temporary %} &middot; Temporary dev login{% endif %}</span></span>
+          </label>
+          {% empty %}
+          <p class="text-muted mb-0">No credentials are saved for this project. <a href="{% url 'credential_create' %}?project={{ project.pk }}">Add one</a></p>
+          {% endfor %}
+          {% for e in form.credentials.errors %}<div class="text-danger text-sm">{{ e }}</div>{% endfor %}
+          {% if credentials %}<div class="text-muted text-sm mt-2">The client sees the username, password, SSH key and link. The credential's own notes stay private.</div>{% endif %}
+        </div>
+      </div>
+      <div class="card mb-4">
+        <div class="card-header"><h3 class="card-title"><i class="fas fa-clock"></i> When it closes</h3></div>
+        <div class="card-body">
+          <div class="form-group mb-4">
+            <label class="form-label" for="expires_on">Closes at the end of <span class="required">*</span></label>
+            <input type="date" class="form-control" id="expires_on" name="expires_on" value="{{ form.expires_on.value|date:'Y-m-d'|default:form.expires_on.value }}" required>
+            {% for e in form.expires_on.errors %}<div class="text-danger text-sm">{{ e }}</div>{% endfor %}
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="max_views">How many times it can be opened</label>
+            <input type="number" min="1" class="form-control" id="max_views" name="max_views" value="{{ form.max_views.value|default_if_none:'' }}" placeholder="No limit">
+            {% for e in form.max_views.errors %}<div class="text-danger text-sm">{{ e }}</div>{% endfor %}
+          </div>
+        </div>
+      </div>
+      <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary"><i class="fas fa-user-lock"></i> {% if link %}Save{% else %}Create link{% endif %}</button>
+        <a href="{% if link %}{% url 'handover_detail' link.pk %}{% else %}{% url 'project_detail' project.pk %}{% endif %}" class="btn btn-ghost">Back</a>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}
