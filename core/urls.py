@@ -465,6 +465,7 @@ urlpatterns = [
     path('hr/agreements/<uuid:pk>/', agreement_web_views.agreement_detail, name='agreement_detail'),
     path('hr/agreements/<uuid:pk>/pdf/', agreement_web_views.agreement_pdf, name='agreement_pdf'),
     path('hr/agreements/<uuid:pk>/due-day/', agreement_web_views.agreement_due_day, name='agreement_due_day'),
+    path('hr/agreements/<uuid:pk>/new-password/', agreement_web_views.agreement_new_password, name='agreement_new_password'),
     path('hr/agreements/<uuid:pk>/cancel/', agreement_web_views.agreement_cancel, name='agreement_cancel'),
     path('hr/agreements/<uuid:pk>/resend/', agreement_web_views.agreement_resend, name='agreement_resend'),
 

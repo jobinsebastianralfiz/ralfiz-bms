@@ -642,8 +642,11 @@ class AgreementRequest(models.Model):
         """Only people who accepted and chose to continue get a welcome."""
         return self.status == self.STATUS_ACCEPTED and self.decision == 'continue'
 
-    def welcome_message(self, request=None):
-        """Warm WhatsApp welcome for someone who has signed. Uses *bold* / _italic_."""
+    def welcome_message(self, request=None, password=''):
+        """Warm WhatsApp welcome for someone who has signed. Uses *bold* / _italic_.
+
+        Passwords are stored hashed, so `password` is only known when HR has just
+        made a new one (agreement_new_password); otherwise only the username goes in."""
         emp = self.employee
         name = (self.full_name or emp.full_name or '').strip()
         first = name.split()[0] if name else 'there'
@@ -675,8 +678,14 @@ class AgreementRequest(models.Model):
             promise = ("Your talent and energy will help us build great things for our clients, "
                        "and we will be right here to support your growth every step of the way.")
 
+        login_line = f"👤 *Username:* {emp.user.username}\n"
+        if password:
+            login_line += f"🔑 *Password:* {password}\n_Please change it from Profile after you sign in._\n"
+        else:
+            login_line += "🔑 *Password:* the one we gave you. Can't find it? Just ask us.\n"
+
         fee_line = ''
-        if self.needs_payment:
+        if self.needs_payment and not self.fee_already_paid:
             amount = f'{self.snapshot_fee:.2f}'.rstrip('0').rstrip('.')
             what = 'project guidance fee' if self.is_project_guidance else 'internship fee'
             from .offer_models import _rupees
@@ -714,6 +723,7 @@ class AgreementRequest(models.Model):
             f"📄 *Your signed copy:* {link(f'/agreement/{self.token}/copy/')}\n"
             f"{fee_line}"
             f"📱 *Staff portal:* {link('/staff/')}\n"
+            f"{login_line}"
             f"{portal_note}"
             "*A few things to get you started:*\n"
             f"{steps}"
@@ -729,6 +739,25 @@ class AgreementRequest(models.Model):
         return (self.status == self.STATUS_ACCEPTED and self.decision == 'continue'
                 and self.snapshot_money_mode == MONEY_FEE
                 and bool(self.snapshot_fee) and self.snapshot_fee > 0)
+
+    @property
+    def fee_already_paid(self):
+        """Nothing to ask for: the fee is paid or waived, or a payment screenshot
+        is waiting for HR to verify it."""
+        from decimal import Decimal
+
+        from .fee_models import fee_schedule
+        if not self.needs_payment:
+            return False
+        if self.employee.fee_proofs.filter(status='pending').exists():
+            return True
+        # Paid once under this agreement is enough: a welcome opened next month
+        # should not start asking again.
+        mine = [p for p in self.employee.fee_payments.all() if p.agreement_id == self.pk]
+        if any(p.is_waived for p in mine) or sum((p.amount for p in mine), Decimal('0')) >= self.snapshot_fee:
+            return True
+        schedule = fee_schedule(self.employee)
+        return bool(schedule and schedule['rows'] and not schedule['outstanding'])
 
     def payment_account(self):
         """Intern fees go to the no-GST account; payment_details() falls back
@@ -799,11 +828,11 @@ class AgreementRequest(models.Model):
         )
         return f'https://wa.me/{digits}?text={quote(message)}'
 
-    def welcome_whatsapp_url(self, request=None):
+    def welcome_whatsapp_url(self, request=None, password=''):
         if not self.can_welcome:
             return ''
         digits = self.employee.whatsapp_number
-        return (f"https://wa.me/{digits}?text={quote(self.welcome_message(request))}"
+        return (f"https://wa.me/{digits}?text={quote(self.welcome_message(request, password))}"
                 if digits else '')
 
     # ---- Transitions ----

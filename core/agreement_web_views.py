@@ -1,4 +1,5 @@
 """HR screens for agreement e-signing: select people, generate links, track responses."""
+import secrets
 import uuid
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
@@ -10,10 +11,13 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from employees.agreement_models import MONEY_FEE, MONEY_MODE_CHOICES, clean_due_day
 from employees.models import AgreementRequest, AgreementTemplate, Employee
+
+from .enrolment_web_views import PASSWORD_ALPHABET, can_manage_enrolments, enrolment_admin
 
 
 def _posted_money(request, employee, template):
@@ -193,18 +197,51 @@ def agreement_batch(request, batch):
     })
 
 
+def _can_reset_login(agreement):
+    """Only a plain intern/employee login. Anyone who can open the business side
+    (owner, partner, admin, team member) changes their own password."""
+    emp = agreement.employee
+    user = emp.user
+    return (agreement.can_welcome and emp.status == 'active' and user.is_active
+            and emp.role not in ('owner', 'partner')
+            and not (user.is_staff or user.is_superuser or hasattr(user, 'team_profile')))
+
+
+@enrolment_admin
+@require_POST
+def agreement_new_password(request, pk):
+    """Make a new staff-portal password so the welcome message can carry it."""
+    agreement = get_object_or_404(AgreementRequest.objects.select_related('employee__user'), pk=pk)
+    if not _can_reset_login(agreement):
+        messages.error(request, 'A new password cannot be made for this login from here.')
+    else:
+        user = agreement.employee.user
+        password = ''.join(secrets.choice(PASSWORD_ALPHABET) for _ in range(10))
+        user.set_password(password)
+        user.save(update_fields=['password'])
+        # Shown once on the next page load, then gone, like the enrolment login.
+        request.session[f'welcome_login_{agreement.pk}'] = password
+        messages.success(request, f'New password made for {agreement.employee.full_name}. '
+                                  'Send the welcome message now: the password is shown only once.')
+    return redirect(reverse('agreement_detail', args=[pk]) + '#welcome')
+
+
 @login_required
+@never_cache
 def agreement_detail(request, pk):
     agreement = get_object_or_404(
         AgreementRequest.objects.select_related('employee__user', 'template', 'sent_by'), pk=pk
     )
+    password = request.session.pop(f'welcome_login_{agreement.pk}', '') if agreement.can_welcome else ''
     return render(request, 'hr/agreement_detail.html', {
+        'welcome_password': password,
+        'can_reset_login': can_manage_enrolments(request.user) and _can_reset_login(agreement),
         'agreement': agreement,
         'doc': agreement.snapshot_json or {},
         'url': agreement.public_url(request),
         'whatsapp': agreement.whatsapp_url(request),
-        'welcome_text': agreement.welcome_message(request) if agreement.can_welcome else '',
-        'welcome_whatsapp': agreement.welcome_whatsapp_url(request),
+        'welcome_text': agreement.welcome_message(request, password) if agreement.can_welcome else '',
+        'welcome_whatsapp': agreement.welcome_whatsapp_url(request, password),
         'payment_whatsapp': agreement.payment_whatsapp_url(request),
         'payment_url': request.build_absolute_uri(agreement.payment_path()) if agreement.needs_payment else '',
         'payment_account': agreement.payment_account() if agreement.needs_payment else None,

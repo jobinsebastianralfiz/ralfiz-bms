@@ -92,3 +92,36 @@ class AgreementPaymentTests(TestCase):
         page = self.client.get(f'/hr/agreements/{agreement.pk}/')
         self.assertContains(page, 'Send payment QR')
         self.assertContains(page, 'wa.me/919876543210')
+
+    def test_paid_waived_or_uploaded_fee_is_not_asked_for_again(self):
+        from employees.fee_models import FeePaymentProof, InternFeePayment, month_start
+        agreement = self.make()
+        today = timezone.localdate()
+
+        def asks():
+            return agreement.payment_path() in AgreementRequest.objects.get(pk=agreement.pk).welcome_message()
+
+        def pay(**kw):
+            return InternFeePayment.objects.create(employee=self.emp, month=month_start(today), **kw)
+
+        self.assertTrue(asks())
+        part = pay(agreement=agreement, amount=Decimal('100'))
+        self.assertTrue(asks())
+        part.delete()
+        for kw in ({'agreement': agreement, 'amount': Decimal('750')}, {'amount': Decimal('750')},
+                   {'agreement': agreement, 'method': 'waived'}):
+            payment = pay(**kw)
+            self.assertFalse(asks(), kw)
+            payment.delete()
+        proof = FeePaymentProof.objects.create(employee=self.emp, month=month_start(today), amount=Decimal('750'),
+                                               screenshot='x.png')
+        self.assertFalse(asks())
+        proof.status = 'rejected'
+        proof.save()
+        self.assertTrue(asks())
+
+        pay(agreement=agreement, amount=Decimal('750'))
+        self.client.force_login(self.hr)
+        page = self.client.get(f'/hr/agreements/{agreement.pk}/')
+        self.assertContains(page, 'Already paid, so the welcome message')
+        self.assertNotContains(page, 'Send payment QR')

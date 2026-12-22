@@ -141,9 +141,9 @@
           {% endwith %}
           <div>
             <p class="mb-1"><strong>&#8377;{{ agreement.snapshot_fee|floatformat:"-2" }}</strong> per month to <strong>{{ payment_account.upi|default:"-" }}</strong></p>
-            <p class="text-sm text-muted mb-2">Note on the payment: {{ agreement.payment_note }}. The welcome message below includes this link too.</p>
+            <p class="text-sm text-muted mb-2">{% if agreement.fee_already_paid %}<i class="fas fa-check-circle text-success"></i> Already paid, so the welcome message below does not ask for it.{% else %}Note on the payment: {{ agreement.payment_note }}. The welcome message below includes this link too. Already paid? <a href="{% url 'fee_overview' %}">Record the payment</a> and it is left out.{% endif %}</p>
             <div class="d-flex gap-2" style="flex-wrap: wrap;">
-              {% if payment_whatsapp %}<a href="{{ payment_whatsapp }}" target="_blank" rel="noopener" class="btn btn-sm btn-primary" style="background:#25D366;border-color:#25D366;"><i class="fab fa-whatsapp"></i> Send payment QR</a>{% endif %}
+              {% if payment_whatsapp and not agreement.fee_already_paid %}<a href="{{ payment_whatsapp }}" target="_blank" rel="noopener" class="btn btn-sm btn-primary" style="background:#25D366;border-color:#25D366;"><i class="fab fa-whatsapp"></i> Send payment QR</a>{% endif %}
               <a href="{{ payment_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-ghost"><i class="fas fa-external-link-alt"></i> Open payment page</a>
             </div>
           </div>
@@ -169,8 +169,18 @@
         {% if not welcome_whatsapp %}
         <p class="text-sm text-muted mb-2">No phone number on file for {{ agreement.employee.full_name }} &mdash; copy the message and send it yourself.</p>
         {% endif %}
+        {% if welcome_password %}
+        <p class="text-sm mb-3" style="padding:10px 12px;border-radius:8px;background:var(--warning-bg);"><strong>Send this now.</strong> The new password is in the message below and disappears when you leave or refresh this page.</p>
+        {% elif can_reset_login %}
+        <form method="post" action="{% url 'agreement_new_password' agreement.pk %}" class="d-flex gap-2 mb-3" style="flex-wrap:wrap;align-items:center;"
+              onsubmit="return confirm('Make a new password? The one they use now will stop working and they will be signed out.')">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-key"></i> Add a new password</button>
+          <span class="text-sm text-muted">Saved passwords cannot be read back, so this makes a new one and puts it in the message.</span>
+        </form>
+        {% endif %}
         <div style="background:#efeae2;border-radius:12px;padding:16px;">
-          <div id="welcome-text" style="background:#d9fdd3;color:#111b21;border-radius:10px 10px 10px 2px;padding:10px 14px;max-width:520px;white-space:pre-wrap;font-size:14px;line-height:1.45;box-shadow:0 1px 1px rgba(0,0,0,.08);">{{ welcome_text }}</div>
+          <div id="welcome-text" style="background:#d9fdd3;color:#111b21;border-radius:10px 10px 10px 2px;padding:10px 14px;max-width:520px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.45;box-shadow:0 1px 1px rgba(0,0,0,.08);">{{ welcome_text }}</div>
         </div>
       </div>
     </div>

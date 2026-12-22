@@ -1039,6 +1039,43 @@ class WelcomeMessageTests(AgreementTestBase):
         self.assertContains(r, 'http://testserver/staff/')
         self.assertContains(self.client.get('/hr/agreements/'), '#welcome')
 
+    def test_username_always_and_new_password_shown_once(self):
+        a = self._signed()
+        user = a.employee.user
+        user.set_password('old-pass-1')
+        user.save()
+        page = f'/hr/agreements/{a.pk}/'
+        self.assertContains(self.client.get(page), f'*Username:* {user.username}')
+        self.assertEqual(self.client.get(f'{page}new-password/').status_code, 405)
+        self.client.post(f'{page}new-password/')
+        password = self.client.session[f'welcome_login_{a.pk}']
+        user.refresh_from_db()
+        self.assertTrue(user.check_password(password))
+        self.assertFalse(user.check_password('old-pass-1'))
+        r = self.client.get(page)
+        self.assertContains(r, f'*Password:* {password}')
+        self.assertIn('no-store', r['Cache-Control'])
+        self.assertIn(password, r.context['welcome_whatsapp'])
+        self.assertNotContains(self.client.get(page), password)
+
+    def test_new_password_refused_for_admins_and_by_interns(self):
+        a = self._signed()
+        user = a.employee.user
+        user.set_password('old-pass-1')
+        user.is_staff = True
+        user.save()
+        url = f'/hr/agreements/{a.pk}/new-password/'
+        self.client.post(url)
+        user.refresh_from_db()
+        self.assertTrue(user.check_password('old-pass-1'))
+        self.assertNotContains(self.client.get(f'/hr/agreements/{a.pk}/'), 'Add a new password')
+        user.is_staff = False
+        user.save()
+        self.client.force_login(user)
+        self.assertIn(self.client.post(url).status_code, (302, 403))
+        user.refresh_from_db()
+        self.assertTrue(user.check_password('old-pass-1'))
+
     def test_declined_gets_no_welcome(self):
         a = self._make_request()
         self.client.post(f'/agreement/{a.token}/', {
