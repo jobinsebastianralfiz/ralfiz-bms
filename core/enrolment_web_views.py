@@ -1,7 +1,6 @@
 """HR screens for internship enrolment: send a student their personal link,
 review what they submitted, and approve them into an intern login."""
 import mimetypes
-import secrets
 from datetime import date
 from functools import wraps
 from pathlib import Path
@@ -12,16 +11,16 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from employees.enrolment_models import (WORK_MODE_CHOICES, EnrolmentSettings, InternEnrolment,
                                         default_enrolment_expiry)
+from employees.first_password import PASSWORD_ALPHABET, new_first_password, set_must_change  # noqa: F401
 from employees.models import Employee
 
 DOCUMENT_FIELDS = ('photo', 'id_proof', 'resume', 'college_letter')
-#: No 0/O, 1/l/I: the password is read off a phone and typed by hand.
-PASSWORD_ALPHABET = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 
 def can_manage_enrolments(user):
@@ -148,7 +147,8 @@ def _login_whatsapp(request, enrolment, login):
         'at Ralfiz Technologies is confirmed. '
         f'Sign in to the staff portal here:\n{request.build_absolute_uri("/staff/")}\n\n'
         f'{joins}Username: {login["username"]}\nPassword: {login["password"]}\n\n'
-        'Please change your password after you sign in.'
+        + ('You will choose your own password the first time you sign in.' if emp and emp.must_change_password
+           else 'Please change your password after you sign in.')
     )
     return f'https://wa.me/{digits}?text={quote(message)}'
 
@@ -175,7 +175,9 @@ def enrolment_approve(request, pk):
     if password and len(password) < 6:
         messages.error(request, 'The password must be at least 6 characters.')
         return redirect('enrolment_detail', pk=pk)
-    password = password or ''.join(secrets.choice(PASSWORD_ALPHABET) for _ in range(10))
+    first, is_common = new_first_password()
+    password = password or first
+    is_common = is_common and password == first
     try:
         employee = enrolment.approve(request.user, username=username, password=password,
                                      joining_date=joining_date, department=department,
@@ -184,6 +186,7 @@ def enrolment_approve(request, pk):
         messages.error(request, str(exc))
         return redirect('enrolment_detail', pk=pk)
 
+    set_must_change(employee, is_common)
     # Shown once on the next page load, then gone -- like the employee form's message.
     request.session[f'enrolment_login_{enrolment.pk}'] = {'username': username, 'password': password}
     what = 'project student' if enrolment.is_project else 'intern'
@@ -254,6 +257,18 @@ def enrolment_settings(request):
     """What the student form offers: work modes, internship areas, durations."""
     settings = EnrolmentSettings.get()
     departments = dict(Employee.DEPARTMENT_CHOICES)
+
+    if request.method == 'POST' and request.POST.get('action') == 'common_password':
+        value = (request.POST.get('common_password') or '').strip()
+        if value and (len(value) < 8 or any(ch.isspace() or ch in '*_~`' for ch in value)):
+            messages.error(request, 'Use at least 8 characters, with no spaces and none of * _ ~ ` '
+                                    '(WhatsApp hides those).')
+        else:
+            settings.common_password = value
+            settings.save(update_fields=['common_password', 'updated_at'])
+            messages.success(request, 'Common password saved. New logins will use it.' if value else
+                             'Common password removed. New logins get a random password again.')
+        return redirect(reverse('enrolment_settings') + '#common-password')
 
     if request.method == 'POST':
         work_modes = [k for k, _ in WORK_MODE_CHOICES if request.POST.get(f'work_mode_{k}')]

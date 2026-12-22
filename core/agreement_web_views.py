@@ -1,5 +1,4 @@
 """HR screens for agreement e-signing: select people, generate links, track responses."""
-import secrets
 import uuid
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
@@ -17,7 +16,9 @@ from django.views.decorators.http import require_POST
 from employees.agreement_models import MONEY_FEE, MONEY_MODE_CHOICES, clean_due_day
 from employees.models import AgreementRequest, AgreementTemplate, Employee
 
-from .enrolment_web_views import PASSWORD_ALPHABET, can_manage_enrolments, enrolment_admin
+from employees.first_password import common_password, new_first_password, set_must_change
+
+from .enrolment_web_views import can_manage_enrolments, enrolment_admin
 
 
 def _posted_money(request, employee, template):
@@ -216,13 +217,18 @@ def agreement_new_password(request, pk):
         messages.error(request, 'A new password cannot be made for this login from here.')
     else:
         user = agreement.employee.user
-        password = ''.join(secrets.choice(PASSWORD_ALPHABET) for _ in range(10))
+        password, is_common = new_first_password()
         user.set_password(password)
         user.save(update_fields=['password'])
-        # Shown once on the next page load, then gone, like the enrolment login.
-        request.session[f'welcome_login_{agreement.pk}'] = password
-        messages.success(request, f'New password made for {agreement.employee.full_name}. '
-                                  'Send the welcome message now: the password is shown only once.')
+        set_must_change(agreement.employee, is_common)
+        name = agreement.employee.full_name
+        if is_common:
+            messages.success(request, f'{name} now has the common password, and must choose their own at the first sign-in.')
+        else:
+            # Shown once on the next page load, then gone, like the enrolment login.
+            request.session[f'welcome_login_{agreement.pk}'] = password
+            messages.success(request, f'New password made for {name}. '
+                                      'Send the welcome message now: the password is shown only once.')
     return redirect(reverse('agreement_detail', args=[pk]) + '#welcome')
 
 
@@ -233,9 +239,23 @@ def agreement_detail(request, pk):
         AgreementRequest.objects.select_related('employee__user', 'template', 'sent_by'), pk=pk
     )
     password = request.session.pop(f'welcome_login_{agreement.pk}', '') if agreement.can_welcome else ''
+    can_reset = can_manage_enrolments(request.user) and _can_reset_login(agreement)
+    common = common_password() if can_reset else ''
+    # The common password can go in every time, for as long as it still opens this login.
+    uses_common = bool(not password and common and agreement.employee.must_change_password
+                       and agreement.employee.user.check_password(common))
+    if uses_common:
+        password = common
+    # Both versions go to the page, so the tick box never reloads it (a one-time password would be lost).
+    welcome_versions = {
+        key: {'text': agreement.welcome_message(request, password, steps),
+              'whatsapp': agreement.welcome_whatsapp_url(request, password, steps)}
+        for key, steps in (('with_steps', True), ('without_steps', False))
+    } if agreement.can_welcome else {}
     return render(request, 'hr/agreement_detail.html', {
-        'welcome_password': password,
-        'can_reset_login': can_manage_enrolments(request.user) and _can_reset_login(agreement),
+        'welcome_versions': welcome_versions, 'welcome_steps': not agreement.employee.is_booked,
+        'welcome_password': password, 'uses_common': uses_common, 'has_common': bool(common),
+        'can_reset_login': can_reset,
         'agreement': agreement,
         'doc': agreement.snapshot_json or {},
         'url': agreement.public_url(request),

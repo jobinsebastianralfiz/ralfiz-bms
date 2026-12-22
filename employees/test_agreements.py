@@ -1039,6 +1039,24 @@ class WelcomeMessageTests(AgreementTestBase):
         self.assertContains(r, 'http://testserver/staff/')
         self.assertContains(self.client.get('/hr/agreements/'), '#welcome')
 
+    def test_getting_started_steps_left_out_until_they_join(self):
+        a = self._signed()
+        heading = 'A few things to get you started:'
+        self.assertIn(heading, a.welcome_message())
+        emp = a.employee
+        emp.joining_date = timezone.localdate() + timedelta(days=90)
+        emp.save()
+        self.assertNotIn(heading, a.welcome_message())
+        self.assertIn('Warm regards', a.welcome_message())
+        self.assertIn(heading, a.welcome_message(steps=True))
+        r = self.client.get(f'/hr/agreements/{a.pk}/')
+        self.assertFalse(r.context['welcome_steps'])
+        self.assertNotIn(heading, r.context['welcome_text'])
+        versions = r.context['welcome_versions']
+        self.assertIn(heading, versions['with_steps']['text'])
+        self.assertNotIn(heading, versions['without_steps']['text'])
+        self.assertNotEqual(versions['with_steps']['whatsapp'], versions['without_steps']['whatsapp'])
+
     def test_username_always_and_new_password_shown_once(self):
         a = self._signed()
         user = a.employee.user

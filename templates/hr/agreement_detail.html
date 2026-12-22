@@ -159,7 +159,7 @@
         <div class="d-flex gap-2">
           <button type="button" class="btn btn-sm btn-ghost" id="btn-copy-welcome"><i class="fas fa-copy"></i> Copy</button>
           {% if welcome_whatsapp %}
-          <a href="{{ welcome_whatsapp }}" target="_blank" rel="noopener" class="btn btn-sm btn-primary" style="background:#25D366;border-color:#25D366;">
+          <a href="{{ welcome_whatsapp }}" id="welcome-whatsapp" target="_blank" rel="noopener" class="btn btn-sm btn-primary" style="background:#25D366;border-color:#25D366;">
             <i class="fab fa-whatsapp"></i> Send on WhatsApp
           </a>
           {% endif %}
@@ -169,16 +169,24 @@
         {% if not welcome_whatsapp %}
         <p class="text-sm text-muted mb-2">No phone number on file for {{ agreement.employee.full_name }} &mdash; copy the message and send it yourself.</p>
         {% endif %}
-        {% if welcome_password %}
+        {% if uses_common %}
+        <p class="text-sm mb-3" style="padding:10px 12px;border-radius:8px;background:var(--info-bg);">The message has the common password. They must choose their own the first time they sign in, and then it is no longer shown here.</p>
+        {% elif welcome_password %}
         <p class="text-sm mb-3" style="padding:10px 12px;border-radius:8px;background:var(--warning-bg);"><strong>Send this now.</strong> The new password is in the message below and disappears when you leave or refresh this page.</p>
         {% elif can_reset_login %}
         <form method="post" action="{% url 'agreement_new_password' agreement.pk %}" class="d-flex gap-2 mb-3" style="flex-wrap:wrap;align-items:center;"
-              onsubmit="return confirm('Make a new password? The one they use now will stop working and they will be signed out.')">
+              onsubmit="return confirm('{% if has_common %}Give them the common password?{% else %}Make a new password?{% endif %} The one they use now will stop working and they will be signed out.')">
           {% csrf_token %}
-          <button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-key"></i> Add a new password</button>
-          <span class="text-sm text-muted">Saved passwords cannot be read back, so this makes a new one and puts it in the message.</span>
+          <button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-key"></i> {% if has_common %}Add the common password{% else %}Add a new password{% endif %}</button>
+          <span class="text-sm text-muted">{% if has_common %}Not needed if they can already sign in: it replaces their password.{% else %}Saved passwords cannot be read back, so this makes a new one and puts it in the message. <a href="{% url 'enrolment_settings' %}#common-password">Set one common password</a> instead.{% endif %}</span>
         </form>
         {% endif %}
+        <label class="d-flex gap-2 mb-3" style="align-items:flex-start;cursor:pointer;">
+          <input type="checkbox" id="welcome-steps" autocomplete="off" style="width:18px;height:18px;flex:none;margin-top:2px;"{% if welcome_steps %} checked{% endif %}>
+          <span>Include &ldquo;A few things to get you started&rdquo;
+            <span class="text-sm text-muted" style="display:block;">{% if welcome_steps %}Untick it if they are not starting yet.{% else %}Left out because they join on {{ agreement.employee.joined_on|date:"j F Y" }}.{% endif %}</span></span>
+        </label>
+        {{ welcome_versions|json_script:"welcome-versions" }}
         <div style="background:#efeae2;border-radius:12px;padding:16px;">
           <div id="welcome-text" style="background:#d9fdd3;color:#111b21;border-radius:10px 10px 10px 2px;padding:10px 14px;max-width:520px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.45;box-shadow:0 1px 1px rgba(0,0,0,.08);">{{ welcome_text }}</div>
         </div>
@@ -260,6 +268,16 @@ if (copyBtn) {
     } else {
       try { document.execCommand('copy'); done(); } catch (e) { /* user can copy manually */ }
     }
+  });
+}
+var stepsBox = document.getElementById('welcome-steps');
+if (stepsBox) {
+  var versions = JSON.parse(document.getElementById('welcome-versions').textContent);
+  stepsBox.addEventListener('change', function () {
+    var v = stepsBox.checked ? versions.with_steps : versions.without_steps;
+    document.getElementById('welcome-text').textContent = v.text;
+    var wa = document.getElementById('welcome-whatsapp');
+    if (wa) wa.href = v.whatsapp;
   });
 }
 var welcomeBtn = document.getElementById('btn-copy-welcome');

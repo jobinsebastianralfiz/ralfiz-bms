@@ -74,6 +74,7 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'academy.middleware.StudentConfinementMiddleware',
+    'employees.first_password.FirstPasswordMiddleware',
     'employees.middleware.StaffConfinementMiddleware',
     'social.middleware.SocialConfinementMiddleware',
     'client_portal.middleware.ClientConfinementMiddleware',

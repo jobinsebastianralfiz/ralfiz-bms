@@ -67,4 +67,21 @@
 
   <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Save options</button>
 </form>
+
+<form method="post" style="max-width: 760px; margin-top: 2rem;" id="common-password" autocomplete="off">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="common_password">
+  <div class="card mb-4">
+    <div class="card-header"><h3 class="card-title"><i class="fas fa-key"></i> Common first password</h3></div>
+    <div class="card-body">
+      <p class="text-sm text-muted">Given to new interns and included in their welcome message. It only works for the first sign-in to the staff portal, where they must choose their own. Do not use a password you use anywhere else.</p>
+      <div class="d-flex gap-2" style="flex-wrap: wrap;">
+        <input type="text" class="form-control" name="common_password" value="{{ settings.common_password }}" maxlength="60" autocomplete="off" spellcheck="false"
+               placeholder="Blank = a random password each time" aria-label="Common first password" style="flex: 1; min-width: 220px;">
+        <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Save password</button>
+      </div>
+      <p class="text-sm text-muted mt-2 mb-0">Changing it here does not change anyone's login. People who have not signed in yet keep the old one until you add it again from their agreement page.</p>
+    </div>
+  </div>
+</form>
 {% endblock %}

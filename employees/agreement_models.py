@@ -642,12 +642,17 @@ class AgreementRequest(models.Model):
         """Only people who accepted and chose to continue get a welcome."""
         return self.status == self.STATUS_ACCEPTED and self.decision == 'continue'
 
-    def welcome_message(self, request=None, password=''):
+    def welcome_message(self, request=None, password='', steps=None):
         """Warm WhatsApp welcome for someone who has signed. Uses *bold* / _italic_.
 
         Passwords are stored hashed, so `password` is only known when HR has just
-        made a new one (agreement_new_password); otherwise only the username goes in."""
+        made a new one or the common first password is still in use; otherwise only the username goes in.
+
+        `steps` puts the "get you started" list in or leaves it out. By default it is
+        left out for someone who joins on a later day."""
         emp = self.employee
+        if steps is None:
+            steps = not emp.is_booked
         name = (self.full_name or emp.full_name or '').strip()
         first = name.split()[0] if name else 'there'
         is_intern = emp.employment_type == 'intern' or emp.role == 'intern'
@@ -680,7 +685,9 @@ class AgreementRequest(models.Model):
 
         login_line = f"👤 *Username:* {emp.user.username}\n"
         if password:
-            login_line += f"🔑 *Password:* {password}\n_Please change it from Profile after you sign in._\n"
+            note = ('You will choose your own password the first time you sign in.' if emp.must_change_password
+                    else 'Please change it from Profile after you sign in.')
+            login_line += f"🔑 *Password:* {password}\n_{note}_\n"
         else:
             login_line += "🔑 *Password:* the one we gave you. Can't find it? Just ask us.\n"
 
@@ -696,7 +703,7 @@ class AgreementRequest(models.Model):
 
         if self.is_project_guidance:
             portal_note = "_Mark attendance, follow your project, pay fees and get your certificates, right from your phone._\n\n"
-            steps = (
+            step_lines = (
                 "✅ Log in to the staff portal and register your face from Profile\n"
                 "✅ Open *My project* and add your project title and details\n"
                 "✅ Mark attendance whenever you come for a session\n"
@@ -706,7 +713,7 @@ class AgreementRequest(models.Model):
             closing = "We can't wait to see your project come to life. All the best for your viva! 🎓\n\n"
         else:
             portal_note = "_Mark attendance, apply for leave and see your work, right from your phone._\n\n"
-            steps = (
+            step_lines = (
                 "✅ Log in to the staff portal and register your face from Profile\n"
                 "✅ Check in on time every working day\n"
                 "✅ Share your daily update: what you did, learned and where you got stuck\n"
@@ -714,6 +721,8 @@ class AgreementRequest(models.Model):
             )
             closing = ("We believe in you and can't wait to see what you create. "
                        "Here's to a great journey together! 🚀\n\n")
+
+        steps_block = f"*A few things to get you started:*\n{step_lines}" if steps else ''
 
         return (
             f"🎉 *Welcome to Ralfiz Technologies, {first}!* 🎉\n\n"
@@ -725,8 +734,7 @@ class AgreementRequest(models.Model):
             f"📱 *Staff portal:* {link('/staff/')}\n"
             f"{login_line}"
             f"{portal_note}"
-            "*A few things to get you started:*\n"
-            f"{steps}"
+            f"{steps_block}"
             f"{closing}"
             "Warm regards,\n"
             "*Team Ralfiz Technologies* 💙"
@@ -828,11 +836,11 @@ class AgreementRequest(models.Model):
         )
         return f'https://wa.me/{digits}?text={quote(message)}'
 
-    def welcome_whatsapp_url(self, request=None, password=''):
+    def welcome_whatsapp_url(self, request=None, password='', steps=None):
         if not self.can_welcome:
             return ''
         digits = self.employee.whatsapp_number
-        return (f"https://wa.me/{digits}?text={quote(self.welcome_message(request, password))}"
+        return (f"https://wa.me/{digits}?text={quote(self.welcome_message(request, password, steps))}"
                 if digits else '')
 
     # ---- Transitions ----

@@ -226,8 +226,16 @@ class ChangePasswordView(APIView):
         if not request.user.check_password(serializer.validated_data['old_password']):
             return Response({'error': 'Current password is incorrect'}, status=status.HTTP_400_BAD_REQUEST)
 
-        request.user.set_password(serializer.validated_data['new_password'])
+        from .first_password import common_password, set_must_change
+        new_password = serializer.validated_data['new_password']
+        if new_password == common_password():
+            return Response({'error': 'Choose a password different from the one we sent you.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        request.user.set_password(new_password)
         request.user.save()
+        employee = get_employee(request.user)
+        if employee:
+            set_must_change(employee, False)
         return Response({'message': 'Password changed successfully'})
 
 

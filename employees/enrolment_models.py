@@ -19,6 +19,8 @@ from django.core.files.storage import FileSystemStorage
 from django.db import models
 from django.utils import timezone
 
+from core.fields import EncryptedTextField
+
 PRIVATE_DIR = 'private'
 
 
@@ -95,6 +97,8 @@ class EnrolmentSettings(models.Model):
     allow_other_track = models.BooleanField(default=True,
                                             help_text='Offer "Other" with a free-text area')
     durations = models.JSONField(default=default_durations, help_text='Month counts to offer')
+    common_password = EncryptedTextField(
+        blank=True, help_text='First password for new logins. Blank = a random one each time.')
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

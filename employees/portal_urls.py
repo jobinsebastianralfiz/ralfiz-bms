@@ -5,6 +5,7 @@ from practice_projects import staff_views as practice_v
 from uat import staff_views as uat_v
 from wallet import staff_views as wallet_v
 
+from .first_password import first_password
 from . import portal_views as v
 
 app_name = 'staff'
@@ -13,6 +14,7 @@ urlpatterns = [
     # Auth
     path('login/', v.staff_login, name='login'),
     path('logout/', v.staff_logout, name='logout'),
+    path('first-password/', first_password, name='first_password'),
 
     # Dashboard
     path('', v.dashboard, name='dashboard'),

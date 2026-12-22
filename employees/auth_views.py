@@ -102,6 +102,9 @@ class EmployeeTokenSerializer(TokenObtainPairSerializer):
 
         if employee.status != 'active':
             raise serializers.ValidationError('Your account is inactive. Contact admin.')
+        if employee.must_change_password:
+            raise serializers.ValidationError(
+                'First choose your own password: sign in once at ralfizdigital.in/staff in your browser.')
 
         request = self.context.get('request')
         profile_photo_url = None

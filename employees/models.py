@@ -68,6 +68,8 @@ class Employee(models.Model):
     department = models.CharField(max_length=20, choices=DEPARTMENT_CHOICES, default='engineering')
     designation = models.CharField(max_length=100, blank=True)
     phone = models.CharField(max_length=20, blank=True)
+    must_change_password = models.BooleanField(
+        default=False, help_text='Signed up with the common password: must choose their own at the first sign-in.')
     github_username = models.CharField(
         max_length=39, blank=True,
         help_text='GitHub login, so the person can be invited to project repositories.')
