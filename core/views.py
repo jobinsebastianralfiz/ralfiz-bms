@@ -9427,6 +9427,7 @@ def emp_calendar(request):
     from datetime import date
     from employees.models import Employee, Holiday
     from employees import holiday_import
+    from employees.holiday_page import share_context
     from employees.work_calendar import WEEKDAYS, WorkCalendar, parse_days
 
     today = timezone.localdate()
@@ -9524,6 +9525,7 @@ def emp_calendar(request):
     prev_y, prev_m = (year - 1, 12) if month == 1 else (year, month - 1)
     next_y, next_m = (year + 1, 1) if month == 12 else (year, month + 1)
     return render(request, 'hr/calendar.html', {
+        **share_context(request),
         'year': year, 'month': month, 'month_name': date(year, month, 1).strftime('%B %Y'),
         'weeks': weeks, 'weekdays': WEEKDAYS, 'today': today,
         'this_month': months[month - 1],

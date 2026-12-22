@@ -27,7 +27,7 @@ SESSION_FLAG = 'must_change_password'
 #: No 0/O, 1/l/I: the password is read off a phone and typed by hand.
 PASSWORD_ALPHABET = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 OPEN_PREFIXES = ('/staff/first-password/', '/staff/logout/', '/logout/', '/staff/manifest.webmanifest',
-                 '/staff/sw.js', '/static/', '/favicon')
+                 '/staff/sw.js', '/holidays/', '/static/', '/favicon')
 
 
 def common_password():

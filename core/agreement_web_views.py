@@ -252,7 +252,10 @@ def agreement_detail(request, pk):
               'whatsapp': agreement.welcome_whatsapp_url(request, password, steps)}
         for key, steps in (('with_steps', True), ('without_steps', False))
     } if agreement.can_welcome else {}
+    from academy.staff_courses import to_finish_before_joining
     return render(request, 'hr/agreement_detail.html', {
+        'joins_later': agreement.employee.is_booked,
+        'courses_first': to_finish_before_joining(agreement.employee) if agreement.can_welcome else [],
         'welcome_versions': welcome_versions, 'welcome_steps': not agreement.employee.is_booked,
         'welcome_password': password, 'uses_common': uses_common, 'has_common': bool(common),
         'can_reset_login': can_reset,

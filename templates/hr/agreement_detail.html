@@ -186,6 +186,11 @@
           <span>Include &ldquo;A few things to get you started&rdquo;
             <span class="text-sm text-muted" style="display:block;">{% if welcome_steps %}Untick it if they are not starting yet.{% else %}Left out because they join on {{ agreement.employee.joined_on|date:"j F Y" }}.{% endif %}</span></span>
         </label>
+        {% if joins_later %}
+        <p class="text-sm mb-3" style="padding:10px 12px;border-radius:8px;background:var(--info-bg);"><i class="fas fa-graduation-cap"></i>
+          {% if courses_first %}The message asks them to complete {{ courses_first|length }} course{{ courses_first|length|pluralize }} before they join.{% else %}No course to complete before they join. Assign one and this message will ask them to finish it first.{% endif %}
+          <a href="{% url 'staff_courses_hr' %}">Assign courses</a></p>
+        {% endif %}
         {{ welcome_versions|json_script:"welcome-versions" }}
         <div style="background:#efeae2;border-radius:12px;padding:16px;">
           <div id="welcome-text" style="background:#d9fdd3;color:#111b21;border-radius:10px 10px 10px 2px;padding:10px 14px;max-width:520px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.45;box-shadow:0 1px 1px rgba(0,0,0,.08);">{{ welcome_text }}</div>

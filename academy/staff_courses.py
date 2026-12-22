@@ -60,6 +60,11 @@ def tracks_for(employee):
     return [track_summary(employee.user, t) for t in tracks]
 
 
+def to_finish_before_joining(employee):
+    """Courses someone who joins on a later day should complete first ([] once they have joined)."""
+    return [c for c in tracks_for(employee) if not c['completed']] if employee.is_booked else []
+
+
 def notify(employee, track):
     from employees.models import Notification
     title = 'New course for you'

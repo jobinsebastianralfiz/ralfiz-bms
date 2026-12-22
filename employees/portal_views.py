@@ -196,7 +196,11 @@ def _has_wallet(employee):
 
 def _base_context(request, active_nav=''):
     employee = request.employee
+    project_student, summer = is_project_student(employee), employee.is_summer_intern
     return {
+        # Project students and summer interns get a short menu: no leads, bootcamp,
+        # XP wallet, payslips or resignation. The pages still open from a direct link.
+        'simple_portal': project_student or summer,
         'has_wallet': _has_wallet(employee),
         'fee_due': _owes_fee(employee),
         'employee': employee,
@@ -206,10 +210,10 @@ def _base_context(request, active_nav=''):
         'photo_url': photo_url(employee),
         'asset_v': ASSET_V,
         'has_projects': staff_projects(employee)[0].exists(),
-        # Interns always see Assessments; employees and project students once HR gives them a test.
-        'has_assessments': ((is_intern(employee) and not is_project_student(employee))
+        # Interns always see Assessments; everyone else and summer interns once HR gives them a test.
+        'has_assessments': ((is_intern(employee) and not project_student and not summer)
                             or InternAssessment.objects.filter(employee=employee).exists()),
-        'is_project_student': is_project_student(employee),
+        'is_project_student': project_student,
         'has_practice': employee.practice_assignments.exists(),
         'has_courses': Enrollment.objects.filter(student__user=employee.user, student__status='active',
                                                  track__is_published=True).exists(),
@@ -277,6 +281,8 @@ def dashboard(request):
     from .leave_rules import monthly_status
     leave_rules = monthly_status(employee, today)
     ctx = _base_context(request, 'dashboard')
+    # A summer intern gets the bootcamp only when HR assigns it, listed like any other course.
+    own_bootcamp_card = is_intern(employee) and not ctx['simple_portal']
     ctx.update(_summary(employee))
     ctx.update({
         'can_apply_leave': leave_rules['can_apply'],
@@ -301,14 +307,13 @@ def dashboard(request):
         'practice_open': list(employee.practice_assignments.exclude(status='approved')
                               .select_related('project').defer('project__package_zip', 'project__starter_zip')
                               .order_by('due_date', 'created_at')[:3]),
-        'bootcamp': (bootcamp.dashboard_summary(employee)
-                     if is_intern(employee) and not is_project_student(employee) else None),
+        'bootcamp': bootcamp.dashboard_summary(employee) if own_bootcamp_card else None,
         'academic_project': project_for(employee),
         # Academy courses HR assigned; the bootcamp has its own card for interns.
         'my_courses': [c for c in staff_courses.tracks_for(employee)
-                       if not c['completed'] and not (c['track'].pk == bootcamp.TRACK_ID and is_intern(employee)
-                                                      and not is_project_student(employee))][:3],
-        'wallet': _wallet_card(employee),
+                       if not c['completed'] and not (own_bootcamp_card
+                                                      and c['track'].pk == bootcamp.TRACK_ID)][:3],
+        'wallet': None if employee.is_summer_intern else _wallet_card(employee),
         'days_present': month_attendance.exclude(status='absent').count(),
         'todays_report': DailyReport.objects.filter(employee=employee, date=today).first(),
         'recent_notifications': Notification.objects.filter(

@@ -173,6 +173,14 @@ class Employee(models.Model):
         return next((a for a in live if a.status == 'accepted'), None) or (live[0] if live else None)
 
     @property
+    def is_summer_intern(self):
+        """An intern whose current agreement is the Summer Internship one."""
+        if self.employment_type != 'intern' and self.role != 'intern':
+            return False
+        agreement = self.agreed_agreement
+        return bool(agreement and agreement.is_summer)
+
+    @property
     def has_custom_timing(self):
         return bool(self.custom_check_in_deadline or self.custom_checkout_time_floor
                     or self.custom_required_hours is not None)

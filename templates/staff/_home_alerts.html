@@ -17,6 +17,7 @@
   <div class="sd-msg-body">
     <div class="sd-msg-head"><strong>You join on {{ employee.joining_date|date:"j F Y" }}</strong></div>
     <p>{% if my_fee_month.booking and my_fee_month.outstanding %}Pay the {% if my_fee_month.once %}internship{% else %}first month's{% endif %} fee in advance to confirm your slot.{% else %}Your slot is confirmed. Attendance and daily updates start on that day.{% endif %}</p>
+    {% if my_courses %}<p><b>Until then, please complete the course{{ my_courses|length|pluralize }} we activated for you.</b> <a href="{% url 'staff:courses' %}">Open Courses</a></p>{% endif %}
   </div>
 </section>
 {% endif %}

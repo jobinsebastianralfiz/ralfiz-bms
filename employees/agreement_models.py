@@ -722,6 +722,16 @@ class AgreementRequest(models.Model):
             closing = ("We believe in you and can't wait to see what you create. "
                        "Here's to a great journey together! 🚀\n\n")
 
+        from academy.staff_courses import to_finish_before_joining
+        courses = to_finish_before_joining(emp)
+        course_block = ''
+        if courses:
+            these = 'this course' if len(courses) == 1 else 'these courses'
+            course_block = (
+                f"📚 *Before you join on {emp.joined_on.day} {emp.joined_on:%B %Y}:*\n"
+                f"We have activated {these} for you. Please complete {'it' if len(courses) == 1 else 'them'} before your first day:\n"
+                + ''.join(f"👉 {c['track'].name}\n" for c in courses)
+                + "_Sign in to the staff portal and open Courses to start._\n\n")
         steps_block = f"*A few things to get you started:*\n{step_lines}" if steps else ''
 
         return (
@@ -734,6 +744,7 @@ class AgreementRequest(models.Model):
             f"📱 *Staff portal:* {link('/staff/')}\n"
             f"{login_line}"
             f"{portal_note}"
+            f"{course_block}"
             f"{steps_block}"
             f"{closing}"
             "Warm regards,\n"

@@ -17,6 +17,7 @@ from employees.views import CertificateVerifyView, certificate_public_pdf
 from social.mcp_tools import report_download as social_report_download
 from social.views import go_link as social_go_link
 from website.views import book_demo as website_book_demo, video as website_video
+from employees.holiday_page import holiday_page
 
 urlpatterns = [
     path('robots.txt', academy_robots),
@@ -78,6 +79,10 @@ urlpatterns = [
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
     path('api/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
     path('api/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),
+
+    # Office holidays, open to anyone with the link (dates and names only)
+    path('holidays/', holiday_page, name='holiday_page'),
+    path('holidays/<int:year>/', holiday_page, name='holiday_page_year'),
 
     path('', include('cards.urls')),
     path('', include('wishes.urls')),

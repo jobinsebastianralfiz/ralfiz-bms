@@ -56,10 +56,11 @@
     {% if has_projects and not is_project_student %}<a href="{% url 'staff:project_list' %}" class="{% if active_nav == 'projects' %}active{% endif %}"><i class="fas fa-table-columns"></i> Projects</a>{% endif %}
     <a href="{% url 'staff:daily_report' %}" class="{% if active_nav == 'daily_report' %}active{% endif %}"><i class="fas fa-pen-to-square"></i> Daily updates</a>
     <a href="{% url 'staff:leave' %}" class="{% if active_nav == 'leave' %}active{% endif %}"><i class="fas fa-plane-departure"></i> Leave</a>
+    <a href="{% url 'holiday_page' %}"><i class="fas fa-umbrella-beach"></i> Holidays</a>
     <a href="{% url 'notes_home' %}"><i class="fas fa-book-open"></i> Notes</a>
     {% if is_intern %}
     <a href="{% url 'staff:class_list' %}" class="{% if active_nav == 'classes' %}active{% endif %}"><i class="fas fa-chalkboard-user"></i> Classes</a>
-    {% if not is_project_student %}
+    {% if not simple_portal %}
     <a href="{% url 'staff:bootcamp' %}"><i class="fas fa-graduation-cap"></i> Bootcamp</a>
     <a href="{% url 'staff:lead_list' %}" class="{% if active_nav == 'leads' %}active{% endif %}"><i class="fas fa-bullseye"></i> My Leads</a>
     {% endif %}
@@ -67,13 +68,13 @@
     {% if has_assessments %}<a href="{% url 'staff:assessment_list' %}" class="{% if active_nav == 'assessments' %}active{% endif %}"><i class="fas fa-file-pen"></i> Assessments</a>{% endif %}
     {% if has_practice %}<a href="{% url 'staff:practice_list' %}" class="{% if active_nav == 'practice' %}active{% endif %}"><i class="fas fa-dumbbell"></i> Practice</a>{% endif %}
     {% if has_courses %}<a href="{% url 'staff:courses' %}" class="{% if active_nav == 'courses' %}active{% endif %}"><i class="fas fa-graduation-cap"></i> Courses</a>{% endif %}
-    {% if has_wallet and not is_project_student %}<a href="{% url 'staff:wallet' %}" class="{% if active_nav == 'wallet' %}active{% endif %}"><i class="fas fa-wallet"></i> XP Wallet</a>{% endif %}
+    {% if has_wallet and not simple_portal %}<a href="{% url 'staff:wallet' %}" class="{% if active_nav == 'wallet' %}active{% endif %}"><i class="fas fa-wallet"></i> XP Wallet</a>{% endif %}
     <a href="{% url 'staff:notification_list' %}" class="{% if active_nav == 'notifications' %}active{% endif %}"><i class="fas fa-bell"></i> Notifications{% if unread_count %}<span class="sv-count">{{ unread_count }}</span>{% endif %}</a>
     <hr>
-    {% if not is_project_student %}<a href="{% url 'staff:payslip_list' %}" class="{% if active_nav == 'payslips' %}active{% endif %}"><i class="fas fa-receipt"></i> Payslips</a>{% endif %}
+    {% if not simple_portal %}<a href="{% url 'staff:payslip_list' %}" class="{% if active_nav == 'payslips' %}active{% endif %}"><i class="fas fa-receipt"></i> Payslips</a>{% endif %}
     {% if is_intern %}<a href="{% url 'staff:fee_list' %}" class="{% if active_nav == 'fees' %}active{% endif %}"><i class="fas fa-indian-rupee-sign"></i> My fees{% if fee_due %}<span class="sv-fee-due">Due</span>{% endif %}</a>{% endif %}
     <a href="{% url 'staff:attendance_history' %}" class="{% if active_nav == 'attendance_history' %}active{% endif %}"><i class="fas fa-calendar-days"></i> Attendance history</a>
-    {% if not is_project_student %}<a href="{% url 'staff:resignation' %}" class="{% if active_nav == 'resignation' %}active{% endif %}"><i class="fas fa-door-open"></i> Resignation</a>{% endif %}
+    {% if not simple_portal %}<a href="{% url 'staff:resignation' %}" class="{% if active_nav == 'resignation' %}active{% endif %}"><i class="fas fa-door-open"></i> Resignation</a>{% endif %}
     <a href="{% url 'staff:profile' %}" class="{% if active_nav == 'profile' %}active{% endif %}"><i class="fas fa-user-gear"></i> Profile &amp; face</a>
     <a href="#" onclick="document.getElementById('sfThemeToggle').click(); return false;"><i class="fas fa-circle-half-stroke"></i> Light / dark</a>
     <a href="{% url 'staff:logout' %}"><i class="fas fa-right-from-bracket"></i> Sign out</a>
@@ -180,7 +181,7 @@
     {% if is_project_student %}<a href="{% url 'staff:my_project' %}"><i class="fas fa-diagram-project"></i> My project</a>{% endif %}
     {% if is_intern %}
       <a href="{% url 'staff:class_list' %}"><i class="fas fa-chalkboard-user"></i> Classes</a>
-      {% if not is_project_student %}
+      {% if not simple_portal %}
       <a href="{% url 'staff:bootcamp' %}"><i class="fas fa-graduation-cap"></i> Bootcamp</a>
       <a href="{% url 'staff:lead_list' %}"><i class="fas fa-bullseye"></i> My Leads</a>
       {% endif %}
@@ -191,12 +192,13 @@
     {% if has_projects and not is_project_student %}<a href="{% url 'staff:project_list' %}"><i class="fas fa-table-columns"></i> Projects</a>{% endif %}
     <a href="{% url 'staff:daily_report' %}"><i class="fas fa-pen-to-square"></i> Daily updates</a>
     <a href="{% url 'notes_home' %}"><i class="fas fa-book-open"></i> Notes</a>
-    {% if has_wallet and not is_project_student %}<a href="{% url 'staff:wallet' %}"><i class="fas fa-wallet"></i> XP Wallet</a>{% endif %}
-    {% if not is_project_student %}<a href="{% url 'staff:payslip_list' %}"><i class="fas fa-receipt"></i> Payslips</a>{% endif %}
+    {% if has_wallet and not simple_portal %}<a href="{% url 'staff:wallet' %}"><i class="fas fa-wallet"></i> XP Wallet</a>{% endif %}
+    {% if not simple_portal %}<a href="{% url 'staff:payslip_list' %}"><i class="fas fa-receipt"></i> Payslips</a>{% endif %}
     {% if is_intern %}<a href="{% url 'staff:fee_list' %}"><i class="fas fa-indian-rupee-sign"></i> My fees{% if fee_due %}<span class="sv-fee-due">Due</span>{% endif %}</a>{% endif %}
     <a href="{% url 'staff:attendance_history' %}"><i class="fas fa-calendar-days"></i> Attendance history</a>
+    <a href="{% url 'holiday_page' %}"><i class="fas fa-umbrella-beach"></i> Holidays</a>
     <a href="{% url 'staff:notification_list' %}"><i class="fas fa-bell"></i> Notifications</a>
-    {% if not is_project_student %}<a href="{% url 'staff:resignation' %}"><i class="fas fa-door-open"></i> Resignation</a>{% endif %}
+    {% if not simple_portal %}<a href="{% url 'staff:resignation' %}"><i class="fas fa-door-open"></i> Resignation</a>{% endif %}
     <a href="{% url 'staff:profile' %}"><i class="fas fa-user-gear"></i> Profile &amp; face</a>
     <a href="#" id="sfInstallEntry"><i class="fas fa-mobile-screen-button"></i> Add to Home Screen</a>
     <a href="#" id="sfThemeToggle"><i class="fas fa-moon" id="sfThemeIcon"></i> <span id="sfThemeLabel">Switch to dark</span></a>

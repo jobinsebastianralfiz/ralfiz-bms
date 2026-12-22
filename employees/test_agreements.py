@@ -1057,6 +1057,27 @@ class WelcomeMessageTests(AgreementTestBase):
         self.assertNotIn(heading, versions['without_steps']['text'])
         self.assertNotEqual(versions['with_steps']['whatsapp'], versions['without_steps']['whatsapp'])
 
+    def test_courses_to_finish_before_joining(self):
+        from academy import staff_courses
+        from academy.models import Track
+        a = self._signed()
+        emp, page = a.employee, f'/hr/agreements/{a.pk}/'
+        track = Track.objects.create(id='t1', name='Python Basics', is_published=True)
+        staff_courses.assign(track, [emp])
+        self.assertNotIn('Before you join', a.welcome_message())  # already joined
+        emp.joining_date = timezone.localdate() + timedelta(days=90)
+        emp.save()
+        text = a.welcome_message()
+        self.assertIn(f'Before you join on {emp.joining_date.day} ', text)
+        self.assertIn('Python Basics', text)
+        self.assertContains(self.client.get(page), 'complete 1 course before they join')
+        staff_courses.unassign(track, emp)
+        self.assertNotIn('Before you join', a.welcome_message())
+        self.assertContains(self.client.get(page), 'No course to complete before they join')
+        staff_courses.assign(track, [emp])
+        self.client.force_login(emp.user)
+        self.assertContains(self.client.get('/staff/'), 'please complete the course we activated')
+
     def test_username_always_and_new_password_shown_once(self):
         a = self._signed()
         user = a.employee.user
