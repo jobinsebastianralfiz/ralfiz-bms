@@ -393,7 +393,7 @@ def _fee_this_month(employee):
 
 
 # Notifications that show as a card on Home until "Got it".
-HOME_MESSAGE_KINDS = ('hr_message', 'fee_receipt', 'fee_rejected')
+HOME_MESSAGE_KINDS = ('hr_message', 'holiday_message', 'fee_receipt', 'fee_rejected')
 
 
 TONES = ('plum', 'teal', 'coral')

@@ -2,11 +2,11 @@
 {% if season_greeting %}{% include 'bizpartners/portal/_greeting.html' with greeting=season_greeting first_name=first_name company_name='Ralfiz Technologies' %}{% endif %}
 {% for m in hr_messages %}
 <section class="sd-msg{% if m.data.kind == 'fee_receipt' %} is-ok{% elif m.data.kind == 'fee_rejected' %} is-bad{% endif %}" aria-label="{% if m.data.kind == 'hr_message' %}Message from Ralfiz{% else %}{{ m.title }}{% endif %}">
-  <span class="sd-msg-ico"><i class="fas {% if m.data.kind == 'fee_receipt' %}fa-circle-check{% elif m.data.kind == 'fee_rejected' %}fa-circle-exclamation{% else %}fa-comment-dots{% endif %}"></i></span>
+  <span class="sd-msg-ico"><i class="fas {% if m.data.kind == 'fee_receipt' %}fa-circle-check{% elif m.data.kind == 'fee_rejected' %}fa-circle-exclamation{% elif m.data.kind == 'holiday_message' %}fa-umbrella-beach{% else %}fa-comment-dots{% endif %}"></i></span>
   <div class="sd-msg-body">
     <div class="sd-msg-head"><strong>{% if m.data.kind == 'hr_message' %}Message from Ralfiz{% else %}{{ m.title }}{% endif %}</strong><span>{{ m.created_at|date:"j M, g:i a" }}{% if m.data.sent_by %} · {{ m.data.sent_by }}{% endif %}</span></div>
     <p>{{ m.body|linebreaksbr }}</p>
-    {% if m.data.pdf_url %}<p><a href="{{ m.data.pdf_url }}" target="_blank" rel="noopener"><i class="fas fa-file-invoice"></i> Download receipt {{ m.data.receipt_number }}</a></p>{% elif m.data.kind == 'fee_rejected' %}<p><a href="{% url 'staff:fee_list' %}#upload"><i class="fas fa-upload"></i> Upload again</a></p>{% endif %}
+    {% if m.data.pdf_url %}<p><a href="{{ m.data.pdf_url }}" target="_blank" rel="noopener"><i class="fas fa-file-invoice"></i> Download receipt {{ m.data.receipt_number }}</a></p>{% elif m.data.kind == 'holiday_message' %}<p><a href="{{ m.data.page_url }}"><i class="fas fa-envelope-open"></i> Open your holiday card</a></p>{% elif m.data.kind == 'fee_rejected' %}<p><a href="{% url 'staff:fee_list' %}#upload"><i class="fas fa-upload"></i> Upload again</a></p>{% endif %}
   </div>
   <form method="post" action="{% url 'staff:message_seen' m.pk %}">{% csrf_token %}<button type="submit" class="sd-msg-ok"><i class="fas fa-check"></i> Got it</button></form>
 </section>

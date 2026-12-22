@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+{% block title %}Holiday Message - Ralfiz BMS{% endblock %}
+{% block extra_css %}<style>
+  .hm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .hm-grid .wide { grid-column: 1 / -1; }
+  @media (max-width: 640px) { .hm-grid { grid-template-columns: 1fr; } }
+</style>{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{% if m %}{{ m.title }}{% else %}New holiday message{% endif %}</h1>
+    <p class="page-subtitle mb-0"><a href="{% url 'holiday_message_list' %}">All holiday messages</a></p>
+  </div>
+</div>
+
+{% if m %}
+<div class="card mb-4" id="send">
+  <div class="card-header"><h3 class="card-title"><i class="fas fa-paper-plane"></i> Send it</h3></div>
+  <div class="card-body">
+    <div class="d-flex gap-2" style="flex-wrap:wrap;">
+      <a href="{{ url }}" target="_blank" rel="noopener" class="btn btn-outline-secondary"><i class="fas fa-eye"></i> See the page</a>
+      <a href="{{ whatsapp }}" target="_blank" rel="noopener" class="btn btn-primary" style="background:#25D366;border-color:#25D366;"><i class="fab fa-whatsapp"></i> Share on WhatsApp</a>
+      <button type="button" class="btn btn-outline-secondary" id="hmCopy" data-url="{{ url }}"><i class="fas fa-copy"></i> <span>Copy link</span></button>
+      <form method="post" action="{% url 'holiday_message_send' m.pk %}" style="margin:0;" onsubmit="return confirm('Show this on the staff portal of {{ people }} {{ people|pluralize:'person,people' }}?')">{% csrf_token %}
+        <button type="submit" class="btn btn-primary"><i class="fas fa-bell"></i> {% if m.sent_at %}Send to the staff portal again{% else %}Send to the staff portal{% endif %}</button></form>
+    </div>
+    <p class="text-sm text-muted mb-0" style="margin-top:12px;">For: {{ audience }}, {{ people }} active. {% if m.sent_at %}Last sent to the portal on {{ m.sent_at|date:"j M, g:i a" }}. If you change the message, send it again to replace the old one.{% else %}Sending to the portal shows it on their Home page and sends a notification.{% endif %} Anyone with the link can open the page.</p>
+    {% if unmarked %}<p class="text-sm mb-0" style="margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--warning-bg);"><strong>Not in the Holiday Calendar yet:</strong> {% for d in unmarked %}{{ d|date:"j M" }}{% if not forloop.last %}, {% endif %}{% endfor %}. Attendance and leave still count {{ unmarked|length|pluralize:"it as a working day,them as working days" }}. <a href="{% url 'emp_calendar' %}?year={{ unmarked.0.year }}&month={{ unmarked.0.month }}">Mark {{ unmarked|length|pluralize:"it,them" }}</a></p>{% endif %}
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-header"><h3 class="card-title"><i class="fas fa-pen"></i> Message</h3></div>
+  <div class="card-body">
+    <form method="post">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      <div class="hm-grid">
+        {% for f in form %}
+        <div class="{% if f.name == 'name' or f.name == 'title' or f.name == 'message' %}wide{% endif %}">
+          <label class="form-label" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}
+          {% for e in f.errors %}<div class="text-sm text-danger">{{ e }}</div>{% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+      <p class="text-sm text-muted" style="margin:12px 0;">The closed dates and the day interns and staff are back are added for you, from the Holiday Calendar and the weekly offs.</p>
+      <button type="submit" class="btn btn-primary"><i class="fas fa-check"></i> {% if m %}Save changes{% else %}Save and see the page{% endif %}</button>
+    </form>
+    {% if m %}<form method="post" action="{% url 'holiday_message_delete' m.pk %}" style="margin-top:14px;" onsubmit="return confirm('Delete this message? Its link will stop opening and it leaves the staff portal.')">{% csrf_token %}<button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i> Delete</button></form>{% endif %}
+  </div>
+</div>
+<script>
+(function () {
+  var b = document.getElementById('hmCopy'); if (!b) return;
+  b.addEventListener('click', function () { navigator.clipboard.writeText(b.dataset.url).then(function () {
+    var s = b.querySelector('span'); s.textContent = 'Copied'; setTimeout(function () { s.textContent = 'Copy link'; }, 1600); }); });
+})();
+</script>
+{% endblock %}

@@ -106,12 +106,13 @@
   <div style="padding:14px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;">
     <div style="min-width:0;flex:1 1 320px;">
       <strong><i class="fas fa-bullhorn"></i> Holiday page for interns and staff</strong>
-      <div class="text-sm text-muted">Shows the holidays marked here. Anyone with the link can open it, no login needed. <span style="overflow-wrap:anywhere;">{{ holiday_page_url }}</span></div>
+      <div class="text-sm text-muted">{% if holiday_next %}Now showing: {{ holiday_next.title }} Closed {{ holiday_next.start|date:'j M' }}{% if holiday_next.days > 1 %} to {{ holiday_next.end|date:'j M' }}{% endif %}.{% else %}Mark a holiday below and it shows there.{% endif %} Anyone with the link can open it, no login needed. <span style="overflow-wrap:anywhere;">{{ holiday_page_url }}</span></div>
     </div>
     <div class="d-flex gap-2" style="flex-wrap:wrap;">
       <a href="{{ holiday_page_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary"><i class="fas fa-external-link-alt"></i> Open</a>
       <button type="button" class="btn btn-sm btn-outline-secondary" id="hpCopy" data-url="{{ holiday_page_url }}"><i class="fas fa-copy"></i> <span>Copy link</span></button>
-      <a href="{{ holiday_page_whatsapp }}" target="_blank" rel="noopener" class="btn btn-sm btn-primary" style="background:#25D366;border-color:#25D366;"><i class="fab fa-whatsapp"></i> Share on WhatsApp</a>
+      <a href="{% url 'holiday_message_list' %}" class="btn btn-sm btn-outline-secondary"><i class="fas fa-pen"></i> Change the message</a>
+      {% if holiday_page_whatsapp %}<a href="{{ holiday_page_whatsapp }}" target="_blank" rel="noopener" class="btn btn-sm btn-primary" style="background:#25D366;border-color:#25D366;"><i class="fab fa-whatsapp"></i> Share on WhatsApp</a>{% endif %}
     </div>
   </div>
 </div>

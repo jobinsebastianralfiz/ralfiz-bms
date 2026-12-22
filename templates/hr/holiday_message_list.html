@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% block title %}Holiday Messages - Ralfiz BMS{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Holiday Messages</h1>
+    <p class="page-subtitle mb-0">Pick a holiday, check the message, then send it to interns and staff.</p>
+  </div>
+  <div class="d-flex gap-2"><a href="{% url 'holiday_message_new' %}" class="btn btn-primary"><i class="fas fa-plus"></i> Another day</a></div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header"><h3 class="card-title"><i class="fas fa-umbrella-beach"></i> Coming holidays</h3></div>
+  <div class="card-body">
+    {% for h in upcoming %}
+    <div class="d-flex gap-2" style="justify-content:space-between;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--border-color);">
+      <div><strong>{{ h.name }}</strong>
+        <div class="text-sm text-muted">{{ h.date|date:"l j F Y" }}{% if h.end != h.date %} to {{ h.end|date:"l j F" }}{% endif %} &middot; {% if h.days == 0 %}today{% elif h.days == 1 %}tomorrow{% else %}in {{ h.days }} days{% endif %}</div></div>
+      {% if h.made %}<span class="status-badge approved">Message made</span>{% else %}<a href="{% url 'holiday_message_new' %}?date={{ h.date|date:'Y-m-d' }}" class="btn btn-sm btn-primary"><i class="fas fa-pen"></i> Create message</a>{% endif %}
+    </div>
+    {% empty %}
+    <p class="text-muted mb-0">No coming holidays are marked. <a href="{% url 'emp_calendar' %}">Add them in the Holiday Calendar</a>, or use Another day.</p>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><h3 class="card-title"><i class="fas fa-envelope-open-text"></i> Your messages</h3></div>
+  <div class="card-body">
+    {% for m in made %}
+    <div class="d-flex gap-2" style="justify-content:space-between;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--border-color);">
+      <div><a href="{% url 'holiday_message_edit' m.pk %}"><strong>{{ m.title }}</strong></a>
+        <div class="text-sm text-muted">{{ m.name }} &middot; {{ m.start|date:"j M Y" }}{% if m.end != m.start %} to {{ m.end|date:"j M" }}{% endif %} &middot; {{ m.get_audience_display }}</div></div>
+      <div class="d-flex gap-2" style="align-items:center;">
+        {% if m.sent_at %}<span class="status-badge approved">On {{ m.sent_count }} portal{{ m.sent_count|pluralize }}</span>{% else %}<span class="status-badge pending">Not on the portal yet</span>{% endif %}
+        <a href="{% url 'holiday_message_edit' m.pk %}" class="btn btn-sm btn-outline-secondary">Open</a>
+      </div>
+    </div>
+    {% empty %}
+    <p class="text-muted mb-0">No messages yet.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

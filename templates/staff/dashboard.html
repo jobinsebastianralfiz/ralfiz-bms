@@ -186,7 +186,7 @@
 <aside class="sd-cal" aria-label="Calendar">
   <div class="sd-cal-head"><h2>Calendar</h2><a href="{% url 'staff:notification_list' %}" aria-label="Notifications"><i class="far fa-bell"></i>{% if unread_count %}<b>{{ unread_count }}</b>{% endif %}</a></div>
 
-  <div class="sd-cal-group">Coming up <a href="{% url 'holiday_page' %}">All holidays</a></div>
+  <div class="sd-cal-group">Coming up <a href="{% url 'holiday_page' %}">Next holiday</a></div>
   {% for day in upcoming %}
   <div class="sd-cal-day">
     <div class="sd-cal-date"><span>{{ day.date|date:"D, M j" }}</span><span>{% if day.date == today %}Today{% else %}{{ day.date|timeuntil }}{% endif %}</span></div>

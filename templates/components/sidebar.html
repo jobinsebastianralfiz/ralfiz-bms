@@ -291,6 +291,10 @@
         <i class="fas fa-calendar-days"></i>
         <span>Holiday Calendar</span>
       </a>
+      <a href="{% url 'holiday_message_list' %}" class="nav-item {% if 'holiday_message' in n %}active{% endif %}">
+        <i class="fas fa-envelope-open-text"></i>
+        <span>Holiday Messages</span>
+      </a>
       <a href="{% url 'emp_leave_types' %}" class="nav-item {% if n == 'emp_leave_types' %}active{% endif %}">
         <i class="fas fa-list-alt"></i>
         <span>Leave Types</span>

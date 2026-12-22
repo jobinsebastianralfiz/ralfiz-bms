@@ -1,0 +1,131 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>{{ m.title }} · {{ company.company_name }}</title>
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{ m.title }}">
+<meta property="og:description" content="{% if closed %}Office closed {{ closed }}. {% endif %}Tap to open.">
+{% if og_image %}<meta property="og:image" content="{{ og_image }}">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">{% endif %}
+<link rel="icon" type="image/svg+xml" href="{% static 'favicon.svg' %}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* --sky and --ground continue the picture's own top and bottom colours, so it has no edges */
+  .t-star   { --sky: #3d0a13; --ground: #1c0509; --title: #fff; --hot: #f3d48a; --orb: #d8263a; --orb-d: #6d0714; }
+  .t-flower { --sky: #f7b61c; --ground: #6b1420; --title: #5a0d18; --hot: #ffd75e; --orb: #f2761d; --orb-d: #a63a06; }
+  .t-lamp   { --sky: #2a1245; --ground: #140722; --title: #ffe2a6; --hot: #ffb347; --orb: #d9731c; --orb-d: #7a2f08; }
+  .t-moon   { --sky: #0b3d38; --ground: #04211e; --title: #fbe6ae; --hot: #f6d98a; --orb: #1a8274; --orb-d: #07423a; }
+  .t-wheel  { --sky: #8ecdf0; --ground: #0d4a24; --title: #0b2a6b; --hot: #ffc27a; --orb: #f58a2a; --orb-d: #b04f06; }
+  .t-leaf   { --sky: #ffc56e; --ground: #0d4048; --title: #5b2a0c; --hot: #ffd891; --orb: #e0702a; --orb-d: #8f3509; }
+  * { box-sizing: border-box; }
+  html { background: var(--ground); }
+  body { margin: 0; color: #fff; font-family: Inter, system-ui, sans-serif; line-height: 1.5; background: linear-gradient(var(--sky) 45%, var(--ground) 80%); min-height: 100svh; }
+  .stage { position: relative; min-height: 100svh; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; }
+  .art { position: absolute; z-index: 0; left: 0; right: 0; top: 118px; aspect-ratio: 1; max-height: 62svh; width: 100%;
+    -webkit-mask-image: linear-gradient(transparent, #000 9%, #000 72%, transparent); mask-image: linear-gradient(transparent, #000 9%, #000 72%, transparent); }
+  .art svg, .art img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .t-star .art { inset: 0; aspect-ratio: auto; max-height: none; -webkit-mask-image: none; mask-image: none; }
+  .art img { object-fit: cover; object-position: 50% 30% !important; animation: drift 26s ease-in-out infinite alternate; transform-origin: 50% 40%; }
+  @keyframes drift { to { transform: scale(1.07); } }
+  .stage::after { content: ""; position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: 62%; pointer-events: none; background: linear-gradient(transparent, color-mix(in srgb, var(--ground) 88%, transparent) 46%, var(--ground)); }
+  #fall { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
+  .head { position: relative; z-index: 3; padding: max(26px, env(safe-area-inset-top)) 18px 0; text-align: center; }
+  .from { margin: 0; font-size: 14px; font-weight: 600; color: var(--title); }
+  h1 { margin: 6px 0 0; font-family: "Great Vibes", cursive; font-weight: 400; color: var(--title); font-size: clamp(46px, 15.5vw, 74px); line-height: 1; text-wrap: balance; overflow-wrap: break-word; }
+  h1.long { font-size: clamp(38px, 11.5vw, 60px); }
+  .t-star .stage::after { height: 50%; background: linear-gradient(transparent, color-mix(in srgb, var(--ground) 80%, transparent) 42%, var(--ground) 80%); }
+  .t-star h1 { font-size: clamp(40px, 13.6vw, 74px); text-shadow: 0 2px 10px rgba(0,0,0,.6), 0 0 28px rgba(255,205,140,.5); }
+  .info { position: relative; z-index: 3; padding: 300px 22px max(26px, env(safe-area-inset-bottom)); text-align: center; }
+
+  .orbs { list-style: none; margin: 0; padding: 0; display: flex; justify-content: center; align-items: center; gap: 14px; }
+  .orb { position: relative; width: 104px; height: 104px; flex: 0 1 auto; border-radius: 50%; display: grid; place-content: center; text-align: center; text-shadow: 0 1px 3px rgba(0,0,0,.45);
+    background: radial-gradient(circle at 33% 26%, rgba(255,255,255,.75) 0 4%, rgba(255,255,255,.22) 13%, transparent 30%), radial-gradient(circle at 42% 36%, var(--orb), var(--orb-d) 82%);
+    box-shadow: 0 0 0 2px var(--hot), 0 12px 26px -8px rgba(0,0,0,.75); transform-origin: 50% -30px; animation: hang 1s cubic-bezier(.2,.9,.3,1.2) backwards, sway 4.5s ease-in-out 1.4s infinite alternate; }
+  .orb:nth-child(2n) { animation-delay: .15s, 1.9s; animation-duration: 1s, 5.4s; }
+  .orbs.many .orb { width: 80px; height: 80px; } .orbs.many { gap: 9px; }
+  .t-star .orb::before { content: ""; position: absolute; left: 50%; top: -11px; width: 20px; height: 12px; margin-left: -10px; border-radius: 3px 3px 0 0; background: linear-gradient(90deg, #a87416, #ffe7a6, #b9831f); }
+  .t-star .orb::after { content: ""; position: absolute; left: 50%; top: -24px; width: 12px; height: 14px; margin-left: -6px; border: 2px solid var(--hot); border-radius: 50%; }
+  .orb b { font-size: 44px; font-weight: 800; line-height: .95; letter-spacing: -.03em; } .many .orb b { font-size: 32px; }
+  .orb span { font-size: 13px; font-weight: 600; } .many .orb span { font-size: 11px; }
+  @keyframes hang { from { transform: translateY(-60px) rotate(9deg); opacity: 0; } }
+  @keyframes sway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+  .closed { margin: 16px 0 0; font-weight: 700; font-size: 18px; color: var(--hot); }
+  .msg { margin: 8px auto 0; max-width: 46ch; font-size: 16px; overflow-wrap: anywhere; } .msg p { margin: 0 0 8px; }
+  .back { margin: 14px 0 0; font-size: 15px; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 22px; } .back span { white-space: nowrap; }
+
+  .turn { animation: turn 90s linear infinite; } .turn.back { animation-direction: reverse; } @keyframes turn { to { transform: rotate(360deg); } }
+  .flame { animation: flick 1.7s ease-in-out infinite alternate; } @keyframes flick { 50% { transform: scale(.94, 1.1) skewX(3deg); } }
+  .sway { animation: sway 5s ease-in-out infinite alternate; }
+  .tw { animation: tw 2.4s ease-in-out infinite alternate; } @keyframes tw { from { opacity: .25; } }
+  .bob { animation: bob 4s ease-in-out infinite alternate; } @keyframes bob { from { transform: translate(-14px, 0); } to { transform: translate(14px, 7px); } }
+  .wave { animation: wave 3.2s ease-in-out infinite alternate; transform-origin: 160px 300px; } @keyframes wave { from { transform: skewY(-2deg); } to { transform: skewY(2.5deg); } }
+
+  /* wide screens: the picture melts into the page on the right, words on the left */
+  @media (min-width: 860px) and (min-aspect-ratio: 1/1) {
+    body { background: linear-gradient(110deg, var(--ground) 30%, var(--sky)); }
+    .stage { justify-content: center; padding: 40px 0; }
+    .stage::after { display: none; }
+    .art, .t-star .art { inset: 0 0 0 auto; width: 58%; max-height: none; aspect-ratio: auto; top: 0;
+      -webkit-mask-image: linear-gradient(90deg, transparent, #000 38%); mask-image: linear-gradient(90deg, transparent, #000 38%); }
+    .art img { object-position: 50% 45% !important; }
+    .head, .info { width: 50%; padding: 0 0 0 7vw; text-align: left; }
+    .from { color: var(--hot); font-size: 16px; }
+    h1, .t-star h1 { color: #fff; font-size: clamp(64px, 7.2vw, 118px); margin-top: 14px; } h1.long { font-size: clamp(54px, 5.4vw, 88px); }
+    .info { padding-top: 58px; } .orbs, .back { justify-content: flex-start; } .orbs { gap: 24px; }
+    .orb { width: 136px; height: 136px; } .orb b { font-size: 60px; } .orb span { font-size: 15px; }
+    .orbs.many .orb { width: 100px; height: 100px; } .many .orb b { font-size: 42px; } .many .orb span { font-size: 13px; }
+    .closed { font-size: 23px; margin-top: 26px; } .msg { font-size: 18px; margin-left: 0; } .back { font-size: 16px; flex-direction: column; margin-top: 18px; gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body class="t-{{ m.theme }}">
+<main class="stage">
+  <div class="art">{% include scene %}</div>
+  <canvas id="fall" aria-hidden="true"></canvas>
+  <header class="head">
+    <p class="from">{{ company.company_name }}</p>
+    <h1{% if m.title|length > 17 %} class="long"{% endif %}>{{ m.title }}</h1>
+  </header>
+  <section class="info">
+    {% if closed %}
+    <ol class="orbs{% if days|length > 2 %} many{% endif %}" aria-label="{{ closed }}">
+      {% for d in days %}{% if long and forloop.last %}<li>to</li>{% endif %}<li class="orb"><b>{{ d.day }}</b><span>{% if long %}{{ d|date:"F" }}{% else %}{{ d|date:"D" }}{% endif %}</span></li>{% endfor %}
+    </ol>
+    <p class="closed">{% if m.days > 1 %}{{ m.days }} days holiday{% else %}Holiday{% endif %}: {{ closed_short }}</p>
+    {% endif %}
+    <div class="msg">{{ m.message|linebreaks }}</div>
+    {% if back %}<p class="back">{% for label, day in back %}<span>{{ label }} <b>{{ day }}</b></span>{% endfor %}</p>{% endif %}
+  </section>
+</main>
+<script>
+(function () {
+  // snow for Christmas, petals for the flower holidays
+  var kind = { 't-star': 'snow', 't-flower': 'petal' }[document.body.className], c = document.getElementById('fall');
+  if (!kind || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var g = c.getContext('2d'), bits = [], w, h, tones = ['#c4162a', '#fff6dc', '#f26a1b', '#7d1a6b'];
+  function size() { w = c.width = c.offsetWidth; h = c.height = c.offsetHeight; }
+  addEventListener('resize', size); size();
+  for (var i = 0; i < (kind === 'snow' ? 70 : 26); i++) bits.push({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 2.4, v: .3 + Math.random() * .8, a: Math.random() * 6 });
+  (function step() {
+    g.clearRect(0, 0, w, h);
+    bits.forEach(function (b, i) {
+      b.y += b.v / h; b.a += .012; if (b.y > 1.03) { b.y = -.03; b.x = Math.random(); }
+      var x = b.x * w + Math.sin(b.a) * 16, y = b.y * h;
+      g.beginPath();
+      if (kind === 'snow') { g.fillStyle = 'rgba(255,255,255,.8)'; g.arc(x, y, b.r, 0, 7); }
+      else { g.fillStyle = tones[i % 4]; g.ellipse(x, y, 4 + b.r * 1.6, 2.5 + b.r, b.a, 0, 7); }
+      g.fill();
+    });
+    requestAnimationFrame(step);
+  })();
+})();
+</script>
+</body>
+</html>
