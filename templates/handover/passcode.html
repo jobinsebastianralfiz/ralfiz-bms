@@ -1,9 +1,8 @@
-{% extends 'agreements/_doc_base.html' %}
+{% extends 'handover/_web_base.html' %}
 {% block title %}Private handover - Ralfiz Technologies{% endblock %}
-{% block band_label %}Handover{% endblock %}
 
 {% block body %}
-<div class="status-card">
+<main class="hw-center"><div class="status-card">
   <h1>Enter your passcode</h1>
   <p>This is a private page. We sent you the passcode separately, by WhatsApp or phone.</p>
   <form method="post" style="max-width: 320px; margin: 24px auto 0; text-align: left;">
@@ -18,5 +17,5 @@
     <button type="submit" class="btn-submit">Open the page</button>
   </form>
   <p style="margin-top:22px;font-size:13px;color:var(--agr-muted);">No passcode? Call or WhatsApp us on +91 98956 63498.</p>
-</div>
+</div></main>
 {% endblock %}

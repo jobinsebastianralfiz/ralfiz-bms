@@ -22,6 +22,7 @@ from .handover_models import (
     MAX_FAILED_ATTEMPTS, UNLOCK_SECONDS, HandoverEvent, HandoverLink, default_handover_expiry,
     generate_passcode,
 )
+from .handover_steps import parse_steps
 from .models import Credential, Project
 from .security import client_ip
 
@@ -279,7 +280,7 @@ def handover_public(request, token):
 
     if _is_unlocked(request, link):
         return _private(render(request, 'handover/view.html', {
-            'link': link, 'credentials': link.logins(), 'minutes': UNLOCK_SECONDS // 60,
+            'link': link, 'credentials': link.logins(), 'steps': parse_steps(link.instructions), 'minutes': UNLOCK_SECONDS // 60,
             'preview': _is_our_staff(request)}))
     if not link.can_unlock:
         return _closed(request, link)

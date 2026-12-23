@@ -1,0 +1,16 @@
+{% for b in blocks %}{% if b.kind == 'step' %}
+<div class="ho-step">
+  <span class="ho-num">{{ b.number }}</span>
+  <div class="ho-step-body">
+    <p class="ho-step-title">{{ b.title|urlize }}</p>
+    {% include 'handover/_blocks.html' with blocks=b.blocks %}
+  </div>
+</div>
+{% elif b.kind == 'bullets' %}
+<ul class="ho-list">{% for line in b.lines %}<li>{{ line|urlize }}</li>{% endfor %}</ul>
+{% elif b.kind == 'code' %}
+<div class="ho-code"><button type="button" class="ho-btn" data-copy="{{ b.id }}" aria-label="Copy these commands">Copy</button><pre id="{{ b.id }}">{% for line in b.lines %}{{ line }}{% if not forloop.last %}
+{% endif %}{% endfor %}</pre></div>
+{% else %}
+<p class="ho-text">{% for line in b.lines %}{{ line|urlize }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</p>
+{% endif %}{% endfor %}

@@ -7,6 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.handover_models import MAX_FAILED_ATTEMPTS, UNLOCK_SECONDS, HandoverLink
+from core.handover_steps import parse_steps
 from core.models import Client, Credential, Project
 
 ENV = 'SECRET_KEY=env-secret-123\nDEBUG=False\n'
@@ -63,6 +64,24 @@ class HandoverTests(TestCase):
         env = self.client.get(self.url + 'env/')
         self.assertEqual(env.content.decode(), ENV)
         self.assertIn('billing-app.env', env['Content-Disposition'])
+
+    def test_steps_become_sections_and_command_boxes(self):
+        parts = parse_steps('A. RUN IT\n1. Get the code:\n   git clone x\n   cd x\n   Then wait.\n\n'
+                            '2. Open it\n\nLOCKED OUT?\nAsk us.\n- one\n- two')
+        self.assertEqual([p['title'] for p in parts], ['A. Run it', 'Locked out?'])
+        first, second = parts[0]['blocks']
+        self.assertEqual((first['number'], first['title'], second['number']), ('1', 'Get the code:', '2'))
+        self.assertEqual([(b['kind'], b['lines']) for b in first['blocks']],
+                         [('code', ['git clone x', 'cd x']), ('text', ['Then wait.'])])
+        self.assertEqual([(b['kind'], b['lines']) for b in parts[1]['blocks']],
+                         [('text', ['Ask us.']), ('bullets', ['one', 'two'])])
+        self.assertEqual(parse_steps(''), [])
+        self.assertEqual([p['title'] for p in parse_steps('B. PUT IT LIVE ON CLOUDFLARE\nGITHUB AND DNS')],
+                         ['B. Put it live on Cloudflare', 'GitHub and DNS'])
+        HandoverLink.objects.filter(pk=self.link.pk).update(instructions='1. Go\n   echo "<b>&"')
+        self.link.refresh_from_db()
+        self.unlock()
+        self.assertContains(self.client.get(self.url), '<pre id="cmd1">echo &quot;&lt;b&gt;&amp;&quot;</pre>')
 
     def test_locks_after_wrong_passcodes_until_a_new_one(self):
         for _ in range(MAX_FAILED_ATTEMPTS):
@@ -205,7 +224,7 @@ class JointHandoverTests(TestCase):
         self.client.force_login(self.puser)
         self.client.post(link.public_path(), {'passcode': link.passcode})
         r = self.client.get(link.public_path())
-        for text in ('Hi Sam', 'joint-pw', 'hid-pw', 'bms-pw', 'port 2222', 'panel.example.com'):
+        for text in ('install and run Pad Site', 'joint-pw', 'hid-pw', 'bms-pw', 'port 2222', 'panel.example.com'):
             self.assertContains(r, text)
         self.assertNotContains(r, 'private remark')
         self.assertNotContains(r, 'href="panel.example.com"')

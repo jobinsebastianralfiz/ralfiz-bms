@@ -1,6 +1,5 @@
-{% extends 'agreements/_doc_base.html' %}
+{% extends 'handover/_web_base.html' %}
 {% block title %}Project handover - Ralfiz Technologies{% endblock %}
-{% block band_label %}Handover{% endblock %}
 
 {% block body %}
 <style>
@@ -17,35 +16,73 @@
   .ho-btn:hover { background: var(--agr-blue-soft); }
   .ho-btn:focus-visible { outline: 2px solid var(--agr-blue); outline-offset: 2px; }
   .ho-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-  .ho-steps { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--agr-body); }
+  .hw-hero { background: linear-gradient(120deg, #0b1f4d, #1d4ed8); color: #dbeafe; padding: 52px 0; }
+  .hw-hero h1 { margin: 0 0 10px; font-size: clamp(28px, 4vw, 40px); line-height: 1.15; letter-spacing: -.02em; color: #fff; }
+  .hw-hero p { margin: 0; max-width: 640px; font-size: 17px; }
+  .hw-hero .hw-until { margin-top: 18px; font-size: 14px; }
+  .hw-hero strong { color: #fff; }
+  .hw-grid { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 40px; align-items: start; padding-top: 36px; padding-bottom: 64px; }
+  .hw-nav { position: sticky; top: 96px; display: grid; gap: 2px; }
+  .hw-nav a { padding: 9px 12px; border-radius: 8px; color: var(--agr-body); font-size: 14px; line-height: 1.4; text-decoration: none; }
+  .hw-nav a:hover, .hw-nav a.on { background: var(--agr-blue-soft); color: var(--agr-blue); }
+  .hw-nav a.on { font-weight: 600; }
+  .hw-card { background: #fff; border: 1px solid var(--agr-line); border-radius: 16px; padding: 28px; margin: 0 0 24px; scroll-margin-top: 88px; }
+  .hw-card > h2 { margin: 0 0 20px; font-size: 19px; line-height: 1.3; color: var(--agr-ink); }
+  .hw-card > :last-child { margin-bottom: 0; }
+  .hw-card a:not(.ho-btn) { color: var(--agr-blue); }
+  .hw-card .btn-submit { width: auto; padding-left: 28px; padding-right: 28px; }
+  @media (max-width: 860px) {
+    .hw-hero { padding: 36px 0; }
+    .hw-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-top: 20px; }
+    .hw-nav { display: none; }
+    .hw-card { padding: 20px 16px; }
+  }
+  .ho-step { display: flex; gap: 14px; margin-bottom: 24px; }
+  .ho-num { flex: 0 0 28px; height: 28px; border-radius: 50%; background: var(--agr-blue-soft); color: var(--agr-blue); font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .ho-step-body { flex: 1; min-width: 0; }
+  .ho-step-title { margin: 2px 0 10px; font-weight: 600; color: var(--agr-ink); overflow-wrap: anywhere; }
+  .ho-text { margin: 0 0 12px; overflow-wrap: anywhere; }
+  .ho-list { margin: 0 0 12px; padding-left: 20px; }
+  .ho-list li { margin-bottom: 6px; overflow-wrap: anywhere; }
+  .ho-part a, .ho-repo a:not(.ho-btn) { color: var(--agr-blue); }
+  .ho-code { background: #0f172a; border-radius: 10px; margin: 0 0 12px; overflow: hidden; }
+  .ho-code .ho-btn { float: right; margin: 8px; padding: 4px 10px; font-size: 12px; background: #1e293b; border-color: #475569; color: #e2e8f0; }
+  .ho-code .ho-btn:hover { background: #334155; }
+  .ho-code pre { margin: 0; padding: 14px 16px; color: #e2e8f0; font: 13px/1.7 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .ho-repo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+  .ho-repo > span { min-width: 0; overflow-wrap: anywhere; font-weight: 600; color: var(--agr-ink); }
   .ho-warn { background: var(--agr-warn-bg); border: 1px solid var(--agr-warn-line); border-radius: var(--agr-radius); padding: 14px 16px; font-size: 14px; }
 </style>
-<main class="doc-main">
-  <p class="doc-eyebrow">Project handover</p>
-  <h1 class="doc-title">{{ link.title }}</h1>
-  <div class="doc-rule"></div>
-  <div class="doc-greeting">
-    <p class="greet-name">Hi {{ link.recipient.name }},</p>
-    <p>Here is what you need to install and run {{ link.project_name }}. Please save it somewhere safe, such as a password manager.</p>
-  </div>
-  <div class="ho-warn">This page closes on <strong>{{ link.expires_at|date:"d M Y" }}</strong>. It stays open for {{ minutes }} minutes at a time, then asks for the passcode again.{% if link.max_views %} It can be opened {{ link.max_views }} time{{ link.max_views|pluralize }} in total.{% endif %}</div>
-
+<div class="hw-hero"><div class="hw-wrap">
+  <h1>{{ link.title }}</h1>
+  <p>Here is what you need to install and run {{ link.project_name }}.{% if link.env_text or credentials %} Please save it somewhere safe, such as a password manager.{% endif %}</p>
+  <p class="hw-until">Available until <strong>{{ link.expires_at|date:"d M Y" }}</strong>. For your security, the passcode is needed again after {{ minutes }} minutes.{% if link.max_views %} The page can be opened {{ link.max_views }} time{{ link.max_views|pluralize }} in total.{% endif %}</p>
+</div></div>
+<div class="hw-wrap hw-grid">
+<nav class="hw-nav" aria-label="On this page">
+  {% if link.repo_url %}<a href="#code">Source code</a>{% endif %}
+  {% for part in steps %}<a href="#part{{ forloop.counter }}">{{ part.title|default:"Installation steps" }}</a>{% endfor %}
+  {% if link.env_text %}<a href="#env-file">.env file</a>{% endif %}
+  {% if credentials %}<a href="#logins">Logins and keys</a>{% endif %}
+  <a href="#finish">Finish</a>
+</nav>
+<main>
   {% if link.repo_url %}
-  <section class="agr-section">
+  <section class="hw-card" id="code">
     <h2>Source code</h2>
-    <p><a href="{{ link.repo_url }}" target="_blank" rel="noopener noreferrer" style="overflow-wrap:anywhere;">{{ link.repo_url }}</a></p>
+    <div class="ho-repo"><span>{{ link.repo_url }}</span><a class="ho-btn" href="{{ link.repo_url }}" target="_blank" rel="noopener noreferrer">Open repository</a></div>
   </section>
   {% endif %}
 
-  {% if link.instructions %}
-  <section class="agr-section">
-    <h2>Installation steps</h2>
-    <div class="ho-steps">{{ link.instructions|urlize }}</div>
+  {% for part in steps %}
+  <section class="hw-card" id="part{{ forloop.counter }}">
+    <h2>{{ part.title|default:"Installation steps" }}</h2>
+    {% include 'handover/_blocks.html' with blocks=part.blocks %}
   </section>
-  {% endif %}
+  {% endfor %}
 
   {% if link.env_text %}
-  <section class="agr-section">
+  <section class="hw-card" id="env-file">
     <h2>.env file</h2>
     <div class="ho-item">
       <div class="ho-tools">
@@ -61,7 +98,7 @@
   {% endif %}
 
   {% if credentials %}
-  <section class="agr-section">
+  <section class="hw-card" id="logins">
     <h2>Logins and keys</h2>
     {% for c in credentials %}
     <div class="ho-item">
@@ -78,12 +115,9 @@
     {% endfor %}
   </section>
   {% endif %}
-</main>
-
-<div class="doc-form">
-  <hr class="form-divider">
-  <h3 class="form-heading">Saved everything?</h3>
-  <p>Once you confirm, this page closes for good. After that, please change the passwords and keys so that only you have them.</p>
+  <section class="hw-card" id="finish">
+  <h2>Saved everything?</h2>
+  <p>Once you confirm, this page closes for good.{% if link.env_text or credentials %} After that, please change the passwords and keys so that only you have them.{% endif %}</p>
   {% if preview %}
   <p class="ho-warn">You are viewing this as Ralfiz staff, so the confirm button is hidden. Only the person you send it to sees it.</p>
   {% else %}
@@ -92,6 +126,8 @@
     <button type="submit" class="btn-submit">I have saved everything</button>
   </form>
   {% endif %}
+  </section>
+</main>
 </div>
 {% endblock %}
 
@@ -117,6 +153,15 @@ document.querySelectorAll('[data-copy]').forEach(function (btn) {
     if (navigator.clipboard) navigator.clipboard.writeText(text).then(ok, fallback); else fallback();
   });
 });
+// Mark the section being read in the side menu.
+var links = document.querySelectorAll('.hw-nav a');
+var mark = function () {
+  var now = links[0], end = innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
+  links.forEach(function (a) { if (end || document.querySelector(a.hash).getBoundingClientRect().top < 140) now = a; });
+  links.forEach(function (a) { a.classList.toggle('on', a === now); });
+};
+addEventListener('scroll', mark, { passive: true });
+mark();
 // Do not leave secrets on screen after the time is up, or in the back button's copy.
 setTimeout(function () { location.reload(); }, {{ minutes }} * 60 * 1000 + 2000);
 window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
